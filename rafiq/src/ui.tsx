@@ -1,0 +1,179 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { ar } from "./quran";
+
+export const go = (h: string) => {
+  location.hash = h;
+};
+export const back = (fallback = "#/") => {
+  if (history.length > 1) history.back();
+  else go(fallback);
+};
+
+export function Icon({ name, className = "size-6" }: { name: string; className?: string }) {
+  const p: Record<string, ReactNode> = {
+    home: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
+    book: (
+      <>
+        <path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z" />
+        <path d="M12 6.5v13" />
+      </>
+    ),
+    mic: (
+      <>
+        <rect x="9" y="3" width="6" height="11" rx="3" />
+        <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+      </>
+    ),
+    star: <path d="m12 3 2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z" />,
+    gear: (
+      <>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+      </>
+    ),
+    search: (
+      <>
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </>
+    ),
+    back: <path d="m9 18 6-6-6-6" />,
+    next: <path d="m15 18-6-6 6-6" />,
+    close: <path d="M6 6l12 12M18 6 6 18" />,
+    bookmark: <path d="M6 3h12v18l-6-4-6 4z" />,
+    play: <path d="M7 4v16l13-8z" />,
+    stop: <rect x="6" y="6" width="12" height="12" rx="2" />,
+    eye: (
+      <>
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+        <circle cx="12" cy="12" r="3" />
+      </>
+    ),
+    bulb: <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z" />,
+    check: <path d="m5 12 5 5L20 7" />,
+    repeat: <path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" />,
+    clock: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </>
+    ),
+    list: <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />,
+    flame: <path d="M12 22c4 0 7-2.7 7-7 0-4-3-6-4-10-2 2-2.5 4-2.5 5.5C11 9 10 7.5 10 6c-3 2.5-5 5.5-5 9 0 4.3 3 7 7 7z" />,
+    share: <path d="M12 3v13M7 8l5-5 5 5M5 14v6h14v-6" />,
+  };
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      {p[name]}
+    </svg>
+  );
+}
+
+/** sura number inside an eight-point star */
+export function NumStar({ n, className = "size-11", tone = "gold" }: { n: number; className?: string; tone?: "gold" | "green" | "white" }) {
+  const bg = tone === "gold" ? "bg-gold-500" : tone === "green" ? "bg-brand-700" : "bg-white/20";
+  return (
+    <span className={`relative grid shrink-0 place-items-center ${className}`}>
+      <span className={`star8 absolute inset-0 ${bg}`} />
+      <span className="star8 absolute inset-[3px] bg-white/95" />
+      <span className="relative text-[13px] font-bold text-brand-800">{ar(n)}</span>
+    </span>
+  );
+}
+
+export function TopBar({ title, sub, onBack, right }: { title: ReactNode; sub?: ReactNode; onBack?: () => void; right?: ReactNode }) {
+  return (
+    <header className="sticky top-0 z-20 bg-[var(--page-bg)]/90 px-4 pt-[max(env(safe-area-inset-top),12px)] pb-2 backdrop-blur">
+      <div className="flex items-center gap-2">
+        {onBack && (
+          <button onClick={onBack} className="grid size-10 place-items-center rounded-full bg-white text-stone-600 ring-1 ring-stone-200" aria-label="رجوع">
+            <Icon name="back" className="size-5" />
+          </button>
+        )}
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-lg font-bold text-brand-900">{title}</h1>
+          {sub && <p className="truncate text-xs text-stone-500">{sub}</p>}
+        </div>
+        {right}
+      </div>
+    </header>
+  );
+}
+
+export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: ReactNode; title?: ReactNode }) {
+  useEffect(() => {
+    if (!open) return;
+    const h = () => onClose();
+    addEventListener("hashchange", h);
+    return () => removeEventListener("hashchange", h);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
+      <div
+        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-stone-200" />
+        {title && <h3 className="mb-3 text-center text-lg font-bold text-brand-900">{title}</h3>}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+let toastSet: ((t: string | null) => void) | null = null;
+export function toast(t: string) {
+  toastSet?.(t);
+}
+export function ToastHost() {
+  const [t, setT] = useState<string | null>(null);
+  useEffect(() => {
+    toastSet = setT;
+    return () => {
+      toastSet = null;
+    };
+  }, []);
+  useEffect(() => {
+    if (!t) return;
+    const id = setTimeout(() => setT(null), 2200);
+    return () => clearTimeout(id);
+  }, [t]);
+  if (!t) return null;
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-28 z-[60] flex justify-center px-6">
+      <div className="rounded-2xl bg-stone-900/90 px-4 py-2.5 text-sm font-medium text-white shadow-lg">{t}</div>
+    </div>
+  );
+}
+
+export function Toggle({ on, onChange, label, sub }: { on: boolean; onChange: (v: boolean) => void; label: string; sub?: string }) {
+  return (
+    <button onClick={() => onChange(!on)} className="flex w-full items-center gap-3 py-3 text-start">
+      <div className="min-w-0 flex-1">
+        <div className="font-medium">{label}</div>
+        {sub && <div className="text-xs text-stone-500">{sub}</div>}
+      </div>
+      <span className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? "bg-brand-600" : "bg-stone-300"}`}>
+        <span className={`absolute top-1 size-5 rounded-full bg-white shadow transition-all ${on ? "right-6" : "right-1"}`} />
+      </span>
+    </button>
+  );
+}
+
+export function Ring({ pct, size = 64, stroke = 7, children }: { pct: number; size?: number; stroke?: number; children?: ReactNode }) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  return (
+    <span className="relative inline-grid place-items-center" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="currentColor" strokeOpacity=".15" strokeWidth={stroke} fill="none" />
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="currentColor" strokeWidth={stroke} fill="none" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.max(0, Math.min(1, pct)))} />
+      </svg>
+      <span className="absolute inset-0 grid place-items-center">{children}</span>
+    </span>
+  );
+}
+
+export const fmtDate = (t: number) => new Date(t).toLocaleDateString("ar-SY-u-nu-arab", { day: "numeric", month: "long" });
+export const fmtMins = (secs: number) => (secs < 60 ? `${ar(secs)} ث` : `${ar(Math.round(secs / 60))} د`);

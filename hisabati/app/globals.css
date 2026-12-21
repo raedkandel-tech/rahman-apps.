@@ -1,0 +1,159 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
+  --font-display: "Tajawal", "IBM Plex Sans Arabic", sans-serif;
+
+  --color-brand-50: #effaf8;
+  --color-brand-100: #d5f2ec;
+  --color-brand-200: #ade4d9;
+  --color-brand-300: #7dcfc0;
+  --color-brand-400: #48b3a2;
+  --color-brand-500: #2b9787;
+  --color-brand-600: #1f7a6e;
+  --color-brand-700: #1c625a;
+  --color-brand-800: #1a4f49;
+  --color-brand-900: #173f3b;
+  --color-brand-950: #0b2523;
+
+  --color-gold-50: #fbf6e9;
+  --color-gold-100: #f5e9c6;
+  --color-gold-300: #e3c470;
+  --color-gold-400: #d4ab45;
+  --color-gold-500: #b98f2b;
+  --color-gold-600: #94701f;
+
+  --color-paper: #f4f7f6;
+}
+
+html,
+body {
+  background: var(--color-paper);
+  color: #1a2033;
+}
+
+body {
+  font-feature-settings: "tnum";
+}
+
+/* ---------- reusable pieces ---------- */
+@utility card {
+  @apply rounded-2xl border border-stone-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,48,0.05)];
+}
+@utility card-pad {
+  @apply p-5;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap;
+}
+@utility btn-primary {
+  @apply btn bg-brand-700 text-white hover:bg-brand-800;
+}
+@utility btn-gold {
+  @apply btn bg-gold-400 text-brand-950 hover:bg-gold-300;
+}
+@utility btn-ghost {
+  @apply btn border border-stone-200 bg-white text-stone-700 hover:bg-stone-50;
+}
+@utility btn-danger {
+  @apply btn border border-red-200 bg-white text-red-700 hover:bg-red-50;
+}
+@utility btn-sm {
+  @apply px-3 py-1.5 text-xs rounded-lg;
+}
+@utility input {
+  @apply w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100;
+}
+@utility label {
+  @apply mb-1 block text-xs font-semibold text-stone-600;
+}
+@utility table {
+  @apply w-full text-sm;
+  & th {
+    @apply bg-stone-50 px-3 py-2.5 text-right text-xs font-semibold text-stone-500 whitespace-nowrap;
+  }
+  & td {
+    @apply border-t border-stone-100 px-3 py-2.5 align-middle;
+  }
+  & tbody tr:hover td {
+    @apply bg-brand-50/40;
+  }
+}
+@utility link {
+  @apply font-semibold text-brand-700 hover:underline;
+}
+
+/* ---------- print ---------- */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-area {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+}
+@media print {
+  .landscape-page {
+    page: landscape;
+  }
+  @page landscape {
+    size: A4 landscape;
+    margin: 0;
+  }
+}
+
+/* ---------- 80mm thermal receipt ---------- */
+@media print {
+  .receipt-80 {
+    width: 72mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    font-size: 11px;
+  }
+}
+@media print {
+  .receipt-page {
+    page: receipt;
+  }
+  @page receipt {
+    size: 80mm auto;
+    margin: 3mm;
+  }
+  .label-sheet {
+    page: labels;
+  }
+  @page labels {
+    size: A4;
+    margin: 6mm;
+  }
+}
+input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
+
+/* phones: wide tables scroll sideways instead of being cut off (unlayered so it beats overflow-hidden) */
+div:has(> table.table),
+section:has(> table.table) {
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+section.card { min-width: 0; }
+
+/* never let the page wobble sideways on a phone */
+body { overflow-x: clip; }
+.grid > * { min-width: 0; }

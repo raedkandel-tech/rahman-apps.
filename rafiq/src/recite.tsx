@@ -1,0 +1,786 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Q, ar, ayahIndex, ayahNo, hasBasmalaHeader, keysOf, pageOf, suraLen, suraName, words as ayahWords } from "./quran";
+import { align, tokenize, type Mark, type Word } from "./match";
+import { Listener, beep, buzz, canListen, type ListenError, type ListenState } from "./listen";
+import { QuranListener, canRunModel, loadModel, modelState, useModelState, MODELS, type ModelId } from "./asr/engine";
+import { getRecording, saveRecording } from "./recordings";
+import { getState, recordSession, setSetting, useStore, type Mistake, type Session } from "./store";
+import { Icon, Ring, Sheet, Toggle, TopBar, back, fmtMins, go, toast } from "./ui";
+import { playAyat, stopAudio } from "./audio";
+import { Empty } from "./mushaf";
+
+// ---------------- choose what to recite ----------------
+export function SetupPage({ sura: s0, from: f0 }: { sura?: number; from?: number }) {
+  const settings = useStore((s) => s.settings);
+  const [sura, setSura] = useState(s0 ?? getState().sessions[0]?.sura ?? 0);
+  const n = suraLen(sura);
+  const [from, setFrom] = useState(f0 ?? 1);
+  const [to, setTo] = useState(n);
+  const [mode, setMode] = useState<"voice" | "self">(canListen() || canRunModel() ? "voice" : "self");
+  const [variant, setVariant] = useState<"hide" | "follow">("hide");
+  useEffect(() => {
+    if (from > suraLen(sura)) setFrom(1);
+    setTo(suraLen(sura));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sura]);
+  const fixedTo = Math.max(to, from);
+  const count = fixedTo - from + 1;
+  const nums = Array.from({ length: n }, (_, i) => i + 1);
+  return (
+    <div className="pb-32">
+      <TopBar title="تسميع جديد" sub="اختر السورة والآيات ثم ابدأ القراءة غيباً" onBack={() => back("#/")} />
+      <div className="space-y-4 px-4">
+        <div className="card space-y-3 p-4">
+          <label className="block">
+            <span className="mb-1 block text-sm font-bold text-stone-600">السورة</span>
+            <select value={sura} onChange={(e) => setSura(+e.target.value)} className="w-full rounded-2xl bg-stone-50 px-4 py-3 text-lg font-bold ring-1 ring-stone-200" data-testid="sura">
+              {Q().suras.map((s, i) => (
+                <option key={i} value={i}>
+                  {ar(i + 1)}. سورة {s[0]} ({ar(s[1])} آية)
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block">
+              <span className="mb-1 block text-sm font-bold text-stone-600">من الآية</span>
+              <select value={from} onChange={(e) => setFrom(+e.target.value)} className="w-full rounded-2xl bg-stone-50 px-4 py-3 font-bold ring-1 ring-stone-200" data-testid="from">
+                {nums.map((x) => (
+                  <option key={x} value={x}>
+                    {ar(x)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-sm font-bold text-stone-600">إلى الآية</span>
+              <select value={fixedTo} onChange={(e) => setTo(+e.target.value)} className="w-full rounded-2xl bg-stone-50 px-4 py-3 font-bold ring-1 ring-stone-200" data-testid="to">
+                {nums
+                  .filter((x) => x >= from)
+                  .map((x) => (
+                    <option key={x} value={x}>
+                      {ar(x)}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          </div>
+          <p className="quran line-clamp-1 !text-[19px] !text-start text-stone-500">{Q().ayat[ayahIndex(sura, from)]}</p>
+          <p className="text-xs text-stone-500">{ar(count)} آية</p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <ModeCard on={mode === "voice"} disabled={!canListen() && !canRunModel()} onClick={() => setMode("voice")} icon="mic" title="تسميع بالصوت" sub={canListen() || canRunModel() ? "اقرأ والتطبيق يتابعك وينبّهك عند الخطأ" : "غير مدعوم في هذا المتصفح"} />
+          <ModeCard on={mode === "self"} onClick={() => setMode("self")} icon="eye" title="تسميع ذاتي" sub="اكشف الكلمات بنفسك وعلِّم أخطاءك" />
+        </div>
+
+        {mode === "voice" && (
+          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-white p-1 ring-1 ring-stone-200">
+            {(
+              [
+                ["hide", "الآيات مخفية (حفظ)"],
+                ["follow", "الآيات ظاهرة (تلاوة)"],
+              ] as const
+            ).map(([k, l]) => (
+              <button key={k} onClick={() => setVariant(k)} className={`rounded-xl py-2.5 text-sm font-bold ${variant === k ? "bg-brand-700 text-white" : "text-stone-600"}`}>
+                {l}
+              </button>
+            ))}
+          </div>
+        )}
+        {mode === "voice" && <EngineNote />}
+        <div className="card divide-y divide-stone-100 px-4">
+          {mode === "voice" && <Toggle on={settings.stopOnError} onChange={(v) => setSetting("stopOnError", v)} label="التوقف عند كل خطأ" sub="يتوقف الاستماع ويعرض لك الصواب حتى تتابع" />}
+          <Toggle on={settings.firstWord} onChange={(v) => setSetting("firstWord", v)} label="إظهار أول كلمة من كل آية" sub="عون للمبتدئ على تذكّر بدايات الآيات" />
+          {mode === "voice" && (
+            <div className="py-3">
+              <div className="mb-2 font-medium">دقة المتابعة</div>
+              <div className="flex gap-2">
+                {(
+                  [
+                    [0, "دقيقة"],
+                    [1, "متوسطة"],
+                    [2, "متسامحة"],
+                  ] as const
+                ).map(([v, l]) => (
+                  <button key={v} onClick={() => setSetting("tolerance", v)} className={`chip flex-1 ${settings.tolerance === v ? "bg-brand-700 text-white ring-brand-700" : "bg-white text-stone-600 ring-stone-200"}`}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-stone-500">إن نبّهك التطبيق على كلمات قرأتها صحيحة فاختر «متسامحة».</p>
+            </div>
+          )}
+        </div>
+        <button className="btn-primary w-full text-lg" onClick={() => go(`#/recite/${sura}/${from}/${fixedTo}/${mode}${mode === "voice" && variant === "follow" ? "/follow" : ""}`)} data-testid="start">
+          <Icon name={mode === "voice" ? "mic" : "eye"} />
+          ابدأ التسميع
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function EngineNote() {
+  const engine = useStore((s) => s.settings.engine);
+  const quran = engine !== "device" && canRunModel();
+  const m = MODELS.find((x) => x.id === engine);
+  return (
+    <button onClick={() => go("#/settings")} className="flex w-full items-center gap-3 rounded-2xl bg-gold-50 px-4 py-3 text-start ring-1 ring-gold-100">
+      <Icon name="mic" className="size-5 shrink-0 text-gold-700" />
+      <span className="min-w-0 flex-1 text-xs leading-5 text-stone-700">
+        {quran ? (
+          <>
+            <b>محرّك القرآن ({m?.name})</b> — يعمل على هاتفك دون إنترنت، ودُرِّب على تلاوة القرآن.{" "}
+            {!localStorage.getItem("rafiq:model:" + engine) && <>يُحمَّل مرة واحدة ({m?.size}).</>}
+          </>
+        ) : (
+          <>
+            <b>خدمة الجهاز</b> — تحتاج إنترنت، وأقل دقة في التلاوة. يمكنك اختيار «محرّك القرآن» من الإعدادات.
+          </>
+        )}
+      </span>
+      <span className="text-xs font-bold text-brand-700">تغيير</span>
+    </button>
+  );
+}
+
+function ModeCard({ on, disabled, onClick, icon, title, sub }: { on: boolean; disabled?: boolean; onClick: () => void; icon: string; title: string; sub: string }) {
+  return (
+    <button disabled={disabled} onClick={onClick} className={`rounded-3xl p-4 text-start ring-2 transition disabled:opacity-50 ${on ? "bg-brand-700 text-white ring-brand-700" : "bg-white ring-stone-200"}`}>
+      <Icon name={icon} className={`mb-2 size-7 ${on ? "text-gold-300" : "text-brand-700"}`} />
+      <div className="font-bold">{title}</div>
+      <div className={`mt-1 text-xs ${on ? "text-white/80" : "text-stone-500"}`}>{sub}</div>
+    </button>
+  );
+}
+
+// ---------------- the recitation ----------------
+type DWord = Word & { text: string; first: boolean; last: boolean };
+
+export type Variant = "hide" | "follow" | "test";
+export function RecitePage({ sura, from, to, mode, variant = "hide" }: { sura: number; from: number; to: number; mode: "voice" | "self"; variant?: Variant }) {
+  const settings = useStore((s) => s.settings);
+  const engine = mode === "voice" ? (settings.engine !== "device" && canRunModel() ? settings.engine : canListen() ? "device" : settings.engine) : "device";
+  const ms = useModelState();
+  const [modelBusy, setModelBusy] = useState(false);
+  const a0 = ayahIndex(sura, from);
+  const a1 = ayahIndex(sura, to);
+  const W: DWord[] = useMemo(() => {
+    const out: DWord[] = [];
+    for (let a = a0; a <= a1; a++) {
+      const ws = ayahWords(a);
+      const ks = keysOf(a);
+      ws.forEach((text, i) => out.push({ ayah: a, i, keys: ks[i], text, first: i === 0, last: i === ws.length - 1 }));
+    }
+    return out;
+  }, [a0, a1]);
+  const n = W.length;
+
+  // "test me": the first words are given, the reciter continues
+  const given = variant === "test" ? Math.min(2, n - 1) : 0;
+  const initial = () => Array.from({ length: n }, (_, k): Mark | null => (k < given ? { st: "auto" } : null));
+  const committed = useRef<(Mark | null)[]>(initial());
+  const seg = useRef({ from: given, sid: -1, tokStart: 0, closed: true, fin: "", mid: "" });
+  const [view, setView] = useState<(Mark | null)[]>(initial);
+  const [pos, setPos] = useState(given);
+  const [heard, setHeard] = useState("");
+  const [lstate, setLstate] = useState<ListenState>("off");
+  const [lerr, setLerr] = useState<ListenError | "model" | null>(null);
+  const [lost, setLost] = useState(false);
+  const [lastErr, setLastErr] = useState<number | null>(null);
+  const [paused, setPaused] = useState<number | null>(null); // stop-on-error: index of the mistake
+  const [shake, setShake] = useState(0);
+  const [confirmExit, setConfirmExit] = useState(false);
+  const [done, setDone] = useState(false);
+  const [listenAyah, setListenAyah] = useState(-1);
+  const started = useRef(Date.now());
+  const errCount = useRef(0);
+  const listener = useRef<Listener | QuranListener | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const tol = settings.tolerance;
+
+  const anyCommitted = () => committed.current.some(Boolean);
+  const compute = useCallback(
+    (final: boolean) => {
+      const sg = seg.current;
+      const toks = tokenize(sg.fin + " " + sg.mid).slice(sg.tokStart);
+      return align(W, sg.from, toks, final, tol, sg.from === 0 && !anyCommitted());
+    },
+    [W, tol],
+  );
+  const merged = (live: Mark[] | null, liveFrom: number) => {
+    const v = committed.current.slice();
+    if (live) live.forEach((m, k) => (v[liveFrom + k] = m));
+    return v;
+  };
+
+  const feedback = useCallback(
+    (v: (Mark | null)[]) => {
+      let errs = 0;
+      let lastE = -1;
+      v.forEach((m, k) => {
+        if (m && (m.st === "err" || m.st === "skip")) {
+          errs++;
+          lastE = k;
+        }
+      });
+      if (errs > errCount.current) {
+        const s = getState().settings;
+        if (s.sound) beep("err");
+        if (s.vibrate) buzz(150);
+        setShake((x) => x + 1);
+        setLastErr(lastE);
+        errCount.current = errs;
+        return lastE;
+      }
+      errCount.current = errs;
+      return -1;
+    },
+    [],
+  );
+
+  const finish = useCallback(
+    (v: (Mark | null)[]) => {
+      if (done) return;
+      setDone(true);
+      listener.current?.stop();
+      const s = getState().settings;
+      if (s.sound) beep("done");
+      const mistakes: Mistake[] = [];
+      let ok = 0,
+        err = 0,
+        skip = 0,
+        hint = 0,
+        total = 0;
+      v.forEach((m, k) => {
+        if (!W[k].keys.length || m?.st === "auto") return;
+        total++;
+        const st = m?.st ?? "skip";
+        if (st === "ok") ok++;
+        else if (st === "err") err++;
+        else if (st === "skip") skip++;
+        else if (st === "hint") hint++;
+        if (st === "err" || st === "skip" || st === "hint") mistakes.push({ ayah: W[k].ayah, i: W[k].i, st, said: m?.said });
+      });
+      const sess: Session = {
+        id: Date.now().toString(36),
+        at: Date.now(),
+        sura,
+        from: a0,
+        to: a1,
+        mode,
+        total,
+        ok,
+        err,
+        skip,
+        hint,
+        secs: Math.round((Date.now() - started.current) / 1000),
+        mistakes,
+      };
+      recordSession(sess);
+      const l = listener.current;
+      if (l instanceof QuranListener && s.record) {
+        const b = l.recording();
+        if (b) saveRecording(sess.id, b);
+      }
+      setTimeout(() => go(`#/result/${sess.id}`), 900);
+    },
+    [W, a0, a1, done, mode, sura],
+  );
+
+  /** close the current listening segment: its result becomes fixed */
+  const closeSegment = useCallback(
+    (final: boolean) => {
+      const sg = seg.current;
+      if (sg.closed) return;
+      const r = compute(final);
+      r.marks.forEach((m, k) => (committed.current[sg.from + k] = m));
+      sg.from = r.pos;
+      sg.closed = true;
+      sg.tokStart = tokenize(sg.fin + " " + sg.mid).length;
+    },
+    [compute],
+  );
+
+  const refresh = useCallback(() => {
+    const sg = seg.current;
+    const live = sg.closed ? null : compute(!sg.mid);
+    const v = merged(live?.marks ?? null, sg.from);
+    setView(v);
+    const p = live ? live.pos : sg.from;
+    setPos(p);
+    setLost(!!live?.lost);
+    const e = feedback(v);
+    if (p >= n) {
+      finish(v);
+      return;
+    }
+    if (e >= 0 && getState().settings.stopOnError && mode === "voice") {
+      listener.current?.stop();
+      closeSegment(true);
+      setPaused(e);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [compute, feedback, finish, n, mode, closeSegment]);
+
+  // ---- speech ----
+  const onText = useCallback(
+    (sid: number, fin: string, mid: string) => {
+      const sg = seg.current;
+      if (sid !== sg.sid) {
+        // a new recognition run: fix what the previous one heard, start a fresh segment
+        closeSegment(true);
+        sg.sid = sid;
+        sg.tokStart = 0;
+        sg.closed = false;
+      }
+      sg.fin = fin;
+      sg.mid = mid;
+      const all = (fin + " " + mid).trim().split(/\s+/);
+      setHeard(all.slice(-8).join(" "));
+      refresh();
+    },
+    [closeSegment, refresh],
+  );
+  useEffect(() => {
+    if (mode !== "voice") return;
+    const args = [(sid: number, f: string, m: string) => onTextRef.current(sid, f, m), (s: ListenState) => setLstate(s), (e: ListenError | "model") => setLerr(e)] as const;
+    const l = engine === "device" ? new Listener(args[0], args[1], args[2]) : new QuranListener(args[0], args[1], args[2]);
+    listener.current = l;
+    return () => l.stop();
+  }, [mode, engine]);
+  const onTextRef = useRef(onText);
+  onTextRef.current = onText;
+
+  // keep the screen on while reciting
+  useEffect(() => {
+    let lock: { release(): Promise<void> } | null = null;
+    (navigator as Navigator & { wakeLock?: { request(t: string): Promise<{ release(): Promise<void> }> } }).wakeLock
+      ?.request("screen")
+      .then((l) => (lock = l))
+      .catch(() => {});
+    return () => {
+      lock?.release().catch(() => {});
+      stopAudio();
+    };
+  }, []);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [pos]);
+
+  const startListening = async () => {
+    setLerr(null);
+    setPaused(null);
+    stopAudio();
+    setListenAyah(-1);
+    if (engine !== "device" && modelState().status !== "ready") {
+      setModelBusy(true);
+      try {
+        await loadModel(engine as ModelId);
+      } catch {
+        setModelBusy(false);
+        setLerr("model");
+        return;
+      }
+      setModelBusy(false);
+    }
+    listener.current?.start();
+  };
+  const stopListening = () => {
+    listener.current?.stop();
+  };
+  // when listening ends (the last words may arrive just after the button), fix the segment
+  useEffect(() => {
+    if (lstate === "off" && !seg.current.closed) {
+      closeSegment(true);
+      refresh();
+    }
+  }, [lstate, closeSegment, refresh]);
+
+  // ---- help buttons ----
+  const reveal = (count: "word" | "ayah") => {
+    const sg = seg.current;
+    if (!sg.closed) {
+      // keep what was matched so far, skip the words already heard
+      const r = compute(false);
+      r.marks.forEach((m, k) => (committed.current[sg.from + k] = m));
+      sg.from = r.pos;
+      sg.tokStart = tokenize(sg.fin + " " + sg.mid).length;
+    }
+    let p = sg.from;
+    if (p >= n) return;
+    const ayah = W[p].ayah;
+    do {
+      committed.current[p] = W[p].keys.length ? { st: mode === "self" ? "ok" : "hint" } : { st: "auto" };
+      p++;
+    } while (count === "ayah" && p < n && W[p].ayah === ayah);
+    while (p < n && !W[p].keys.length) committed.current[p++] = { st: "auto" };
+    sg.from = p;
+    refresh();
+  };
+  const toggleMistake = (k: number) => {
+    if (mode !== "self" || k >= seg.current.from) return;
+    const m = committed.current[k];
+    if (!m || m.st === "auto") return;
+    committed.current[k] = { st: m.st === "ok" ? "err" : "ok" };
+    refresh();
+  };
+  const listenTo = (ayah: number) => {
+    if (listenAyah >= 0) {
+      stopAudio();
+      setListenAyah(-1);
+      return;
+    }
+    playAyat(settings.reciter, ayah, ayah, setListenAyah, () => toast("تعذّر تشغيل التلاوة — تحتاج إلى اتصال بالإنترنت"));
+  };
+
+  const total = W.filter((w) => w.keys.length).length;
+  const revealed = view.filter((m) => m && m.st !== "auto").length;
+  const errs = view.filter((m) => m && (m.st === "err" || m.st === "skip")).length;
+  const listening = lstate !== "off";
+  const curAyah = pos < n ? W[pos].ayah : a1;
+
+  // ---- render ----
+  const blocks: { ayah: number; ws: number[] }[] = [];
+  W.forEach((w, k) => {
+    if (!blocks.length || blocks[blocks.length - 1].ayah !== w.ayah) blocks.push({ ayah: w.ayah, ws: [] });
+    blocks[blocks.length - 1].ws.push(k);
+  });
+
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <TopBar
+        title={`تسميع سورة ${suraName(sura)}`}
+        sub={`الآيات ${ar(from)}–${ar(to)} · ${mode === "voice" ? "بالصوت" : "ذاتي"}`}
+        onBack={() => (revealed && !done ? setConfirmExit(true) : back("#/"))}
+        right={
+          <div className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-bold ring-1 ring-stone-200">
+            <span className="text-brand-700">{ar(revealed)}</span>
+            <span className="text-stone-400">/</span>
+            <span className="text-stone-500">{ar(total)}</span>
+            {errs > 0 && <span className="ms-1 rounded-full bg-rose-100 px-2 text-rose-600">{ar(errs)} ✗</span>}
+          </div>
+        }
+      />
+      <div className="h-1.5 bg-stone-200">
+        <div className="h-full bg-brand-600 transition-all" style={{ width: `${(revealed / Math.max(1, total)) * 100}%` }} />
+      </div>
+
+      <div className="flex-1 px-3 pt-3 pb-64">
+        <article key={shake} className={`mushaf min-h-[40vh] px-4 py-3 ${shake ? "shake" : ""}`} data-testid="recite">
+          {from === 1 && (
+            <div className="mb-1">
+              <div className="sura-head px-8 py-2 text-center text-white">
+                <div className="quran !text-[22px] !leading-snug !text-center">سورة {suraName(sura)}</div>
+              </div>
+              {hasBasmalaHeader(sura) && <div className="quran mt-1 !text-center !leading-normal text-brand-900/70">{Q().ayat[0]}</div>}
+            </div>
+          )}
+          <p className="quran text-stone-900">
+            {blocks.map((b) => {
+              const shown = b.ws.filter((k) => view[k]);
+              const complete = shown.length === b.ws.length;
+              return (
+                <span key={b.ayah}>
+                  {b.ws.map((k) => {
+                    const m = view[k];
+                    if (!m) {
+                      if (variant === "follow" && k >= pos)
+                        return (
+                          <span key={k} className={k === pos ? "rounded-md bg-gold-100 text-stone-500" : "text-stone-300"}>
+                            {W[k].text}{" "}
+                          </span>
+                        );
+                      if (settings.firstWord && W[k].first && k >= pos)
+                        return (
+                          <span key={k} className="text-stone-300">
+                            {W[k].text}{" "}
+                          </span>
+                        );
+                      return null;
+                    }
+                    const cls = m.st === "err" ? "w-err" : m.st === "skip" ? "w-skip w-err" : m.st === "hint" ? "w-hint" : "w-ok";
+                    return (
+                      <span key={k} className={`${cls} w-new`} onClick={() => (m.st === "err" || m.st === "skip" ? setLastErr(k) : toggleMistake(k))} data-st={m.st}>
+                        {W[k].text}{" "}
+                      </span>
+                    );
+                  })}
+                  {complete && (
+                    <span className="ayah-mark">
+                      {"\u06DD" + ar(ayahNo(b.ayah))}{" "}
+                    </span>
+                  )}
+                </span>
+              );
+            })}
+            {pos < n && <span className="inline-block h-8 w-1 translate-y-2 animate-pulse rounded bg-gold-500 align-middle" />}
+          </p>
+          {revealed === given && (
+            <p className="py-6 text-center text-sm text-stone-500">
+              {mode === "voice" ? (variant === "test" ? "أكمل القراءة من حيث تنتهي الكلمات الظاهرة. اضغط الميكروفون وابدأ." : variant === "follow" ? "اقرأ من المصحف والتطبيق يتابعك كلمة كلمة وينبّهك عند الخطأ." : "اضغط زر الميكروفون وابدأ القراءة غيباً من الآية " + ar(from) + " — ستظهر الآيات كلما قرأت.") : "تذكّر الكلمة التالية ثم اضغط «الكلمة التالية» لتتحقق منها. اضغط على أي كلمة ظهرت لتعلّمها خطأً."}
+            </p>
+          )}
+          <div ref={endRef} />
+        </article>
+      </div>
+
+      {/* bottom controls */}
+      <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg rounded-t-3xl bg-white/95 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),14px)] shadow-[0_-8px_30px_-12px_rgba(0,0,0,.25)] backdrop-blur">
+        {lastErr !== null && view[lastErr] && (
+          <div className="mb-3 flex items-center gap-3 rounded-2xl bg-rose-50 p-3 ring-1 ring-rose-200" data-testid="correction">
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-bold text-rose-600">
+                {view[lastErr]!.st === "skip" ? "تركتَ كلمة" : "خطأ"} — الآية {ar(ayahNo(W[lastErr].ayah))}
+              </div>
+              <div className="flex flex-wrap items-baseline gap-x-3">
+                <span className="quran !text-[24px] !leading-normal text-rose-700">{W[lastErr].text}</span>
+                {view[lastErr]!.said && <span className="text-sm text-stone-500 line-through">سمعتُ: {view[lastErr]!.said}</span>}
+              </div>
+            </div>
+            <button onClick={() => listenTo(W[lastErr].ayah)} className="grid size-10 place-items-center rounded-full bg-white text-brand-700 ring-1 ring-rose-200" aria-label="استمع للآية">
+              <Icon name={listenAyah >= 0 ? "stop" : "play"} className="size-5" />
+            </button>
+            <button onClick={() => setLastErr(null)} className="grid size-8 place-items-center rounded-full text-stone-400" aria-label="إغلاق">
+              <Icon name="close" className="size-4" />
+            </button>
+          </div>
+        )}
+        {mode === "voice" && lerr && (
+          <div className="mb-3 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
+            {lerr === "denied" && "لم يُسمح باستخدام الميكروفون. اسمح للتطبيق باستخدامه من إعدادات المتصفح ثم أعد المحاولة."}
+            {lerr === "network" && "التعرّف على الصوت يحتاج اتصالاً بالإنترنت. تحقّق من الاتصال ثم أعد المحاولة، أو استخدم التسميع الذاتي."}
+            {lerr === "unsupported" && "هذا المتصفح لا يدعم التعرّف على الصوت. استخدم Safari على الآيفون أو Chrome على الأندرويد."}
+            {lerr === "other" && "حدث خطأ في الاستماع. اضغط الميكروفون مرة أخرى."}
+            {lerr === "model" && "تعذّر تحميل محرّك القرآن. تحقّق من الاتصال بالإنترنت (يُحمَّل مرة واحدة فقط)، أو اختر «خدمة الجهاز» من الإعدادات."}
+          </div>
+        )}
+        {mode === "voice" && lost && !lerr && <div className="mb-3 rounded-2xl bg-sky-50 p-3 text-sm text-sky-900 ring-1 ring-sky-200">لم أستطع متابعة قراءتك هنا. أعد القراءة من بداية الآية، أو استعن بزر «كلمة».</div>}
+        {modelBusy && (
+          <div className="mb-3 rounded-2xl bg-brand-50 p-3 text-sm text-brand-900 ring-1 ring-brand-200" data-testid="model-loading">
+            <div className="mb-1 font-bold">{ms.total && ms.loaded < ms.total ? "تحميل محرّك القرآن (مرة واحدة فقط)…" : "تجهيز محرّك القرآن…"}</div>
+            <div className="h-2 overflow-hidden rounded-full bg-white">
+              <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${ms.total ? Math.round((ms.loaded / ms.total) * 100) : 5}%` }} />
+            </div>
+            {ms.total > 0 && <div className="mt-1 text-xs text-brand-700">{ar(Math.round(ms.loaded / 1048576))} من {ar(Math.round(ms.total / 1048576))} م.ب</div>}
+          </div>
+        )}
+        {mode === "voice" && listening && heard && (
+          <div className="mb-2 truncate text-center text-xs text-stone-400" data-testid="heard">
+            أسمع: {heard}
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-3">
+          <button onClick={() => reveal("word")} className="btn-soft h-14 flex-1 flex-col !gap-0 !px-2 text-xs" disabled={pos >= n} data-testid="hint-word">
+            <Icon name={mode === "self" ? "eye" : "bulb"} className="size-5 text-gold-500" />
+            {mode === "self" ? "الكلمة التالية" : "كلمة"}
+          </button>
+          {mode === "voice" ? (
+            <button
+              onClick={() => (listening ? stopListening() : startListening())}
+              className={`grid size-20 shrink-0 place-items-center rounded-full text-white shadow-lg transition ${listening ? "mic-on bg-brand-600" : "bg-brand-800"}`}
+              aria-label={listening ? "إيقاف الاستماع" : "ابدأ القراءة"}
+              data-testid="mic"
+            >
+              <Icon name={listening ? "stop" : "mic"} className="size-9" />
+            </button>
+          ) : (
+            <button onClick={() => reveal("word")} className="grid size-20 shrink-0 place-items-center rounded-full bg-brand-800 text-white shadow-lg" aria-label="الكلمة التالية" data-testid="next-word">
+              <Icon name="back" className="size-9 rotate-180" />
+            </button>
+          )}
+          <button onClick={() => reveal("ayah")} className="btn-soft h-14 flex-1 flex-col !gap-0 !px-2 text-xs" disabled={pos >= n} data-testid="hint-ayah">
+            <Icon name="book" className="size-5 text-brand-600" />
+            {mode === "self" ? "الآية كاملة" : "أظهر الآية"}
+          </button>
+        </div>
+        <div className="mt-2 flex items-center justify-center gap-4 text-xs text-stone-500">
+          <span>
+            الآية الحالية: {ar(ayahNo(curAyah))}
+          </span>
+          {mode === "voice" && <span className="text-stone-400">· {engine === "device" ? "خدمة الجهاز" : `محرّك القرآن (${MODELS.find((m) => m.id === engine)?.name})`}</span>}
+          {revealed > 0 && !done && (
+            <button className="font-bold text-brand-700 underline" onClick={() => finish(view.map((m, k) => m ?? (W[k].keys.length ? null : { st: "auto" })))}>
+              إنهاء الآن
+            </button>
+          )}
+        </div>
+      </div>
+
+      <Sheet open={paused !== null} onClose={() => setPaused(null)} title="انتبه — هنا خطأ">
+        {paused !== null && (
+          <div className="space-y-4 text-center">
+            <p className="text-sm text-stone-500">
+              {view[paused]?.st === "skip" ? "تركتَ هذه الكلمة" : "الصواب"} في الآية {ar(ayahNo(W[paused].ayah))}:
+            </p>
+            <p className="quran !text-center !text-[34px] text-rose-700">{W[paused].text}</p>
+            {view[paused]?.said && <p className="text-sm text-stone-500">سمعتُ: «{view[paused]!.said}»</p>}
+            <div className="grid grid-cols-2 gap-3">
+              <button className="btn-soft" onClick={() => listenTo(W[paused].ayah)}>
+                <Icon name={listenAyah >= 0 ? "stop" : "play"} className="size-5 text-brand-700" />
+                استمع للآية
+              </button>
+              <button className="btn-primary" onClick={startListening} data-testid="continue">
+                <Icon name="mic" className="size-5" />
+                تابع القراءة
+              </button>
+            </div>
+          </div>
+        )}
+      </Sheet>
+      <Sheet open={confirmExit} onClose={() => setConfirmExit(false)} title="الخروج من التسميع؟">
+        <p className="mb-4 text-center text-sm text-stone-500">يمكنك إنهاء التسميع وحفظ النتيجة، أو الخروج دون حفظ.</p>
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            className="btn-primary"
+            onClick={() => {
+              setConfirmExit(false);
+              finish(view.map((m, k) => m ?? (W[k].keys.length ? null : { st: "auto" })));
+            }}
+          >
+            إنهاء وحفظ
+          </button>
+          <button className="btn-soft" onClick={() => back("#/")}>
+            خروج دون حفظ
+          </button>
+        </div>
+      </Sheet>
+    </div>
+  );
+}
+
+// ---------------- result ----------------
+export function ResultPage({ id }: { id: string }) {
+  const sess = useStore((s) => s.sessions.find((x) => x.id === id));
+  const rec = useStore((s) => (sess ? s.hifz[sess.sura] : undefined));
+  if (!sess) return <Empty icon="list" text="لم يُعثر على هذه النتيجة." />;
+  const pct = sess.total ? Math.round((sess.ok / sess.total) * 100) : 0;
+  const grade = pct >= 95 ? "ممتاز، بارك الله فيك" : pct >= 85 ? "جيد جداً" : pct >= 70 ? "جيد — راجع مواضع الخطأ" : "تحتاج إلى مراجعة";
+  const byAyah = new Map<number, Mistake[]>();
+  sess.mistakes.forEach((m) => byAyah.set(m.ayah, [...(byAyah.get(m.ayah) || []), m]));
+  const errAyat = [...byAyah.keys()].filter((a) => byAyah.get(a)!.some((m) => m.st !== "hint"));
+  const sura = sess.sura;
+  const fromNo = ayahNo(sess.from);
+  const toNo = ayahNo(sess.to);
+  const days = rec ? Math.max(1, Math.round((rec.due - Date.now()) / 86400000)) : 1;
+  return (
+    <div className="pb-28">
+      <TopBar title="نتيجة التسميع" sub={`سورة ${suraName(sura)} · الآيات ${ar(fromNo)}–${ar(toNo)}`} onBack={() => go("#/")} />
+      <div className="space-y-4 px-4">
+        <div className="pattern-bg overflow-hidden rounded-3xl p-5 text-white shadow-lg">
+          <div className="flex items-center gap-4">
+            <span className="text-gold-300">
+              <Ring pct={pct / 100} size={96} stroke={9}>
+                <span className="text-2xl font-bold text-white" data-testid="pct">
+                  {ar(pct)}٪
+                </span>
+              </Ring>
+            </span>
+            <div>
+              <div className="text-xl font-bold">{grade}</div>
+              <div className="mt-1 text-sm text-white/75">
+                المدة {fmtMins(sess.secs)} · {sess.mode === "voice" ? "تسميع بالصوت" : "تسميع ذاتي"}
+              </div>
+              <div className="mt-1 text-xs text-gold-100/90">المراجعة القادمة بعد {ar(days)} {days === 1 ? "يوم" : days === 2 ? "يومين" : "أيام"}</div>
+            </div>
+          </div>
+          <div className="mt-4 grid grid-cols-4 gap-2 text-center">
+            {(
+              [
+                ["صحيح", sess.ok, "text-emerald-300"],
+                ["خطأ", sess.err, "text-rose-300"],
+                ["متروك", sess.skip, "text-orange-300"],
+                ["تلميح", sess.hint, "text-sky-300"],
+              ] as const
+            ).map(([l, v, c]) => (
+              <div key={l} className="rounded-2xl bg-white/10 py-2">
+                <div className={`text-xl font-bold ${c}`}>{ar(v)}</div>
+                <div className="text-[11px] text-white/70">{l}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <RecordingPlayer id={sess.id} />
+        {byAyah.size > 0 ? (
+          <div className="space-y-3">
+            <h2 className="font-bold text-brand-900">مواضع تحتاج انتباهك</h2>
+            {[...byAyah.entries()].map(([a, ms]) => (
+              <div key={a} className="card p-4">
+                <div className="mb-1 text-xs font-bold text-stone-500">الآية {ar(ayahNo(a))}</div>
+                <p className="quran !text-[21px] !text-start">
+                  {ayahWords(a).map((w, i) => {
+                    const m = ms.find((x) => x.i === i);
+                    return (
+                      <span key={i} className={m ? (m.st === "hint" ? "w-hint" : m.st === "skip" ? "w-skip" : "w-err") : ""}>
+                        {w}{" "}
+                      </span>
+                    );
+                  })}
+                </p>
+                {ms.some((m) => m.said) && (
+                  <div className="mt-1 text-xs text-stone-500">
+                    {ms
+                      .filter((m) => m.said)
+                      .map((m) => `قلتَ «${m.said}» بدل «${ayahWords(a)[m.i]}»`)
+                      .join(" · ")}
+                  </div>
+                )}
+              </div>
+            ))}
+            <div className="flex flex-wrap gap-3 text-xs text-stone-500">
+              <span className="w-err">خطأ</span>
+              <span className="w-skip">كلمة متروكة</span>
+              <span className="w-hint">بتلميح</span>
+            </div>
+          </div>
+        ) : (
+          <div className="card p-5 text-center font-bold text-brand-700">لا أخطاء — تسميع متقن ✨</div>
+        )}
+
+        <div className="grid gap-3">
+          {errAyat.length > 0 && (
+            <button className="btn-gold" onClick={() => go(`#/recite/${sura}/${ayahNo(errAyat[0])}/${ayahNo(errAyat[errAyat.length - 1])}/${sess.mode}`)}>
+              <Icon name="repeat" className="size-5" />
+              أعد تسميع مواضع الخطأ (الآيات {ar(ayahNo(errAyat[0]))}–{ar(ayahNo(errAyat[errAyat.length - 1]))})
+            </button>
+          )}
+          <button className="btn-primary" onClick={() => go(`#/recite/${sura}/${fromNo}/${toNo}/${sess.mode}`)}>
+            <Icon name="mic" className="size-5" />
+            أعد التسميع كاملاً
+          </button>
+          <button className="btn-soft" onClick={() => go(`#/read/${pageOf(sess.from)}/${sess.from}`)}>
+            <Icon name="book" className="size-5" />
+            راجع الآيات في المصحف
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RecordingPlayer({ id }: { id: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let u: string | null = null;
+    getRecording(id).then((b) => {
+      if (b) setUrl((u = URL.createObjectURL(b)));
+    });
+    return () => {
+      if (u) URL.revokeObjectURL(u);
+    };
+  }, [id]);
+  if (!url) return null;
+  return (
+    <div className="card p-4" data-testid="recording">
+      <div className="mb-2 flex items-center justify-between">
+        <span className="font-bold text-brand-900">استمع إلى تسميعك</span>
+        <a href={url} download={`tasmee-${id}.wav`} className="text-sm font-bold text-brand-700">
+          حفظ الملف
+        </a>
+      </div>
+      <audio src={url} controls className="w-full" />
+    </div>
+  );
+}

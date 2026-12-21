@@ -1,0 +1,57 @@
+"use client";
+import { useSP } from "@/lib/page";
+import { redirect } from "@/lib/nav";
+import { get, getSettings } from "@/lib/db";
+import { currentUser } from "@/lib/auth";
+import LoginForm from "./LoginForm";
+import { SubmitButton } from "@/components/client";
+import { restoreFirstRun } from "./actions";
+import Logo from "@/components/Logo";
+
+
+export default function LoginPage() {
+  const searchParams = useSP() as Record<string, string | undefined>;
+  if (currentUser()) redirect("/");
+  const firstRun = get<{ c: number }>("SELECT COUNT(*) AS c FROM users")!.c === 0;
+  const s = getSettings();
+  return (
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-brand-900 p-4">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 opacity-[0.07]"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle at 25% 25%, #e3c470 1.5px, transparent 1.5px), radial-gradient(circle at 75% 75%, #e3c470 1.5px, transparent 1.5px)",
+          backgroundSize: "36px 36px",
+        }}
+      />
+      <div className="relative w-full max-w-md">
+        <div className="mb-6 flex flex-col items-center text-center text-white">
+          <Logo size={72} />
+          <h1 className="mt-4 font-display text-3xl font-bold">{s.academy_name}</h1>
+          <p className="mt-1 text-sm text-brand-200">النظام الإداري والمالي</p>
+        </div>
+        <div className="card p-7">
+          <h2 className="mb-1 text-lg font-bold text-brand-900">{firstRun ? "إنشاء حساب المدير" : "تسجيل الدخول"}</h2>
+          <p className="mb-5 text-sm text-stone-500">
+            {firstRun
+              ? "هذه أول مرة تشغّل فيها النظام. أنشئ حساب المدير العام للبدء."
+              : "أدخل بيانات حسابك للمتابعة."}
+          </p>
+          {searchParams.ok && <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{searchParams.ok}</div>}
+          {searchParams.err && <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{searchParams.err}</div>}
+          <LoginForm firstRun={firstRun} />
+        </div>
+        {firstRun && (
+          <form action={restoreFirstRun} className="card mt-4 space-y-3 p-5">
+            <p className="text-sm font-bold text-brand-900">عندك نسخة احتياطية؟</p>
+            <p className="text-xs text-stone-500">من جوال سابق أو من برنامج الأكاديمية على الكمبيوتر — استعدها بدل إنشاء حساب جديد.</p>
+            <input type="file" name="file" className="input" />
+            <SubmitButton className="btn-ghost w-full" pendingText="جارٍ الاستعادة...">استعادة النسخة</SubmitButton>
+          </form>
+        )}
+        <p className="mt-6 text-center font-display text-lg text-gold-300">﴿ وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا ﴾</p>
+      </div>
+    </div>
+  );
+}

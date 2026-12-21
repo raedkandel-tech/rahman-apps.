@@ -1,0 +1,130 @@
+@import "tailwindcss";
+@import "@fontsource/ibm-plex-sans-arabic/400.css";
+@import "@fontsource/ibm-plex-sans-arabic/500.css";
+@import "@fontsource/ibm-plex-sans-arabic/700.css";
+@import "@fontsource/amiri-quran/400.css";
+
+@theme {
+  --font-sans: "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-quran: "Amiri Quran", "Amiri", serif;
+  --color-brand-50: #ecfdf5;
+  --color-brand-100: #d1fae5;
+  --color-brand-200: #a7f3d0;
+  --color-brand-500: #10b981;
+  --color-brand-600: #047857;
+  --color-brand-700: #065f46;
+  --color-brand-800: #064e3b;
+  --color-brand-900: #022c22;
+  --color-gold-50: #fdf8e7;
+  --color-gold-100: #f8edc4;
+  --color-gold-300: #e6c66a;
+  --color-gold-500: #c49a2c;
+  --color-gold-700: #8a6814;
+  --color-paper: #fdf9ee;
+}
+
+:root {
+  --page-bg: #f5f2e9;
+  --q-size: 26px;
+  color-scheme: light;
+  -webkit-tap-highlight-color: transparent;
+}
+html,
+body {
+  background: var(--page-bg);
+  color: #1c1917;
+  overscroll-behavior-y: none;
+}
+body {
+  font-family: var(--font-sans);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+@layer base {
+  .quran {
+    font-family: var(--font-quran);
+    font-size: var(--q-size);
+    line-height: 2.15;
+    text-align: justify;
+    text-align-last: center;
+    word-spacing: 0.04em;
+    font-feature-settings: "calt", "liga";
+  }
+}
+
+@utility card {
+  @apply rounded-3xl bg-white shadow-[0_1px_2px_rgba(0,0,0,.05),0_8px_24px_-12px_rgba(0,0,0,.14)];
+}
+@utility btn {
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 font-bold transition active:scale-[.97] disabled:opacity-40 disabled:active:scale-100;
+}
+@utility btn-primary {
+  @apply btn bg-brand-700 text-white shadow-[0_4px_0_var(--color-brand-900)] active:translate-y-[2px] active:shadow-[0_2px_0_var(--color-brand-900)];
+}
+@utility btn-gold {
+  @apply btn bg-gold-500 text-white shadow-[0_4px_0_var(--color-gold-700)] active:translate-y-[2px] active:shadow-[0_2px_0_var(--color-gold-700)];
+}
+@utility btn-soft {
+  @apply btn bg-white text-stone-700 ring-1 ring-stone-200;
+}
+@utility chip {
+  @apply rounded-full px-3 py-1.5 text-sm font-bold ring-1 transition;
+}
+
+/* the decorated mushaf page */
+.mushaf {
+  background: var(--color-paper);
+  border-radius: 18px;
+  box-shadow: 0 0 0 1px #e8dcb5, 0 0 0 5px var(--color-paper), 0 0 0 6px #d8c48a, 0 10px 30px -14px rgba(60, 40, 0, .35);
+}
+.sura-head {
+  position: relative;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 12px 50%, var(--color-gold-300) 0 5px, transparent 6px),
+    radial-gradient(circle at calc(100% - 12px) 50%, var(--color-gold-300) 0 5px, transparent 6px),
+    linear-gradient(135deg, var(--color-brand-700), var(--color-brand-800));
+  box-shadow: inset 0 0 0 2px var(--color-gold-300), inset 0 0 0 5px var(--color-brand-800), inset 0 0 0 6px rgba(230, 198, 106, .6);
+}
+.star8 {
+  clip-path: polygon(50% 0%, 61% 15%, 79% 10%, 76% 28%, 93% 35%, 82% 50%, 93% 65%, 76% 72%, 79% 90%, 61% 85%, 50% 100%, 39% 85%, 21% 90%, 24% 72%, 7% 65%, 18% 50%, 7% 35%, 24% 28%, 21% 10%, 39% 15%);
+}
+.pattern-bg {
+  background-color: var(--color-brand-800);
+  background-image:
+    radial-gradient(circle at 0 0, rgba(230, 198, 106, .16) 0 18%, transparent 19%),
+    radial-gradient(circle at 100% 100%, rgba(230, 198, 106, .16) 0 18%, transparent 19%),
+    repeating-conic-gradient(from 22.5deg, rgba(255, 255, 255, .045) 0 45deg, transparent 0 90deg);
+  background-size: 56px 56px, 56px 56px, 56px 56px;
+}
+
+.w-ok { color: inherit; }
+.w-err { color: #dc2626; text-decoration: underline wavy #fca5a5; text-underline-offset: 10px; }
+.w-skip { color: #c2410c; }
+.w-hint { color: #2563eb; }
+.w-new { animation: wordin .35s ease-out; }
+@keyframes wordin {
+  from { opacity: 0; filter: blur(3px); }
+  to { opacity: 1; filter: none; }
+}
+.ayah-mark {
+  font-family: var(--font-quran);
+  color: var(--color-gold-700);
+}
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, .55); }
+  100% { box-shadow: 0 0 0 22px rgba(16, 185, 129, 0); }
+}
+.mic-on { animation: pulse-ring 1.3s infinite; }
+@keyframes shake {
+  0%, 100% { transform: translateX(0) }
+  20%, 60% { transform: translateX(-6px) }
+  40%, 80% { transform: translateX(6px) }
+}
+.shake { animation: shake .35s; }

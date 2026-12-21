@@ -1,0 +1,126 @@
+@import "tailwindcss";
+@import "@fontsource/ibm-plex-sans-arabic/400.css";
+@import "@fontsource/ibm-plex-sans-arabic/500.css";
+@import "@fontsource/ibm-plex-sans-arabic/700.css";
+
+@theme {
+  --font-sans: "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --color-brand-50: #f0fdfa;
+  --color-brand-100: #ccfbf1;
+  --color-brand-500: #14b8a6;
+  --color-brand-600: #0d9488;
+  --color-brand-700: #0f766e;
+  --color-brand-900: #134e4a;
+}
+
+:root {
+  --page-bg: #f6f7f4;
+  color-scheme: light;
+  -webkit-tap-highlight-color: transparent;
+}
+html,
+body {
+  background: var(--page-bg);
+  transition: background-color .3s;
+  color: #1c1917;
+  overscroll-behavior-y: none;
+}
+body {
+  font-family: var(--font-sans);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+@layer base {
+  /* English text inside Arabic screens (in a layer so utilities like text-center still win) */
+  .en {
+    direction: ltr;
+    unicode-bidi: isolate;
+    text-align: left;
+  }
+}
+
+@utility card {
+  @apply rounded-3xl bg-white shadow-[0_1px_2px_rgba(0,0,0,.05),0_8px_24px_-12px_rgba(0,0,0,.12)];
+}
+@utility btn {
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 font-bold transition active:scale-[.97] disabled:opacity-40 disabled:active:scale-100;
+}
+@utility btn-primary {
+  @apply btn bg-brand-600 text-white shadow-[0_4px_0_var(--color-brand-900)] active:translate-y-[2px] active:shadow-[0_2px_0_var(--color-brand-900)];
+}
+@utility btn-soft {
+  @apply btn bg-white text-stone-700 ring-1 ring-stone-200;
+}
+@utility btn-gold {
+  @apply btn bg-amber-400 text-amber-950 shadow-[0_4px_0_#b45309];
+}
+@utility opt {
+  @apply w-full rounded-2xl bg-white p-4 text-start font-medium ring-2 ring-stone-200 transition active:scale-[.98];
+}
+@utility opt-picked {
+  @apply bg-brand-50 ring-brand-500;
+}
+@utility opt-right {
+  @apply bg-emerald-50 ring-emerald-500;
+}
+@utility opt-wrong {
+  @apply bg-rose-50 ring-rose-400;
+}
+@utility tile {
+  @apply rounded-xl bg-white px-3 py-2 font-medium ring-2 ring-stone-200 shadow-[0_2px_0_#d6d3d1] active:translate-y-[1px];
+}
+
+@keyframes pop {
+  0% { transform: scale(.6); opacity: 0 }
+  70% { transform: scale(1.08) }
+  100% { transform: scale(1); opacity: 1 }
+}
+.pop { animation: pop .45s ease-out both }
+@keyframes rise {
+  from { transform: translateY(14px); opacity: 0 }
+  to { transform: none; opacity: 1 }
+}
+.rise { animation: rise .35s ease-out both }
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, .45) }
+  100% { box-shadow: 0 0 0 18px rgba(244, 63, 94, 0) }
+}
+.listening { animation: pulse-ring 1.2s infinite }
+@keyframes shake {
+  20%, 60% { transform: translateX(-6px) }
+  40%, 80% { transform: translateX(6px) }
+}
+.shake { animation: shake .35s }
+
+@media print {
+  .no-print { display: none !important }
+  body { background: white }
+}
+
+@layer base {
+  .ar {
+    direction: rtl;
+    text-align: start;
+  }
+  .ipa {
+    font-family: "Charis SIL", "Doulos SIL", "Gentium Plus", "Lucida Sans Unicode", "Segoe UI", system-ui, sans-serif;
+    color: #0369a1;
+    letter-spacing: 0.01em;
+    text-align: left;
+  }
+}
+.trace-canvas {
+  touch-action: none;
+}
+
+/* horizontal chip rows without a visible scrollbar */
+.no-scrollbar { scrollbar-width: none }
+.no-scrollbar::-webkit-scrollbar { display: none }
+/* children's programs: rounder, bigger touch targets */
+body.kids .card { border-radius: 28px }
+body.kids .btn-primary, body.kids .btn-soft, body.kids .btn-gold { border-radius: 20px; min-height: 3.25rem; font-size: 1.05rem }
+@keyframes floaty { 0%,100% { transform: translateY(0) rotate(-4deg) } 50% { transform: translateY(-8px) rotate(4deg) } }
+.floaty { animation: floaty 4s ease-in-out infinite }
