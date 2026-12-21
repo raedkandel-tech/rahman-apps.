@@ -31,6 +31,32 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
+  // Pages: try the internet first so every update (and any change Netlify makes) shows at once;
+  // fall back to the stored copy after 3 s or with no internet.
+  if (req.mode === "navigate") {
+    e.respondWith((async () => {
+      const c = await caches.open(CACHE);
+      try {
+        const ctl = new AbortController();
+        const t = setTimeout(() => ctl.abort(), 3000);
+        const res = await fetch(req, { signal: ctl.signal, cache: "no-store" });
+        clearTimeout(t);
+        if (res.type === "opaqueredirect") return res;
+        if (res.ok) {
+          let p = new URL(req.url).pathname;
+          if (!p.endsWith("/") && !p.endsWith(".html")) p += "/";
+          await c.put(p, res.clone());
+          return res;
+        }
+      } catch {}
+      const u = new URL(req.url);
+      let p = u.pathname;
+      if (!p.endsWith("/") && !p.endsWith(".html")) p += "/";
+      const hit = (await c.match(p)) || (await c.match(u.pathname, { ignoreSearch: true })) || (await c.match("/404.html")) || (await c.match(new URL("./", self.registration.scope).href));
+      return hit || new Response("", { status: 504 });
+    })());
+    return;
+  }
   e.respondWith((async () => {
     const c = await caches.open(CACHE);
     let path = url.pathname;
