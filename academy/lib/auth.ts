@@ -51,6 +51,8 @@ export async function hashPassword(pw: string) {
   return `${salt}:${await derive(pw, salt)}`;
 }
 export async function verifyPassword(pw: string, stored: string) {
+  // school-linked accounts: cloud|<uuid>|<email>|<salt:hash>
+  if (stored.startsWith("cloud|")) stored = stored.split("|")[3] ?? "";
   const [salt, hash] = stored.split(":");
   if (!salt || !hash) return false;
   return (await derive(pw, salt)) === hash;

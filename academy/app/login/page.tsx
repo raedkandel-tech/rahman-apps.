@@ -43,6 +43,13 @@ export default function LoginPage() {
           <LoginForm firstRun={firstRun} />
         </div>
         {firstRun && (
+          <div className="card mt-4 p-5">
+            <p className="mb-1 text-sm font-bold text-brand-900">عندك حساب من إدارة المدرسة؟</p>
+            <p className="mb-4 text-xs text-stone-500">معلم، إداري، أو مختبِر: ادخل باسم المستخدم وكلمة المرور التي وصلتك من المدير.</p>
+            <LoginForm firstRun={false} />
+          </div>
+        )}
+        {firstRun && (
           <form action={restoreFirstRun} className="card mt-4 space-y-3 p-5">
             <p className="text-sm font-bold text-brand-900">عندك نسخة احتياطية؟</p>
             <p className="text-xs text-stone-500">من جوال سابق أو من برنامج الأكاديمية على الكمبيوتر — استعدها بدل إنشاء حساب جديد.</p>

@@ -3,21 +3,57 @@ import { hasTable, restoreBytes } from "@/lib/sqlite";
 import { get, run, logActivity } from "@/lib/db";
 import { createSession, destroySession, hashPassword, verifyPassword } from "@/lib/auth";
 import { str } from "@/lib/utils";
+import { cloudSignIn, cloudSignOut, isCloudHash, localRoleFor, loginToEmail, makeCloudHash, parseCloudHash, type CloudLogin } from "@/lib/cloud";
 
 export type LoginState = { error?: string };
+
+type LocalUser = { id: number; password_hash: string; active: number };
 
 export async function loginAction(_: LoginState, fd: FormData): Promise<LoginState> {
   const username = str(fd, "username").toLowerCase();
   const password = str(fd, "password");
-  const u = get<{ id: number; password_hash: string; active: number }>(
-    "SELECT id, password_hash, active FROM users WHERE lower(username) = ?",
-    username,
-  );
-  if (!u || !(await verifyPassword(password, u.password_hash))) return { error: "اسم المستخدم أو كلمة المرور غير صحيحة" };
-  if (!u.active) return { error: "هذا الحساب موقوف، راجع المدير" };
-  await createSession(u.id);
-  logActivity(u.id, "تسجيل دخول");
+  if (!username || !password) return { error: "أدخل اسم المستخدم وكلمة المرور" };
+  const local = get<LocalUser>("SELECT id, password_hash, active FROM users WHERE lower(username) = ?", username);
+
+  // 1) an ordinary account on this device
+  if (local && !isCloudHash(local.password_hash) && (await verifyPassword(password, local.password_hash))) {
+    if (!local.active) return { error: "هذا الحساب موقوف، راجع المدير" };
+    return enter(local.id);
+  }
+
+  // 2) a school account (checked online so a disabled account stops at once)
+  const email = local && isCloudHash(local.password_hash) ? parseCloudHash(local.password_hash).email : loginToEmail(username);
+  const r = await cloudSignIn(email, password);
+  if (r.ok) return enter(await linkLocal(r, username, password));
+  if (r.reason === "disabled" && local && isCloudHash(local.password_hash)) run("UPDATE users SET active = 0 WHERE id = ?", local.id);
+  // offline: a school account that already opened on this device may open with the same password
+  if (r.reason === "offline" && local && isCloudHash(local.password_hash) && (await verifyPassword(password, local.password_hash))) {
+    if (!local.active) return { error: "هذا الحساب موقوف، راجع المدير" };
+    return enter(local.id);
+  }
+  return { error: r.reason === "offline" && !local ? "لا يوجد اتصال بالإنترنت للتحقق من حساب المدرسة" : r.message };
+}
+
+async function enter(id: number): Promise<never> {
+  await createSession(id);
+  logActivity(id, "تسجيل دخول");
   redirect("/");
+}
+
+/** Creates or refreshes the device copy of a school account and returns its local id. */
+async function linkLocal(r: Extract<CloudLogin, { ok: true }>, username: string, password: string): Promise<number> {
+  const hash = makeCloudHash(r.id, r.email, await hashPassword(password));
+  const role = localRoleFor(r.roles, r.isFounder);
+  const linked = get<{ id: number }>("SELECT id FROM users WHERE password_hash LIKE ?", `cloud|${r.id}|%`);
+  if (linked) {
+    run("UPDATE users SET name = ?, role = ?, password_hash = ?, active = 1 WHERE id = ?", r.name, role, hash, linked.id);
+    return linked.id;
+  }
+  let uname = username;
+  if (get("SELECT 1 FROM users WHERE lower(username) = ?", uname)) uname = r.email;
+  if (get("SELECT 1 FROM users WHERE lower(username) = ?", uname)) uname = `${r.email}#${r.id.slice(0, 4)}`;
+  const ins = run("INSERT INTO users (name, username, password_hash, role) VALUES (?, ?, ?, ?)", r.name, uname, hash, role);
+  return Number(ins.lastInsertRowid);
 }
 
 export async function setupAction(_: LoginState, fd: FormData): Promise<LoginState> {
@@ -41,6 +77,7 @@ export async function setupAction(_: LoginState, fd: FormData): Promise<LoginSta
 
 export async function logoutAction() {
   await destroySession();
+  await cloudSignOut();
   redirect("/login");
 }
 
