@@ -64,10 +64,14 @@ export async function cloudSignIn(email: string, password: string): Promise<Clou
       return { ok: false, reason: "invalid", message: "اسم المستخدم أو كلمة المرور غير صحيحة" };
     }
     const uid = data.user.id;
-    const [{ data: p }, { data: r }] = await Promise.all([
+    const [{ data: p, error: pe }, { data: r }] = await Promise.all([
       cloud().from("profiles").select("full_name, is_founder, active").eq("id", uid).single(),
       cloud().from("user_roles").select("role").eq("user_id", uid),
     ]);
+    if (pe) {
+      await cloud().auth.signOut({ scope: "local" });
+      return { ok: false, reason: "invalid", message: `تعذّرت قراءة بيانات الحساب من الخادم (${pe.message})` };
+    }
     if (!p || !p.active) {
       await cloud().auth.signOut();
       return { ok: false, reason: "disabled", message: "هذا الحساب معطّل، راجع المدير" };

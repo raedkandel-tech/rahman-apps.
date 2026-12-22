@@ -256,4 +256,10 @@ grant  execute on function public.admin_delete_user(uuid)              to authen
 grant  execute on function public.admin_set_password(uuid,text)        to authenticated;
 grant  execute on function public.admin_update_user(uuid,text,text[],jsonb,text,text) to authenticated;
 
+grant usage on schema public to authenticated;
+grant select on public.centers, public.profiles, public.user_roles, public.user_scopes, public.audit_log to authenticated;
+grant execute on function public.is_manager()            to authenticated;
+grant execute on function public.has_role(text)          to authenticated;
+grant execute on function public.can_access(int, text)   to authenticated;
+
 select 'تم بنجاح ✅' as result, (select count(*) from public.centers) as centers;
