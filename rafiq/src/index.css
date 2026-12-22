@@ -128,3 +128,46 @@ button {
   40%, 80% { transform: translateX(6px) }
 }
 .shake { animation: shake .35s; }
+
+/* ---------- night theme (html.dark) ---------- */
+html.dark {
+  --page-bg: #0c1512;
+  --color-paper: #151d19;
+  color-scheme: dark;
+}
+html.dark body { color: #e7e5e4; }
+html.dark .card,
+html.dark .bg-white,
+html.dark .btn-soft { background-color: #1a2420; }
+html.dark .bg-white\/95 { background-color: rgb(26 36 32 / .95); }
+html.dark .bg-stone-50,
+html.dark .bg-stone-100 { background-color: #222d28; }
+html.dark .bg-stone-200 { background-color: #2c3833; }
+html.dark .ring-stone-200,
+html.dark .btn-soft { --tw-ring-color: #33413b; }
+html.dark .divide-stone-100 > * { border-color: #26312c; }
+html.dark .text-stone-900,
+html.dark .text-stone-700,
+html.dark .btn-soft { color: #e7e5e4; }
+html.dark .text-stone-600 { color: #c8c5c2; }
+html.dark .text-stone-500 { color: #a8a29e; }
+html.dark .text-stone-400 { color: #8a8580; }
+html.dark .text-stone-300 { color: #55605b; }
+html.dark .text-brand-900,
+html.dark .text-brand-800 { color: #a7f3d0; }
+html.dark .text-brand-700 { color: #6ee7b7; }
+html.dark .bg-brand-50 { background-color: #12302a; }
+html.dark .bg-gold-50,
+html.dark .bg-amber-50 { background-color: #2d2614; }
+html.dark .bg-rose-50 { background-color: #3a1a20; }
+html.dark .bg-sky-50 { background-color: #10293a; }
+html.dark .bg-emerald-50 { background-color: #10302a; }
+html.dark .bg-gold-100 { background-color: #4a3d14; }
+html.dark .mushaf {
+  box-shadow: 0 0 0 1px #3b3420, 0 0 0 5px var(--color-paper), 0 0 0 6px #6b5a2a, 0 10px 30px -14px rgba(0, 0, 0, .6);
+}
+html.dark .w-err { color: #f87171; }
+html.dark .w-hint { color: #60a5fa; }
+html.dark input,
+html.dark select,
+html.dark textarea { color: #e7e5e4; }

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { DAY, newPage, review, spread, startOfDay as sod, pageScores, type PageRec } from "./srs";
 
 export type Mistake = { ayah: number; i: number; st: "err" | "skip" | "hint"; said?: string };
 export type Session = {
@@ -8,6 +9,10 @@ export type Session = {
   from: number; // ayah index
   to: number; // ayah index (inclusive)
   mode: "voice" | "self";
+  /** hide (from memory), follow (reading along), test (test me) */
+  variant?: "hide" | "follow" | "test";
+  /** words per mushaf page with their result, to update the page reviews */
+  pages?: Record<number, number>;
   total: number;
   ok: number;
   err: number;
@@ -31,6 +36,13 @@ export type Settings = {
   engine: "rafiq-quran-asr-tiny" | "rafiq-quran-asr" | "device";
   /** keep a recording of each recitation to listen to afterwards */
   record: boolean;
+  /** colour the tajweed rules in the mushaf */
+  tajweed: boolean;
+  /** hidden words: show nothing, or a faint first letter as a hint */
+  peek: "none" | "letter";
+  theme: "light" | "dark" | "auto";
+  /** most page reviews a day (new memorized pages are spread to keep under it) */
+  perDay: number;
 };
 export type State = {
   v: 1;
@@ -41,17 +53,25 @@ export type State = {
   hifz: Record<number, HifzRec>;
   /** how often each word was missed: "ayah:word" -> count */
   weak: Record<string, number>;
+  /** spaced review per mushaf page (1..604) */
+  pages: Record<number, PageRec>;
+  /** achievements earned: id -> time */
+  badges: Record<string, number>;
+  /** pages migrated from the per-sura list (once) */
+  migrated?: boolean;
 };
 
 const KEY = "rafiq:v1";
 const DEFAULT: State = {
   v: 1,
-  settings: { name: "", font: 2, reciter: "Husary_128kbps", tolerance: 1, stopOnError: false, firstWord: false, sound: true, vibrate: true, dailyGoal: 10, engine: "rafiq-quran-asr-tiny", record: true },
+  settings: { name: "", font: 2, reciter: "Husary_128kbps", tolerance: 1, stopOnError: false, firstWord: false, sound: true, vibrate: true, dailyGoal: 10, engine: "rafiq-quran-asr-tiny", record: true, tajweed: false, peek: "none", theme: "auto", perDay: 10 },
   lastRead: null,
   bookmarks: [],
   sessions: [],
   hifz: {},
   weak: {},
+  pages: {},
+  badges: {},
 };
 
 function load(): State {
@@ -96,7 +116,6 @@ export const setSetting = <K extends keyof Settings>(k: K, v: Settings[K]) =>
   });
 
 // ---------- review schedule (spaced repetition, per sura) ----------
-const DAY = 86400000;
 export const INTERVALS = [1, 2, 4, 7, 14, 30, 60]; // days
 export const startOfDay = (t = Date.now()) => {
   const d = new Date(t);
@@ -117,8 +136,67 @@ export function recordSession(sess: Session) {
     r.due = startOfDay(sess.at) + INTERVALS[r.box] * DAY;
     s.hifz[sess.sura] = r;
     for (const m of sess.mistakes) if (m.st !== "hint") s.weak[`${m.ayah}:${m.i}`] = (s.weak[`${m.ayah}:${m.i}`] || 0) + 1;
+    // page reviews: only recitation from memory counts (not reading along)
+    if (sess.variant !== "follow" && sess.pages) {
+      const bad = new Map<number, number>();
+      for (const m of sess.mistakes) {
+        const pg = pageOfAyah(m.ayah);
+        bad.set(pg, (bad.get(pg) || 0) + (m.st === "hint" ? 0.5 : 1));
+      }
+      for (const [pk, n] of Object.entries(sess.pages)) {
+        const pg = +pk;
+        // a page counts once most of it was recited
+        if (n < 8 && n < (pageWordCount(pg) * 0.6)) continue;
+        const pct = ((n - (bad.get(pg) || 0)) / n) * 100;
+        const r = s.pages[pg] || newPage(sod(sess.at));
+        s.pages[pg] = review({ ...r, mem: true }, pct, sess.at);
+      }
+    }
   });
 }
+
+// ----- page helpers (set by the app once the Quran data is loaded) -----
+let pageOfAyah: (a: number) => number = () => 1;
+let pageWordCount: (p: number) => number = () => 100;
+export function setPageHelpers(of: (a: number) => number, words: (p: number) => number) {
+  pageOfAyah = of;
+  pageWordCount = words;
+}
+export { pageScores };
+
+/** mark pages as memorized (or not); new ones are spread over the coming days */
+export function setPagesMemorized(pages: number[], on: boolean) {
+  setState((s) => {
+    if (!on) {
+      for (const p of pages) if (s.pages[p]) s.pages[p].mem = false;
+      return;
+    }
+    const fresh = pages.filter((p) => !s.pages[p]);
+    const days = spread(Object.values(s.pages).filter((r) => r.mem).map((r) => r.due), fresh.length, s.settings.perDay);
+    fresh.forEach((p, k) => (s.pages[p] = newPage(days[k])));
+    for (const p of pages) s.pages[p].mem = true;
+  });
+}
+/** move the per-sura list of an older version onto pages (once) */
+export function migrateToPages(suraPages: (sura: number) => number[]) {
+  const st = getState();
+  if (st.migrated) return;
+  const list = Object.entries(st.hifz)
+    .filter(([, r]) => r.memorized)
+    .flatMap(([k]) => suraPages(+k));
+  setState((s) => {
+    s.migrated = true;
+  });
+  if (list.length) setPagesMemorized([...new Set(list)], true);
+}
+export function earn(id: string) {
+  if (getState().badges[id]) return false;
+  setState((s) => {
+    s.badges[id] = Date.now();
+  });
+  return true;
+}
+export { DAY };
 export function setMemorized(sura: number, on: boolean) {
   setState((s) => {
     const r = s.hifz[sura] || { box: 0, due: startOfDay() + DAY, last: 0, best: 0 };
@@ -126,7 +204,10 @@ export function setMemorized(sura: number, on: boolean) {
     if (on && !r.due) r.due = startOfDay() + DAY;
     s.hifz[sura] = r;
   });
+  setPagesMemorized(suraPagesOf(sura), on);
 }
+let suraPagesOf: (s: number) => number[] = () => [];
+export const setSuraPages = (f: (s: number) => number[]) => (suraPagesOf = f);
 export const isDue = (r: HifzRec | undefined) => !!r && (r.memorized || r.last > 0) && r.due <= startOfDay() + DAY - 1;
 
 export function toggleBookmark(ayah: number) {

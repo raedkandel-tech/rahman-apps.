@@ -1,9 +1,13 @@
 import { useEffect, useLayoutEffect, useState } from "react";
-import { loadQuran, suraLen } from "./quran";
-import { useStore } from "./store";
+import { loadQuran, pageOf, pageWordCount, suraLen, suraPages } from "./quran";
+import { migrateToPages, setPageHelpers, setSuraPages, useStore } from "./store";
 import { HifzPage, HistoryPage, HomePage, TestMePage, WeakPage } from "./home";
 import { IndexPage, ReaderPage, SearchPage } from "./mushaf";
-import { RecitePage, ResultPage, SetupPage } from "./recite";
+import { RecitePage, RecitePagePage, ResultPage, SetupPage } from "./recite";
+import { BadgesPage, StatsPage, TestSummaryPage, useBadgeWatcher } from "./progress";
+import { TajweedPage } from "./mushaf";
+import { SchoolPage, useDailySync } from "./school";
+import { ayahIndex } from "./quran";
 import { FONT_SIZES, SettingsPage } from "./settings";
 import { Icon, ToastHost, go } from "./ui";
 
@@ -23,13 +27,32 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const hash = useHash();
+  useBadgeWatcher();
+  useDailySync();
   const font = useStore((s) => s.settings.font);
   useLayoutEffect(() => {
     document.documentElement.style.setProperty("--q-size", FONT_SIZES[font] + "px");
   }, [font]);
+  const theme = useStore((s) => s.settings.theme);
+  useLayoutEffect(() => {
+    const mq = matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const dark = theme === "dark" || (theme === "auto" && mq.matches);
+      document.documentElement.classList.toggle("dark", dark);
+      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0c1512" : "#064e3b");
+    };
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, [theme]);
   useEffect(() => {
     loadQuran().then(
-      () => setReady(true),
+      () => {
+        setPageHelpers(pageOf, pageWordCount);
+        setSuraPages(suraPages);
+        migrateToPages(suraPages);
+        setReady(true);
+      },
       () => setFailed(true),
     );
   }, []);
@@ -87,15 +110,40 @@ export default function App() {
       const f = clamp(+args[1], 1, n);
       const t = clamp(+args[2], f, n);
       const v = args[4] === "follow" || args[4] === "test" ? args[4] : "hide";
-      page = <RecitePage key={hash} sura={s} from={f} to={t} mode={args[3] === "self" ? "self" : "voice"} variant={v} />;
+      page = <RecitePage key={hash} a0={ayahIndex(s, f)} a1={ayahIndex(s, t)} mode={args[3] === "self" ? "self" : "voice"} variant={v} />;
       break;
     }
+    case "rp": {
+      const pg = clamp(+args[0], 1, 604);
+      page = <RecitePagePage key={hash} page={pg} mode={args[1] === "self" ? "self" : "voice"} variant={args[2] === "follow" ? "follow" : "hide"} />;
+      break;
+    }
+    case "stats":
+      page = <StatsPage />;
+      tab = "home";
+      break;
+    case "badges":
+      page = <BadgesPage />;
+      tab = "home";
+      break;
+    case "testsum":
+      page = <TestSummaryPage />;
+      tab = "setup";
+      break;
+    case "tajweed":
+      page = <TajweedPage />;
+      tab = "index";
+      break;
+    case "school":
+      page = <SchoolPage view={args[0]} id={args[1]} />;
+      tab = "home";
+      break;
     case "result":
       page = <ResultPage id={args[0]} />;
       tab = "home";
       break;
     case "hifz":
-      page = <HifzPage />;
+      page = <HifzPage key={hash} juz={args[0] ? clamp(+args[0], 1, 30) : undefined} />;
       tab = "hifz";
       break;
     case "test":
@@ -121,7 +169,7 @@ export default function App() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg">
       {page}
-      {route !== "recite" && <Nav tab={tab} />}
+      {route !== "recite" && route !== "rp" && <Nav tab={tab} />}
       <ToastHost />
     </div>
   );

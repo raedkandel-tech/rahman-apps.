@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Q, ar, ayahNo, hasBasmalaHeader, juzOf, pageOf, pageRange, search, suraName, suraOf, suraFirstPage, ayahIndex } from "./quran";
-import { getState, setState, toggleBookmark, useStore } from "./store";
-import { Icon, NumStar, Sheet, TopBar, back, go, toast } from "./ui";
+import { getState, setSetting, setState, toggleBookmark, useStore } from "./store";
+import { Icon, NumStar, Sheet, Toggle, TopBar, back, go, toast } from "./ui";
+import { RULES, ayahTajweed, pieces, rulesIn, type Rule } from "./tajweed";
 import { normWord } from "./match";
 import { playAyat, stopAudio } from "./audio";
 
@@ -129,6 +130,7 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
   const [sel, setSel] = useState<number | null>(null);
   const [playing, setPlaying] = useState(-1);
   const reciter = useStore((s) => s.settings.reciter);
+  const tj = useStore((s) => s.settings.tajweed);
   const bookmarks = useStore((s) => s.bookmarks);
   const [a0, a1] = pageRange(page);
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -182,6 +184,15 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
         sub={`الجزء ${ar(juzOf(a0))} · الصفحة ${ar(page)}`}
         onBack={() => back("#/index")}
         right={
+          <div className="flex gap-2">
+          <button
+            onClick={() => setSetting("tajweed", !tj)}
+            className={`grid size-10 place-items-center rounded-full text-[11px] font-bold ring-1 ${tj ? "bg-gold-500 text-white ring-gold-500" : "bg-white text-gold-700 ring-stone-200"}`}
+            aria-label="ألوان التجويد"
+            data-testid="tajweed-toggle"
+          >
+            تجويد
+          </button>
           <button
             onClick={() => {
               if (playing >= 0) {
@@ -194,6 +205,7 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
           >
             <Icon name={playing >= 0 ? "stop" : "play"} className="size-5" />
           </button>
+          </div>
         }
       />
       <div className="px-3">
@@ -211,7 +223,7 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
                       onClick={() => setSel(a)}
                       className={`rounded-lg transition-colors ${sel === a ? "bg-gold-100" : playing === a ? "bg-brand-100" : focus === a ? "bg-gold-50" : ""}`}
                     >
-                      {Q().ayat[a]}{" "}
+                      {tj ? <TajweedText a={a} /> : Q().ayat[a]}{" "}
                       <span className={`ayah-mark ${isBm ? "text-brand-600" : ""}`}>
                         {"\u06DD" + ar(ayahNo(a))}
                       </span>{" "}
@@ -223,6 +235,17 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
           ))}
           <div className="mt-2 text-center text-sm text-gold-700">{ar(page)}</div>
         </article>
+        {tj && (
+          <button onClick={() => go("#/tajweed")} className="mt-3 flex w-full flex-wrap justify-center gap-x-3 gap-y-1 text-[11px]" data-testid="tajweed-legend">
+            {LEGEND.map((r) => (
+              <span key={r} className="flex items-center gap-1">
+                <span className="size-2.5 rounded-full" style={{ background: RULES[r].color }} />
+                {RULES[r].name.split(" (")[0]}
+              </span>
+            ))}
+            <span className="font-bold text-brand-700 underline">شرح الأحكام</span>
+          </button>
+        )}
         <div className="mt-4 flex items-center justify-between gap-3">
           <button onClick={() => turn(1)} disabled={page >= 604} className="btn-soft flex-1">
             <Icon name="back" className="size-5" />
@@ -259,6 +282,7 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
               <Icon name="play" className="size-5 text-brand-700" />
               استمع من هنا
             </button>
+            <AyahRules a={sel} />
             <button className="btn-primary col-span-2" onClick={() => go(`#/setup/${suraOf(sel)}/${ayahNo(sel)}`)}>
               <Icon name="mic" className="size-5" />
               سمِّع من هذه الآية
@@ -309,3 +333,83 @@ export function SearchPage() {
 }
 
 export const firstAyahOfSura = (s: number) => ayahIndex(s, 1);
+
+// ---------------- tajweed ----------------
+const LEGEND: Rule[] = ["madd_lazim", "madd_muttasil", "madd_munfasil", "madd_arid", "ghunnah", "ikhfa", "idgham_g", "iqlab", "qalqalah", "silent"];
+
+export function TajweedText({ a }: { a: number }) {
+  const t = Q().ayat[a];
+  const lab = ayahTajweed(a, t);
+  return (
+    <>
+      {pieces(t, 0, lab).map((p, j) =>
+        p.r ? (
+          <span key={j} style={{ color: RULES[p.r].color }}>
+            {p.t}
+          </span>
+        ) : (
+          p.t
+        ),
+      )}
+    </>
+  );
+}
+
+function AyahRules({ a }: { a: number }) {
+  const list = rulesIn(Q().ayat[a]);
+  if (!list.length) return null;
+  return (
+    <div className="col-span-2 rounded-2xl bg-stone-50 p-3" data-testid="ayah-rules">
+      <div className="mb-2 text-sm font-bold text-brand-900">أحكام التجويد في هذه الآية</div>
+      <div className="max-h-48 space-y-1.5 overflow-y-auto">
+        {list.map((x, i) => (
+          <div key={i} className="flex items-center gap-2 text-sm">
+            <span className="size-3 shrink-0 rounded-full" style={{ background: RULES[x.rule].color }} />
+            <span className="font-bold" style={{ color: RULES[x.rule].color }}>
+              {RULES[x.rule].name}
+            </span>
+            <span className="quran ms-auto !text-[19px] !leading-normal">{x.word}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function TajweedPage() {
+  const tj = useStore((s) => s.settings.tajweed);
+  const groups = [...new Set(Object.values(RULES).map((r) => r.group))];
+  return (
+    <div className="pb-28">
+      <TopBar title="أحكام التجويد" sub="رواية حفص عن عاصم من طريق الشاطبية" onBack={() => back("#/index")} />
+      <div className="space-y-4 px-4">
+        <div className="card p-4">
+          <Toggle on={tj} onChange={(v) => setSetting("tajweed", v)} label="تلوين أحكام التجويد في المصحف" sub="في صفحات المصحف وفي التسميع" />
+        </div>
+        <p className="px-1 text-xs leading-6 text-stone-500">
+          الألوان مأخوذة من علامات الضبط في مصحف المدينة نفسه (مجمع الملك فهد)، وقد طوبقت آلياً مع بيانات تجويد مستقلة منشورة. هي عون على القراءة الصحيحة، والمرجع في الأداء هو التلقي من شيخ متقن.
+        </p>
+        {groups.map((g) => (
+          <section key={g}>
+            <h2 className="mb-2 font-bold text-brand-900">{g}</h2>
+            <div className="space-y-2">
+              {(Object.keys(RULES) as Rule[])
+                .filter((r) => RULES[r].group === g)
+                .map((r) => (
+                  <div key={r} className="card flex gap-3 p-4">
+                    <span className="mt-1 size-4 shrink-0 rounded-full" style={{ background: RULES[r].color }} />
+                    <div>
+                      <div className="font-bold" style={{ color: RULES[r].color }}>
+                        {RULES[r].name}
+                      </div>
+                      <div className="mt-1 text-sm leading-7 text-stone-600">{RULES[r].how}</div>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}

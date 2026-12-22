@@ -10,6 +10,14 @@ import {
 import { Badge, Field, PageHeader, Section, TableWrap } from "@/components/ui";
 
 const ROLES = Object.keys(CLOUD_ROLE_LABELS) as CloudRole[];
+/** WhatsApp number in international form: Syrian 09xxxxxxxx becomes 9639xxxxxxxx */
+function normPhone(p: string) {
+  let d = (p || "").replace(/[^\d]/g, "").replace(/^00/, "");
+  if (/^09\d{8}$/.test(d)) d = "963" + d.slice(1);
+  else if (/^9\d{8}$/.test(d)) d = "963" + d;
+  return d;
+}
+
 type Form = { id?: string; full_name: string; login: string; password: string; phone: string; gender: string; roles: CloudRole[]; scopes: Scope[] };
 const EMPTY: Form = { full_name: "", login: "", password: "", phone: "", gender: "", roles: ["teacher"], scopes: [] };
 const newPassword = () => {
@@ -29,6 +37,7 @@ export default function AccountsPage() {
   const [form, setForm] = useState<Form>({ ...EMPTY, password: newPassword() });
   const [msg, setMsg] = useState<{ ok?: string; err?: string }>({});
   const [busy, setBusy] = useState(false);
+  const [pw, setPw] = useState<{ id: string; value: string } | null>(null);
   const [sent, setSent] = useState<{ name: string; login: string; password: string; phone: string } | null>(null);
 
   const reload = useCallback(async () => {
@@ -47,7 +56,7 @@ export default function AccountsPage() {
     setBusy(true); setMsg({});
     try { await fn(); setMsg({ ok }); await reload(); return true; }
     catch (e) { setMsg({ err: cloudError(e) }); return false; }
-    finally { setBusy(false); }
+    finally { setBusy(false); window.scrollTo({ top: 0, behavior: "smooth" }); }
   };
 
   // ---------- connect this device's manager account to the school account ----------
@@ -78,6 +87,7 @@ export default function AccountsPage() {
     if (!form.roles.length) return setMsg({ err: "اختر دوراً واحداً على الأقل" });
     const managerOnly = form.roles.length === 1 && form.roles[0] === "manager";
     if (!form.scopes.length && !managerOnly) return setMsg({ err: "اختر المركز والقسم الذي يعمل فيه" });
+    form.phone = normPhone(form.phone);
     if (form.id) {
       if (await act(() => updateAccount(form.id!, form), "تم حفظ التعديلات")) setForm({ ...EMPTY, password: newPassword() });
       return;
@@ -94,7 +104,7 @@ export default function AccountsPage() {
     const url = window.location.origin + "/login/";
     const text = `السلام عليكم ${s.name}\nحسابك في تطبيق أكاديمية الرحمن القرآنية:\nالرابط: ${url}\nاسم المستخدم: ${s.login}` +
       (s.password ? `\nكلمة المرور: ${s.password}` : "") + "\nيرجى عدم مشاركة هذه البيانات مع أحد.";
-    const phone = s.phone.replace(/[^\d]/g, "").replace(/^00/, "");
+    const phone = normPhone(s.phone);
     return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
   };
   const centerName = (id: number) => centers.find((c) => c.id === id)?.name ?? "؟";
@@ -175,15 +185,21 @@ export default function AccountsPage() {
                   <td className="text-xs">{a.is_founder ? <Badge tone="gold">المؤسس</Badge> : a.roles.map((r) => CLOUD_ROLE_LABELS[r]).join("، ")}</td>
                   <td className="text-xs">{a.roles.includes("manager") || a.is_founder ? "كل المراكز" : a.scopes.map((s) => `${centerName(s.center_id)} (${SECTION_LABELS[s.section]})`).join("، ") || "—"}</td>
                   <td>{a.active ? <Badge tone="green">فعّال</Badge> : <Badge tone="red">معطّل</Badge>}</td>
-                  <td className="whitespace-nowrap text-left">{!a.is_founder && a.id !== myId && <div className="flex flex-wrap justify-end gap-1">
+                  <td className="whitespace-nowrap text-left">{(a.is_founder || a.id === myId) && <div className="flex justify-end">
+                    <button className="btn-ghost btn-sm" disabled={busy} onClick={() => { setSent(null); setForm({ id: a.id, full_name: a.full_name, login: a.username ?? "", password: "", phone: a.phone ?? "", gender: a.gender ?? "", roles: a.roles.length ? a.roles : ["manager"], scopes: a.scopes }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>تعديل اسمي</button>
+                  </div>}{!a.is_founder && a.id !== myId && <div className="flex flex-wrap justify-end gap-1">
                     <button className="btn-ghost btn-sm" disabled={busy} onClick={() => { setSent(null); setForm({ id: a.id, full_name: a.full_name, login: a.username ?? "", password: "", phone: a.phone ?? "", gender: a.gender ?? "", roles: a.roles, scopes: a.scopes }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>تعديل</button>
-                    <button className="btn-ghost btn-sm" disabled={busy} onClick={async () => {
-                      const p = window.prompt(`كلمة مرور جديدة لـ ${a.full_name} (6 أحرف على الأقل):`, newPassword());
-                      if (p && (await act(() => setAccountPassword(a.id, p), "تم تغيير كلمة المرور"))) setSent({ name: a.full_name, login: a.username ?? "", password: p, phone: a.phone ?? "" });
-                    }}>كلمة مرور</button>
+                    <button className="btn-ghost btn-sm" disabled={busy} onClick={() => setPw(pw?.id === a.id ? null : { id: a.id, value: newPassword() })}>كلمة مرور</button>
                     {a.phone && <a className="btn-ghost btn-sm" href={waLink({ name: a.full_name, login: a.username ?? "", phone: a.phone })} target="_blank" rel="noreferrer">واتساب</a>}
                     <button className="btn-ghost btn-sm" disabled={busy} onClick={() => act(() => setAccountActive(a.id, !a.active), a.active ? "تم تعطيل الحساب" : "تم تفعيل الحساب")}>{a.active ? "تعطيل" : "تفعيل"}</button>
                     <button className="btn-danger btn-sm" disabled={busy} onClick={() => { if (confirm(`حذف حساب ${a.full_name} نهائياً؟`)) act(() => deleteAccount(a.id), "تم حذف الحساب"); }}>حذف</button>
+                  </div>}
+                  {pw?.id === a.id && <div className="mt-2 flex items-center justify-end gap-2">
+                    <input value={pw.value} onChange={(e) => setPw({ id: a.id, value: e.target.value })} dir="ltr" className="input !w-40" minLength={6} aria-label="كلمة المرور الجديدة" />
+                    <button className="btn-primary btn-sm" disabled={busy || pw.value.length < 6} onClick={async () => {
+                      const p = pw.value;
+                      if (await act(() => setAccountPassword(a.id, p), "تم تغيير كلمة المرور")) { setPw(null); setSent({ name: a.full_name, login: a.username ?? "", password: p, phone: a.phone ?? "" }); }
+                    }}>حفظ</button>
                   </div>}</td>
                 </tr>))}</tbody>
             </table></TableWrap>

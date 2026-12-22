@@ -52,6 +52,50 @@ export function SettingsPage() {
             </select>
           </label>
         </div>
+        <div className="card space-y-4 p-4">
+          <Toggle on={s.tajweed} onChange={(v) => setSetting("tajweed", v)} label="ألوان التجويد" sub="تلوين أحكام التجويد في المصحف وفي التسميع" />
+          <div>
+            <div className="mb-2 text-sm font-bold text-stone-600">الكلمات المخفية في التسميع غيباً</div>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  ["none", "مخفية تماماً"],
+                  ["letter", "أول حرف فقط"],
+                ] as const
+              ).map(([k, l]) => (
+                <button key={k} onClick={() => setSetting("peek", k)} className={`chip ${s.peek === k ? "bg-brand-700 text-white ring-brand-700" : "bg-white ring-stone-200"}`} data-testid={`peek-${k}`}>
+                  {l}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="mb-2 text-sm font-bold text-stone-600">المظهر</div>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  ["auto", "تلقائي"],
+                  ["light", "فاتح"],
+                  ["dark", "ليلي"],
+                ] as const
+              ).map(([k, l]) => (
+                <button key={k} onClick={() => setSetting("theme", k)} className={`chip ${s.theme === k ? "bg-brand-700 text-white ring-brand-700" : "bg-white ring-stone-200"}`} data-testid={`theme-${k}`}>
+                  {l}
+                </button>
+              ))}
+            </div>
+          </div>
+          <label className="block">
+            <span className="mb-1 block text-sm font-bold text-stone-600">أقصى عدد من الصفحات الجديدة في مراجعة اليوم</span>
+            <select value={s.perDay} onChange={(e) => setSetting("perDay", +e.target.value)} className="w-full rounded-2xl bg-stone-50 px-4 py-3 ring-1 ring-stone-200">
+              {[3, 5, 10, 15, 20, 30, 40].map((n) => (
+                <option key={n} value={n}>
+                  {ar(n)} صفحات
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         <EngineCard />
         <div className="card divide-y divide-stone-100 px-4">
           <Toggle on={s.record} onChange={(v) => setSetting("record", v)} label="تسجيل تلاوتي" sub="تسمعها بعد التسميع لتعرف موضع الخطأ (آخر ١٥ تلاوة، على جهازك فقط)" />

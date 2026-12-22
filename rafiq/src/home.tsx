@@ -1,23 +1,19 @@
 import { useState } from "react";
-import { Q, ar, ayahNo, pageOf, suraFirstPage, suraLen, suraName, suraOf } from "./quran";
-import { INTERVALS, isDue, setMemorized, setState, startOfDay, useStore, type Session } from "./store";
-import { Icon, NumStar, Ring, Sheet, TopBar, fmtDate, fmtMins, go } from "./ui";
+import { Q, ar, ayahNo, juzPages, pageLabel, pageOf, pageRange, suraLen, suraName, suraOf } from "./quran";
+import { getState, setMemorized, setPagesMemorized, setState, startOfDay, useStore, type Session } from "./store";
+import { duePages } from "./srs";
+import { startSeries } from "./series";
+import { streakOf } from "./progress";
+import { Icon, Ring, Sheet, TopBar, fmtDate, fmtMins, go } from "./ui";
 import { Empty } from "./mushaf";
 
 const DAY = 86400000;
 const pctOf = (s: Session) => (s.total ? Math.round((s.ok / s.total) * 100) : 0);
 const ayatOf = (s: Session) => s.to - s.from + 1;
 
-function streak(sessions: Session[]) {
-  const days = new Set(sessions.map((s) => startOfDay(s.at)));
-  let d = startOfDay();
-  if (!days.has(d)) d -= DAY;
-  let n = 0;
-  while (days.has(d)) {
-    n++;
-    d -= DAY;
-  }
-  return n;
+/** pages due for review today, in order */
+export function reviewQueue() {
+  return duePages(getState().pages);
 }
 
 export function HomePage() {
@@ -25,14 +21,14 @@ export function HomePage() {
   const today = startOfDay();
   const todayAyat = st.sessions.filter((s) => s.at >= today).reduce((n, s) => n + ayatOf(s), 0);
   const goal = st.settings.dailyGoal;
-  const due = Object.entries(st.hifz)
-    .filter(([, r]) => isDue(r))
-    .map(([k]) => +k)
-    .sort((a, b) => st.hifz[a].due - st.hifz[b].due);
-  const last = st.sessions[0];
+  const due = duePages(st.pages);
+  const doneToday = Object.values(st.pages).filter((r) => r.last >= today).length;
+  const memCount = Object.values(st.pages).filter((r) => r.mem).length;
+  const last = st.sessions.find((s) => s.variant !== "test");
   const nextFrom = last && ayahNo(last.to) < suraLen(last.sura) ? ayahNo(last.to) + 1 : null;
   const hour = new Date().getHours();
   const hello = hour < 12 ? "صباح الخير" : "مساء الخير";
+  const badges = Object.keys(st.badges).length;
   return (
     <div className="pb-28">
       <div className="pattern-bg rounded-b-[2rem] px-5 pt-[max(env(safe-area-inset-top),18px)] pb-6 text-white shadow-lg">
@@ -54,31 +50,33 @@ export function HomePage() {
             </Ring>
           </span>
         </div>
-        <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-          <Stat label="أيام متتالية" value={ar(streak(st.sessions))} icon="flame" />
-          <Stat label="سور محفوظة" value={ar(Object.values(st.hifz).filter((r) => r.memorized).length)} icon="star" />
-          <Stat label="جلسات تسميع" value={ar(st.sessions.length)} icon="mic" />
+        <WeekDots sessions={st.sessions} />
+        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+          <Stat label="أيام متتالية" value={ar(streakOf(st.sessions))} icon="flame" />
+          <Stat label="صفحات محفوظة" value={ar(memCount)} icon="book" />
+          <Stat label="إنجازات" value={ar(badges)} icon="star" />
         </div>
       </div>
 
       <div className="-mt-4 space-y-4 px-4">
-        <button onClick={() => go("#/setup")} className="btn-gold w-full !min-h-14 text-lg" data-testid="new-recite">
-          <Icon name="mic" />
-          تسميع جديد
-        </button>
+        {due.length > 0 ? (
+          <button onClick={() => go(`#/rp/${due[0]}/voice`)} className="btn-gold w-full !min-h-14 text-lg" data-testid="start-review">
+            <Icon name="repeat" />
+            ابدأ مراجعة اليوم ({ar(due.length)} {due.length === 1 ? "صفحة" : due.length === 2 ? "صفحتان" : due.length <= 10 ? "صفحات" : "صفحة"})
+          </button>
+        ) : (
+          <button onClick={() => go("#/setup")} className="btn-gold w-full !min-h-14 text-lg" data-testid="new-recite">
+            <Icon name="mic" />
+            تسميع جديد
+          </button>
+        )}
         <div className="grid grid-cols-2 gap-3">
-          <button onClick={() => go("#/test")} className="card flex items-center gap-2 p-3 text-start font-bold" data-testid="go-test">
-            <span className="grid size-10 place-items-center rounded-2xl bg-gold-50 text-gold-700">
-              <Icon name="bulb" className="size-5" />
-            </span>
-            اختبرني
-          </button>
-          <button onClick={() => go("#/weak")} className="card flex items-center gap-2 p-3 text-start font-bold">
-            <span className="grid size-10 place-items-center rounded-2xl bg-rose-50 text-rose-600">
-              <Icon name="repeat" className="size-5" />
-            </span>
-            مواضع أخطائي
-          </button>
+          {due.length > 0 && <HomeTile onClick={() => go("#/setup")} icon="mic" tone="bg-brand-50 text-brand-700" label="تسميع جديد" testid="new-recite" />}
+          <HomeTile onClick={() => go("#/test")} icon="bulb" tone="bg-gold-50 text-gold-700" label="اختبرني" testid="go-test" />
+          <HomeTile onClick={() => go("#/weak")} icon="repeat" tone="bg-rose-50 text-rose-600" label="مواضع أخطائي" />
+          <HomeTile onClick={() => go("#/stats")} icon="list" tone="bg-sky-50 text-sky-700" label="إحصائياتي" />
+          <HomeTile onClick={() => go("#/badges")} icon="star" tone="bg-amber-50 text-amber-600" label="إنجازاتي" />
+          <HomeTile onClick={() => go("#/school")} icon="share" tone="bg-emerald-50 text-emerald-700" label="مع شيخي" testid="go-school" />
         </div>
 
         {last && nextFrom && (
@@ -113,29 +111,33 @@ export function HomePage() {
 
         <section>
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-bold text-brand-900">مراجعة اليوم</h2>
+            <h2 className="font-bold text-brand-900">مراجعة اليوم {doneToday > 0 && <span className="text-sm font-normal text-brand-600">· أنجزت {ar(doneToday)}</span>}</h2>
             <button onClick={() => go("#/hifz")} className="text-sm font-bold text-brand-700">
               حفظي
             </button>
           </div>
           {due.length ? (
-            <div className="card divide-y divide-stone-100">
-              {due.slice(0, 6).map((s) => (
-                <div key={s} className="flex items-center gap-3 px-4 py-3">
-                  <NumStar n={s + 1} className="size-10" />
-                  <div className="min-w-0 flex-1">
-                    <div className="font-bold">سورة {suraName(s)}</div>
-                    <div className="text-xs text-stone-500">{st.hifz[s].last ? `آخر تسميع ${fmtDate(st.hifz[s].last)} · ${ar(st.hifz[s].best)}٪` : "لم تُسمَّع بعد"}</div>
+            <div className="card divide-y divide-stone-100" data-testid="due-list">
+              {due.slice(0, 8).map((p) => {
+                const r = st.pages[p];
+                return (
+                  <div key={p} className="flex items-center gap-3 px-4 py-3">
+                    <PageBadge p={p} score={r.score} />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-bold">{pageLabel(p)}</div>
+                      <div className="text-xs text-stone-500">{r.last ? `آخر تسميع ${fmtDate(r.last)} · ${ar(r.score)}٪` : "لم تُسمَّع بعد"}</div>
+                    </div>
+                    <button onClick={() => go(`#/rp/${p}/voice`)} className="chip bg-brand-700 text-white ring-brand-700">
+                      سمِّع
+                    </button>
                   </div>
-                  <button onClick={() => go(`#/setup/${s}`)} className="chip bg-brand-700 text-white ring-brand-700">
-                    سمِّع
-                  </button>
-                </div>
-              ))}
+                );
+              })}
+              {due.length > 8 && <div className="px-4 py-2 text-center text-xs text-stone-500">و{ar(due.length - 8)} صفحات أخرى</div>}
             </div>
           ) : (
             <div className="card p-4 text-sm text-stone-500">
-              {Object.keys(st.hifz).length ? "لا مراجعة مستحقة اليوم. أحسنت! 🌿" : "أضف السور التي تحفظها من «حفظي» ليذكّرك التطبيق بمراجعتها في وقتها."}
+              {memCount ? "لا مراجعة مستحقة اليوم. أحسنت! 🌿" : "علّم الصفحات أو السور التي تحفظها من «حفظي» ليذكّرك التطبيق بمراجعة كل صفحة في وقتها."}
             </div>
           )}
         </section>
@@ -166,6 +168,45 @@ export function HomePage() {
       </div>
     </div>
   );
+}
+
+function HomeTile({ onClick, icon, tone, label, testid }: { onClick: () => void; icon: string; tone: string; label: string; testid?: string }) {
+  return (
+    <button onClick={onClick} className="card flex items-center gap-2 p-3 text-start font-bold" data-testid={testid}>
+      <span className={`grid size-10 place-items-center rounded-2xl ${tone}`}>
+        <Icon name={icon} className="size-5" />
+      </span>
+      {label}
+    </button>
+  );
+}
+
+/** this week (Saturday to Friday): a dot for each day with a recitation */
+function WeekDots({ sessions }: { sessions: Session[] }) {
+  const today = startOfDay();
+  const dow = (new Date(today).getDay() + 1) % 7; // Saturday = 0
+  const days = new Set(sessions.map((s) => startOfDay(s.at)));
+  const names = ["سبت", "أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
+  return (
+    <div className="mt-4 flex justify-between gap-1">
+      {names.map((n, k) => {
+        const d = today + (k - dow) * DAY;
+        const on = days.has(d);
+        return (
+          <div key={k} className="flex flex-1 flex-col items-center gap-1">
+            <span className={`grid size-7 place-items-center rounded-full text-[11px] ${on ? "bg-gold-500 text-white" : d === today ? "ring-2 ring-gold-300" : "bg-white/10"}`}>{on ? "✓" : ""}</span>
+            <span className={`text-[10px] ${d === today ? "font-bold text-gold-100" : "text-white/60"}`}>{n}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** a page number coloured by how well it is memorized */
+export function PageBadge({ p, score, small }: { p: number; score: number; small?: boolean }) {
+  const c = score < 0 ? "bg-stone-100 text-stone-500" : score >= 90 ? "bg-brand-600 text-white" : score >= 75 ? "bg-gold-500 text-white" : "bg-rose-500 text-white";
+  return <span className={`grid shrink-0 place-items-center rounded-xl font-bold ${small ? "size-9 text-xs" : "size-10 text-sm"} ${c}`}>{ar(p)}</span>;
 }
 
 function Stat({ label, value, icon }: { label: string; value: string; icon: string }) {
@@ -212,22 +253,24 @@ export function HistoryPage() {
   );
 }
 
-export function HifzPage() {
-  const hifz = useStore((s) => s.hifz);
+export function HifzPage({ juz: j0 }: { juz?: number }) {
+  const pages = useStore((s) => s.pages);
+  const perDay = useStore((s) => s.settings.perDay);
   const [pick, setPick] = useState(false);
-  const list = Object.keys(hifz)
-    .map(Number)
-    .sort((a, b) => a - b);
-  const mem = list.filter((s) => hifz[s].memorized);
-  const memAyat = mem.reduce((n, s) => n + suraLen(s), 0);
+  const [juz, setJuz] = useState(j0 ?? 30);
+  const [sel, setSel] = useState<number | null>(null);
+  const mem = Object.keys(pages).map(Number).filter((p) => pages[p].mem);
+  const ps = juzPages(juz);
+  const allOn = ps.every((p) => pages[p]?.mem);
+  const r = sel !== null ? pages[sel] : undefined;
   return (
     <div className="pb-28">
       <TopBar
         title="حفظي ومراجعتي"
-        sub={`${ar(mem.length)} سورة محفوظة · ${ar(memAyat)} آية`}
+        sub={`${ar(mem.length)} صفحة محفوظة من ٦٠٤`}
         right={
           <button onClick={() => setPick(true)} className="chip bg-brand-700 text-white ring-brand-700" data-testid="add-hifz">
-            + أضف سوراً
+            + سور
           </button>
         }
       />
@@ -235,67 +278,90 @@ export function HifzPage() {
         <div className="card p-4">
           <div className="mb-2 flex items-center justify-between text-sm">
             <span className="font-bold text-brand-900">نسبة المحفوظ من القرآن</span>
-            <span className="font-bold text-gold-700">{ar(((memAyat / 6236) * 100).toFixed(1))}٪</span>
+            <span className="font-bold text-gold-700">{ar(((mem.length / 604) * 100).toFixed(1))}٪</span>
           </div>
           <div className="h-3 overflow-hidden rounded-full bg-stone-100">
-            <div className="h-full rounded-full bg-gradient-to-l from-brand-600 to-gold-500" style={{ width: `${(memAyat / 6236) * 100}%` }} />
+            <div className="h-full rounded-full bg-gradient-to-l from-brand-600 to-gold-500" style={{ width: `${(mem.length / 604) * 100}%` }} />
           </div>
           <p className="mt-3 text-xs leading-6 text-stone-500">
-            يذكّرك التطبيق بمراجعة كل سورة في وقتها: كلما أتقنت التسميع (٩٠٪ فأكثر) تباعدت المراجعة ({INTERVALS.map((d) => ar(d)).join("، ")} يوماً)، وإذا قلّت الدقة عن ٧٠٪ عادت المراجعة يومية.
+            لكل صفحة موعد مراجعة خاص بها: كلما سمّعتها متقنة (٩٠٪ فأكثر) تباعد موعدها (يوم، ثم ٣ أيام، ثم أسبوع فأكثر)، وإذا ضعفت (أقل من ٧٥٪) عادت في اليوم التالي. لا يزيد ما يُعرض عليك على {ar(perDay)} صفحات جديدة في اليوم.
           </p>
+          <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-stone-500">
+            <Legend c="bg-brand-600" t="متقنة" />
+            <Legend c="bg-gold-500" t="متوسطة" />
+            <Legend c="bg-rose-500" t="ضعيفة" />
+            <Legend c="bg-stone-200" t="محفوظة لم تُسمَّع" />
+            <Legend c="bg-white ring-1 ring-stone-200" t="غير محفوظة" />
+          </div>
         </div>
-        {list.length ? (
-          <div className="card divide-y divide-stone-100">
-            {list.map((s) => {
-              const r = hifz[s];
-              const dueNow = isDue(r);
+
+        <div className="card p-4">
+          <div className="mb-3 flex items-center gap-2">
+            <select value={juz} onChange={(e) => setJuz(+e.target.value)} className="flex-1 rounded-2xl bg-stone-50 px-3 py-2 font-bold ring-1 ring-stone-200" data-testid="juz-select">
+              {Array.from({ length: 30 }, (_, i) => (
+                <option key={i} value={i + 1}>
+                  الجزء {ar(i + 1)}
+                </option>
+              ))}
+            </select>
+            <button className={`chip ${allOn ? "bg-white ring-stone-200" : "bg-brand-700 text-white ring-brand-700"}`} onClick={() => setPagesMemorized(ps, !allOn)} data-testid="juz-all">
+              {allOn ? "إلغاء الكل" : "أحفظه كله"}
+            </button>
+          </div>
+          <p className="mb-2 text-xs text-stone-500">اضغط على الصفحة لتعلّمها محفوظة أو لتسمّعها.</p>
+          <div className="grid grid-cols-6 gap-2" data-testid="page-grid">
+            {ps.map((p) => {
+              const x = pages[p];
+              const on = x?.mem;
+              const c = !on ? "bg-white text-stone-400 ring-1 ring-stone-200" : x.score < 0 ? "bg-stone-200 text-stone-700" : x.score >= 90 ? "bg-brand-600 text-white" : x.score >= 75 ? "bg-gold-500 text-white" : "bg-rose-500 text-white";
               return (
-                <div key={s} className="flex items-center gap-3 px-3 py-3">
-                  <NumStar n={s + 1} className="size-10" tone={r.memorized ? "gold" : "green"} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 font-bold">
-                      سورة {suraName(s)}
-                      {dueNow && <span className="rounded-full bg-rose-50 px-2 text-[11px] text-rose-600">مستحقة</span>}
-                    </div>
-                    <div className="text-xs text-stone-500">
-                      {r.last ? `أفضل نتيجة ${ar(r.best)}٪ · المراجعة ${dueNow ? "اليوم" : fmtDate(r.due)}` : "لم تُسمَّع بعد"}
-                    </div>
-                  </div>
-                  <button onClick={() => go(`#/setup/${s}`)} className="grid size-10 place-items-center rounded-full bg-brand-50 text-brand-700" aria-label="سمِّع">
-                    <Icon name="mic" className="size-5" />
-                  </button>
-                  <button onClick={() => go(`#/read/${suraFirstPage(s)}/${Q().suras[s][3]}`)} className="grid size-10 place-items-center rounded-full bg-gold-50 text-gold-700" aria-label="اقرأ">
-                    <Icon name="book" className="size-5" />
-                  </button>
-                </div>
+                <button key={p} onClick={() => setSel(p)} className={`relative rounded-xl py-2 text-sm font-bold ${c}`} data-page={p}>
+                  {ar(p)}
+                  {on && isPageDue(x) && <span className="absolute -top-1 -left-1 size-2.5 rounded-full bg-rose-500 ring-2 ring-white" />}
+                </button>
               );
             })}
           </div>
-        ) : (
-          <Empty icon="star" text="اضغط «أضف سوراً» واختر السور التي تحفظها، أو ابدأ تسميعاً وستُضاف السورة تلقائياً." />
-        )}
+        </div>
+        <button className="btn-soft w-full" onClick={() => go("#/weak")}>
+          <Icon name="repeat" className="size-5 text-rose-500" />
+          مواضع أخطائي
+        </button>
       </div>
-      <Sheet open={pick} onClose={() => setPick(false)} title="السور التي أحفظها">
-        <div className="mb-3 flex gap-2">
-          <button className="chip flex-1 bg-white ring-stone-200" onClick={() => Q().suras.forEach((_, i) => i >= 77 && setMemorized(i, true))}>
-            جزء عمّ كاملاً
-          </button>
-          <button className="chip flex-1 bg-white ring-stone-200" onClick={() => Q().suras.forEach((_, i) => i >= 66 && i < 77 && setMemorized(i, true))}>
-            جزء تبارك
-          </button>
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          {Q().suras.map((s, i) => {
-            const on = !!hifz[i]?.memorized;
-            return (
-              <button key={i} onClick={() => setMemorized(i, !on)} className={`flex items-center gap-2 rounded-2xl px-3 py-2 text-start text-sm ring-1 ${on ? "bg-brand-700 text-white ring-brand-700" : "bg-white ring-stone-200"}`}>
-                <span className={`text-xs ${on ? "text-gold-300" : "text-stone-400"}`}>{ar(i + 1)}</span>
-                <span className="truncate font-bold">{s[0]}</span>
-                {on && <Icon name="check" className="ms-auto size-4" />}
+
+      <Sheet open={sel !== null} onClose={() => setSel(null)} title={sel !== null ? `الصفحة ${ar(sel)} · ${pageLabel(sel)}` : ""}>
+        {sel !== null && (
+          <div className="space-y-3">
+            {r?.mem && (
+              <div className="rounded-2xl bg-stone-50 p-3 text-sm text-stone-600">
+                {r.last ? `آخر تسميع ${fmtDate(r.last)} بنتيجة ${ar(r.score)}٪ · ` : "لم تُسمَّع بعد · "}
+                المراجعة {isPageDue(r) ? "اليوم" : fmtDate(r.due)}
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <button className="btn-primary" onClick={() => go(`#/rp/${sel}/voice`)}>
+                <Icon name="mic" className="size-5" /> سمِّعها
               </button>
-            );
-          })}
-        </div>
+              <button className="btn-soft" onClick={() => go(`#/read/${sel}`)}>
+                <Icon name="book" className="size-5" /> اقرأها
+              </button>
+              <button
+                className="btn-soft col-span-2"
+                onClick={() => {
+                  setPagesMemorized([sel], !r?.mem);
+                  setSel(null);
+                }}
+                data-testid="toggle-page"
+              >
+                {r?.mem ? "ليست محفوظة" : "علّمها محفوظة"}
+              </button>
+            </div>
+          </div>
+        )}
+      </Sheet>
+
+      <Sheet open={pick} onClose={() => setPick(false)} title="السور التي أحفظها">
+        <SuraPicker />
         <button className="btn-primary mt-4 w-full" onClick={() => setPick(false)}>
           تم
         </button>
@@ -303,44 +369,79 @@ export function HifzPage() {
     </div>
   );
 }
+const Legend = ({ c, t }: { c: string; t: string }) => (
+  <span className="flex items-center gap-1">
+    <span className={`size-3 rounded ${c}`} />
+    {t}
+  </span>
+);
+const isPageDue = (r: { due: number }) => r.due <= startOfDay() + DAY - 1;
 
+function SuraPicker() {
+  const hifz = useStore((s) => s.hifz);
+  return (
+    <>
+      <div className="mb-3 flex gap-2">
+        <button className="chip flex-1 bg-white ring-stone-200" onClick={() => Q().suras.forEach((_, i) => i >= 77 && setMemorized(i, true))}>
+          جزء عمّ كاملاً
+        </button>
+        <button className="chip flex-1 bg-white ring-stone-200" onClick={() => Q().suras.forEach((_, i) => i >= 66 && i < 77 && setMemorized(i, true))}>
+          جزء تبارك
+        </button>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {Q().suras.map((s, i) => {
+          const on = !!hifz[i]?.memorized;
+          return (
+            <button key={i} onClick={() => setMemorized(i, !on)} className={`flex items-center gap-2 rounded-2xl px-3 py-2 text-start text-sm ring-1 ${on ? "bg-brand-700 text-white ring-brand-700" : "bg-white ring-stone-200"}`}>
+              <span className={`text-xs ${on ? "text-gold-300" : "text-stone-400"}`}>{ar(i + 1)}</span>
+              <span className="truncate font-bold">{s[0]}</span>
+              {on && <Icon name="check" className="ms-auto size-4" />}
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
 
 // ---------------- test me: start from a random verse and continue ----------------
 export function TestMePage() {
-  const hifz = useStore((s) => s.hifz);
-  const mem = Object.keys(hifz)
-    .map(Number)
-    .filter((s) => hifz[s].memorized);
-  const [scope, setScope] = useState<"mem" | "sura" | "juz">(mem.length ? "mem" : "sura");
-  const [sura, setSura] = useState(mem[0] ?? 77);
+  const pages = useStore((s) => s.pages);
+  const memP = Object.keys(pages).map(Number).filter((p) => pages[p].mem);
+  const [scope, setScope] = useState<"mem" | "sura" | "juz">(memP.length ? "mem" : "sura");
+  const [sura, setSura] = useState(77);
   const [juz, setJuz] = useState(30);
   const [count, setCount] = useState(2);
+  const [n, setN] = useState(5);
   const pick = () => {
     const pool: number[] = [];
-    const addSura = (s: number) => {
-      const [, n, , st] = Q().suras[s];
-      for (let a = st; a < st + n; a++) pool.push(a);
-    };
-    if (scope === "mem") mem.forEach(addSura);
-    else if (scope === "sura") addSura(sura);
-    else {
+    let label = "";
+    if (scope === "mem") {
+      for (const p of memP) {
+        const [a, b] = pageRange(p);
+        for (let x = a; x < b; x++) pool.push(x);
+      }
+      label = "من حفظك";
+    } else if (scope === "sura") {
+      const [, len, , st] = Q().suras[sura];
+      for (let a = st; a < st + len; a++) pool.push(a);
+      label = `سورة ${suraName(sura)}`;
+    } else {
       const j = Q().juz;
       for (let a = j[juz - 1]; a < (juz < 30 ? j[juz] : 6236); a++) pool.push(a);
+      label = `الجزء ${ar(juz)}`;
     }
-    if (!pool.length) return;
-    const a = pool[Math.floor(Math.random() * pool.length)];
-    const s = suraOf(a);
-    const from = ayahNo(a);
-    const to = Math.min(suraLen(s), from + count - 1);
-    go(`#/recite/${s}/${from}/${to}/voice/test`);
+    const r = startSeries(pool, n, count, label);
+    if (r) go(r);
   };
   return (
     <div className="pb-28">
-      <TopBar title="اختبرني" sub="يعرض عليك بداية آية عشوائية وتكمل أنت غيباً" onBack={() => go("#/")} />
+      <TopBar title="اختبرني" sub="بداية آية عشوائية وتكمل أنت غيباً" onBack={() => go("#/")} />
       <div className="space-y-4 px-4">
         <div className="pattern-bg rounded-3xl p-5 text-white">
           <Icon name="bulb" className="mb-2 size-8 text-gold-300" />
-          <p className="text-sm leading-7 text-white/90">كما يفعل المحفِّظ: يقرأ عليك بداية آية من حفظك، فتكمل منها. يختبر هذا حفظك الحقيقي دون الاعتماد على تسلسل السورة.</p>
+          <p className="text-sm leading-7 text-white/90">كما يفعل الشيخ: يقرأ عليك بداية آية من حفظك فتكمل منها، ثم ينتقل إلى موضع آخر. في النهاية ترى نتيجتك في كل الأسئلة. يختبر هذا حفظك الحقيقي دون الاعتماد على تسلسل السورة.</p>
         </div>
         <div className="grid grid-cols-3 gap-2 rounded-2xl bg-white p-1 ring-1 ring-stone-200">
           {(
@@ -350,12 +451,12 @@ export function TestMePage() {
               ["juz", "جزء"],
             ] as const
           ).map(([k, l]) => (
-            <button key={k} disabled={k === "mem" && !mem.length} onClick={() => setScope(k)} className={`rounded-xl py-2.5 text-sm font-bold disabled:opacity-40 ${scope === k ? "bg-brand-700 text-white" : "text-stone-600"}`}>
+            <button key={k} disabled={k === "mem" && !memP.length} onClick={() => setScope(k)} className={`rounded-xl py-2.5 text-sm font-bold disabled:opacity-40 ${scope === k ? "bg-brand-700 text-white" : "text-stone-600"}`}>
               {l}
             </button>
           ))}
         </div>
-        {scope === "mem" && <p className="text-sm text-stone-500">من {ar(mem.length)} سورة علّمتَها محفوظة.</p>}
+        {scope === "mem" && <p className="text-sm text-stone-500">من {ar(memP.length)} صفحة علّمتَها محفوظة.</p>}
         {scope === "sura" && (
           <select value={sura} onChange={(e) => setSura(+e.target.value)} className="w-full rounded-2xl bg-white px-4 py-3 font-bold ring-1 ring-stone-200">
             {Q().suras.map((s, i) => (
@@ -374,14 +475,26 @@ export function TestMePage() {
             ))}
           </select>
         )}
-        <div className="card p-4">
-          <div className="mb-2 text-sm font-bold text-stone-600">كم آية تكمل؟</div>
-          <div className="flex gap-2">
-            {[1, 2, 3, 5].map((c) => (
-              <button key={c} onClick={() => setCount(c)} className={`chip flex-1 ${count === c ? "bg-brand-700 text-white ring-brand-700" : "bg-white ring-stone-200"}`}>
-                {ar(c)}
-              </button>
-            ))}
+        <div className="card space-y-4 p-4">
+          <div>
+            <div className="mb-2 text-sm font-bold text-stone-600">عدد الأسئلة</div>
+            <div className="flex gap-2">
+              {[1, 3, 5, 10].map((c) => (
+                <button key={c} onClick={() => setN(c)} className={`chip flex-1 ${n === c ? "bg-brand-700 text-white ring-brand-700" : "bg-white ring-stone-200"}`} data-testid={`n-${c}`}>
+                  {ar(c)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="mb-2 text-sm font-bold text-stone-600">كم آية تكمل في كل سؤال؟</div>
+            <div className="flex gap-2">
+              {[1, 2, 3, 5].map((c) => (
+                <button key={c} onClick={() => setCount(c)} className={`chip flex-1 ${count === c ? "bg-brand-700 text-white ring-brand-700" : "bg-white ring-stone-200"}`}>
+                  {ar(c)}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
         <button onClick={pick} className="btn-gold w-full text-lg" data-testid="test-go">

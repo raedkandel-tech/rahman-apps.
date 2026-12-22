@@ -101,3 +101,37 @@ export function search(query: string, normWord: (s: string) => string, limit = 1
   }
   return out;
 }
+
+/** the mushaf pages a sura is written on */
+export function suraPages(sura: number): number[] {
+  const [, n, , st] = Q().suras[sura];
+  const a = pageOf(st);
+  const b = pageOf(st + n - 1);
+  return Array.from({ length: b - a + 1 }, (_, k) => a + k);
+}
+/** pages of a juz (1..30) */
+export function juzPages(j: number): number[] {
+  const J = Q().juz;
+  const a = pageOf(J[j - 1]);
+  const b = j < 30 ? pageOf(J[j] - 1) : 604;
+  return Array.from({ length: b - a + 1 }, (_, k) => a + k);
+}
+const wc = new Map<number, number>();
+/** number of recited words on a page (for "most of the page was recited") */
+export function pageWordCount(page: number) {
+  let n = wc.get(page);
+  if (n === undefined) {
+    const [a0, a1] = pageRange(page);
+    n = 0;
+    for (let a = a0; a < a1; a++) n += keysOf(a).filter((k) => k.length).length;
+    wc.set(page, n);
+  }
+  return n;
+}
+/** a short name for a page: its sura(s) and the ayat on it */
+export function pageLabel(page: number) {
+  const [a0, a1] = pageRange(page);
+  const s0 = suraOf(a0);
+  const s1 = suraOf(a1 - 1);
+  return s0 === s1 ? `${suraName(s0)} ${ar(ayahNo(a0))}–${ar(ayahNo(a1 - 1))}` : `${suraName(s0)} – ${suraName(s1)}`;
+}

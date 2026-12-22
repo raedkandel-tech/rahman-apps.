@@ -24,6 +24,10 @@ export async function loginAction(_: LoginState, fd: FormData): Promise<LoginSta
   // 2) a school account (checked online so a disabled account stops at once)
   const email = local && isCloudHash(local.password_hash) ? parseCloudHash(local.password_hash).email : loginToEmail(username);
   const r = await cloudSignIn(email, password);
+  if (r.ok && r.roles.length && r.roles.every((x) => x === "student")) {
+    await cloudSignOut();
+    return { error: "هذا حساب طالب: يُستخدم في تطبيق «رفيق الحفظ» لإرسال التسميع إلى الشيخ" };
+  }
   if (r.ok) return enter(await linkLocal(r, username, password));
   if (r.reason === "disabled" && local && isCloudHash(local.password_hash)) run("UPDATE users SET active = 0 WHERE id = ?", local.id);
   // offline: a school account that already opened on this device may open with the same password

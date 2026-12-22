@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Q, ar, ayahIndex, ayahNo, hasBasmalaHeader, keysOf, pageOf, suraLen, suraName, words as ayahWords } from "./quran";
+import { Q, ar, ayahIndex, ayahNo, hasBasmalaHeader, keysOf, pageLabel, pageOf, pageRange, suraLen, suraName, suraOf, words as ayahWords } from "./quran";
+import { ayahTajweed, pieces, RULES } from "./tajweed";
+import { nextInSeries, seriesActive } from "./series";
+import { reviewQueue } from "./home";
 import { align, tokenize, type Mark, type Word } from "./match";
 import { Listener, beep, buzz, canListen, type ListenError, type ListenState } from "./listen";
 import { QuranListener, canRunModel, loadModel, modelState, useModelState, MODELS, type ModelId } from "./asr/engine";
 import { getRecording, saveRecording } from "./recordings";
-import { getState, recordSession, setSetting, useStore, type Mistake, type Session } from "./store";
+import { getState, recordSession, setSetting, startOfDay, useStore, type Mistake, type Session } from "./store";
+import { getMe, useMe } from "./cloud";
+import { sendFromSession } from "./school";
 import { Icon, Ring, Sheet, Toggle, TopBar, back, fmtMins, go, toast } from "./ui";
 import { playAyat, stopAudio } from "./audio";
 import { Empty } from "./mushaf";
@@ -159,13 +164,20 @@ function ModeCard({ on, disabled, onClick, icon, title, sub }: { on: boolean; di
 type DWord = Word & { text: string; first: boolean; last: boolean };
 
 export type Variant = "hide" | "follow" | "test";
-export function RecitePage({ sura, from, to, mode, variant = "hide" }: { sura: number; from: number; to: number; mode: "voice" | "self"; variant?: Variant }) {
+/** recite a page of the mushaf (may cover two suras) */
+export function RecitePagePage({ page, mode, variant }: { page: number; mode: "voice" | "self"; variant?: Variant }) {
+  const [a0, a1] = pageRange(page);
+  return <RecitePage a0={a0} a1={a1 - 1} mode={mode} variant={variant} page={page} />;
+}
+
+export function RecitePage({ a0, a1, mode, variant = "hide", page }: { a0: number; a1: number; mode: "voice" | "self"; variant?: Variant; page?: number }) {
+  const sura = suraOf(a0);
+  const from = ayahNo(a0);
+  const to = suraOf(a1) === sura ? ayahNo(a1) : suraLen(sura);
   const settings = useStore((s) => s.settings);
   const engine = mode === "voice" ? (settings.engine !== "device" && canRunModel() ? settings.engine : canListen() ? "device" : settings.engine) : "device";
   const ms = useModelState();
   const [modelBusy, setModelBusy] = useState(false);
-  const a0 = ayahIndex(sura, from);
-  const a1 = ayahIndex(sura, to);
   const W: DWord[] = useMemo(() => {
     const out: DWord[] = [];
     for (let a = a0; a <= a1; a++) {
@@ -253,9 +265,12 @@ export function RecitePage({ sura, from, to, mode, variant = "hide" }: { sura: n
         skip = 0,
         hint = 0,
         total = 0;
+      const pages: Record<number, number> = {};
       v.forEach((m, k) => {
         if (!W[k].keys.length || m?.st === "auto") return;
         total++;
+        const pg = pageOf(W[k].ayah);
+        pages[pg] = (pages[pg] || 0) + 1;
         const st = m?.st ?? "skip";
         if (st === "ok") ok++;
         else if (st === "err") err++;
@@ -270,6 +285,8 @@ export function RecitePage({ sura, from, to, mode, variant = "hide" }: { sura: n
         from: a0,
         to: a1,
         mode,
+        variant,
+        pages,
         total,
         ok,
         err,
@@ -284,9 +301,10 @@ export function RecitePage({ sura, from, to, mode, variant = "hide" }: { sura: n
         const b = l.recording();
         if (b) saveRecording(sess.id, b);
       }
-      setTimeout(() => go(`#/result/${sess.id}`), 900);
+      const next = variant === "test" && seriesActive() ? nextInSeries(sess) : null;
+      setTimeout(() => go(next ?? `#/result/${sess.id}`), 900);
     },
-    [W, a0, a1, done, mode, sura],
+    [W, a0, a1, done, mode, sura, variant],
   );
 
   /** close the current listening segment: its result becomes fixed */
@@ -441,6 +459,39 @@ export function RecitePage({ sura, from, to, mode, variant = "hide" }: { sura: n
   const listening = lstate !== "off";
   const curAyah = pos < n ? W[pos].ayah : a1;
 
+  // a word, coloured by tajweed when that is on
+  const offsets = useMemo(() => {
+    const o: number[] = [];
+    let at = 0;
+    let ay = -1;
+    W.forEach((w, k) => {
+      if (w.ayah !== ay) {
+        ay = w.ayah;
+        at = 0;
+      }
+      o[k] = at;
+      at += w.text.length + 1;
+    });
+    return o;
+  }, [W]);
+  const TWord = ({ k }: { k: number }) => {
+    if (!settings.tajweed) return <>{W[k].text}</>;
+    const lab = ayahTajweed(W[k].ayah, Q().ayat[W[k].ayah]);
+    return (
+      <>
+        {pieces(W[k].text, offsets[k], lab).map((p, j) =>
+          p.r ? (
+            <span key={j} style={{ color: RULES[p.r].color }}>
+              {p.t}
+            </span>
+          ) : (
+            p.t
+          ),
+        )}
+      </>
+    );
+  };
+
   // ---- render ----
   const blocks: { ayah: number; ws: number[] }[] = [];
   W.forEach((w, k) => {
@@ -451,8 +502,8 @@ export function RecitePage({ sura, from, to, mode, variant = "hide" }: { sura: n
   return (
     <div className="flex min-h-dvh flex-col">
       <TopBar
-        title={`تسميع سورة ${suraName(sura)}`}
-        sub={`الآيات ${ar(from)}–${ar(to)} · ${mode === "voice" ? "بالصوت" : "ذاتي"}`}
+        title={page ? `تسميع الصفحة ${ar(page)}` : variant === "test" ? "اختبرني" : `تسميع سورة ${suraName(sura)}`}
+        sub={page ? `${pageLabel(page)} · ${mode === "voice" ? "بالصوت" : "ذاتي"}` : variant === "test" && seriesActive() ? seriesActive() : `الآيات ${ar(from)}–${ar(ayahNo(a1))} · ${mode === "voice" ? "بالصوت" : "ذاتي"}`}
         onBack={() => (revealed && !done ? setConfirmExit(true) : back("#/"))}
         right={
           <div className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-bold ring-1 ring-stone-200">
@@ -469,27 +520,27 @@ export function RecitePage({ sura, from, to, mode, variant = "hide" }: { sura: n
 
       <div className="flex-1 px-3 pt-3 pb-64">
         <article key={shake} className={`mushaf min-h-[40vh] px-4 py-3 ${shake ? "shake" : ""}`} data-testid="recite">
-          {from === 1 && (
-            <div className="mb-1">
-              <div className="sura-head px-8 py-2 text-center text-white">
-                <div className="quran !text-[22px] !leading-snug !text-center">سورة {suraName(sura)}</div>
-              </div>
-              {hasBasmalaHeader(sura) && <div className="quran mt-1 !text-center !leading-normal text-brand-900/70">{Q().ayat[0]}</div>}
-            </div>
-          )}
           <p className="quran text-stone-900">
             {blocks.map((b) => {
+              const head = ayahNo(b.ayah) === 1 && (variant !== "test" || b.ayah === a0);
               const shown = b.ws.filter((k) => view[k]);
               const complete = shown.length === b.ws.length;
               return (
                 <span key={b.ayah}>
+                  {head && <SuraHead sura={suraOf(b.ayah)} />}
                   {b.ws.map((k) => {
                     const m = view[k];
                     if (!m) {
                       if (variant === "follow" && k >= pos)
                         return (
-                          <span key={k} className={k === pos ? "rounded-md bg-gold-100 text-stone-500" : "text-stone-300"}>
-                            {W[k].text}{" "}
+                          <span key={k} className={k === pos ? "rounded-md bg-gold-100 text-stone-500" : "text-stone-400"}>
+                            <TWord k={k} />{" "}
+                          </span>
+                        );
+                      if (settings.peek === "letter" && k >= pos && W[k].keys.length)
+                        return (
+                          <span key={k} className="text-stone-300" data-peek>
+                            {firstLetter(W[k].text)}…{" "}
                           </span>
                         );
                       if (settings.firstWord && W[k].first && k >= pos)
@@ -503,7 +554,7 @@ export function RecitePage({ sura, from, to, mode, variant = "hide" }: { sura: n
                     const cls = m.st === "err" ? "w-err" : m.st === "skip" ? "w-skip w-err" : m.st === "hint" ? "w-hint" : "w-ok";
                     return (
                       <span key={k} className={`${cls} w-new`} onClick={() => (m.st === "err" || m.st === "skip" ? setLastErr(k) : toggleMistake(k))} data-st={m.st}>
-                        {W[k].text}{" "}
+                        {m.st === "ok" || m.st === "auto" ? <TWord k={k} /> : W[k].text}{" "}
                       </span>
                     );
                   })}
@@ -519,7 +570,7 @@ export function RecitePage({ sura, from, to, mode, variant = "hide" }: { sura: n
           </p>
           {revealed === given && (
             <p className="py-6 text-center text-sm text-stone-500">
-              {mode === "voice" ? (variant === "test" ? "أكمل القراءة من حيث تنتهي الكلمات الظاهرة. اضغط الميكروفون وابدأ." : variant === "follow" ? "اقرأ من المصحف والتطبيق يتابعك كلمة كلمة وينبّهك عند الخطأ." : "اضغط زر الميكروفون وابدأ القراءة غيباً من الآية " + ar(from) + " — ستظهر الآيات كلما قرأت.") : "تذكّر الكلمة التالية ثم اضغط «الكلمة التالية» لتتحقق منها. اضغط على أي كلمة ظهرت لتعلّمها خطأً."}
+              {mode === "voice" ? (variant === "test" ? "أكمل القراءة من حيث تنتهي الكلمات الظاهرة. اضغط الميكروفون وابدأ." : variant === "follow" ? "اقرأ من المصحف والتطبيق يتابعك كلمة كلمة وينبّهك عند الخطأ." : "اضغط زر الميكروفون وابدأ القراءة غيباً من " + (page ? `أول الصفحة (سورة ${suraName(sura)} الآية ${ar(from)})` : "الآية " + ar(from)) + " — ستظهر الآيات كلما قرأت.") : "تذكّر الكلمة التالية ثم اضغط «الكلمة التالية» لتتحقق منها. اضغط على أي كلمة ظهرت لتعلّمها خطأً."}
             </p>
           )}
           <div ref={endRef} />
@@ -654,6 +705,7 @@ export function RecitePage({ sura, from, to, mode, variant = "hide" }: { sura: n
 export function ResultPage({ id }: { id: string }) {
   const sess = useStore((s) => s.sessions.find((x) => x.id === id));
   const rec = useStore((s) => (sess ? s.hifz[sess.sura] : undefined));
+  const allPages = useStore((s) => s.pages);
   if (!sess) return <Empty icon="list" text="لم يُعثر على هذه النتيجة." />;
   const pct = sess.total ? Math.round((sess.ok / sess.total) * 100) : 0;
   const grade = pct >= 95 ? "ممتاز، بارك الله فيك" : pct >= 85 ? "جيد جداً" : pct >= 70 ? "جيد — راجع مواضع الخطأ" : "تحتاج إلى مراجعة";
@@ -664,6 +716,10 @@ export function ResultPage({ id }: { id: string }) {
   const fromNo = ayahNo(sess.from);
   const toNo = ayahNo(sess.to);
   const days = rec ? Math.max(1, Math.round((rec.due - Date.now()) / 86400000)) : 1;
+  const sessPages = Object.keys(sess.pages ?? {}).map(Number);
+  const pageRec = sessPages.length === 1 ? allPages[sessPages[0]] : undefined;
+  const nextDue = sess.variant !== "test" && sess.variant !== "follow" ? (reviewQueue().find((p) => !sessPages.includes(p)) ?? null) : null;
+  const nextDays = pageRec ? Math.max(1, Math.round((pageRec.due - startOfDay()) / 86400000)) : days;
   return (
     <div className="pb-28">
       <TopBar title="نتيجة التسميع" sub={`سورة ${suraName(sura)} · الآيات ${ar(fromNo)}–${ar(toNo)}`} onBack={() => go("#/")} />
@@ -682,7 +738,11 @@ export function ResultPage({ id }: { id: string }) {
               <div className="mt-1 text-sm text-white/75">
                 المدة {fmtMins(sess.secs)} · {sess.mode === "voice" ? "تسميع بالصوت" : "تسميع ذاتي"}
               </div>
-              <div className="mt-1 text-xs text-gold-100/90">المراجعة القادمة بعد {ar(days)} {days === 1 ? "يوم" : days === 2 ? "يومين" : "أيام"}</div>
+              {sess.variant !== "follow" && (
+                <div className="mt-1 text-xs text-gold-100/90">
+                  مراجعة {pageRec ? "الصفحة" : "السورة"} بعد {ar(nextDays)} {nextDays === 1 ? "يوم" : nextDays === 2 ? "يومين" : nextDays <= 10 ? "أيام" : "يوماً"}
+                </div>
+              )}
             </div>
           </div>
           <div className="mt-4 grid grid-cols-4 gap-2 text-center">
@@ -703,6 +763,7 @@ export function ResultPage({ id }: { id: string }) {
         </div>
 
         <RecordingPlayer id={sess.id} />
+        <SendToSheikh sess={sess} />
         {byAyah.size > 0 ? (
           <div className="space-y-3">
             <h2 className="font-bold text-brand-900">مواضع تحتاج انتباهك</h2>
@@ -740,6 +801,12 @@ export function ResultPage({ id }: { id: string }) {
         )}
 
         <div className="grid gap-3">
+          {nextDue !== null && (
+            <button className="btn-gold" onClick={() => go(`#/rp/${nextDue}/${sess.mode}`)} data-testid="next-review">
+              <Icon name="next" className="size-5 rotate-180" />
+              الصفحة التالية في مراجعة اليوم ({ar(nextDue)})
+            </button>
+          )}
           {errAyat.length > 0 && (
             <button className="btn-gold" onClick={() => go(`#/recite/${sura}/${ayahNo(errAyat[0])}/${ayahNo(errAyat[errAyat.length - 1])}/${sess.mode}`)}>
               <Icon name="repeat" className="size-5" />
@@ -782,5 +849,67 @@ function RecordingPlayer({ id }: { id: string }) {
       </div>
       <audio src={url} controls className="w-full" />
     </div>
+  );
+}
+
+/** first letter of a word with its marks (a hint for hidden words) */
+function firstLetter(w: string) {
+  let i = 1;
+  while (i < w.length && /\p{Mn}/u.test(w[i])) i++;
+  return w.slice(0, i);
+}
+
+function SuraHead({ sura }: { sura: number }) {
+  return (
+    <span className="mb-1 block">
+      <span className="sura-head block px-8 py-2 text-center text-white">
+        <span className="quran block !text-[22px] !leading-snug !text-center">سورة {suraName(sura)}</span>
+      </span>
+      {hasBasmalaHeader(sura) && <span className="quran mt-1 block !text-center !leading-normal text-brand-900/70">{Q().ayat[0]}</span>}
+    </span>
+  );
+}
+
+/** send the recording of this recitation to the sheikh (school account) */
+function SendToSheikh({ sess }: { sess: Session }) {
+  const me = useMe();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [has, setHas] = useState(false);
+  useEffect(() => {
+    getRecording(sess.id).then((b) => setHas(!!b));
+  }, [sess.id]);
+  if (!has || (me && !me.student)) return null;
+  return (
+    <>
+      <button className="btn-soft w-full" onClick={() => (getMe() ? setOpen(true) : go("#/school"))} data-testid="send-sheikh">
+        <Icon name="share" className="size-5 text-brand-700" />
+        أرسل التسميع إلى شيخي
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="إرسال إلى الشيخ">
+        <p className="mb-3 text-sm text-stone-500">يصل التسجيل مع الأخطاء التي اكتشفها التطبيق، فيسمعه شيخك ويعلّم على أخطاء الحفظ والتجويد.</p>
+        <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="ملاحظة لشيخك (اختياري)" className="mb-3 w-full rounded-2xl bg-stone-50 px-4 py-3 ring-1 ring-stone-200" />
+        <button
+          className="btn-primary w-full"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              const b = await getRecording(sess.id);
+              if (!b) throw new Error("لم يُعثر على التسجيل");
+              await sendFromSession(sess, b, note);
+              toast("أُرسل التسميع إلى شيخك");
+              setOpen(false);
+            } catch (e) {
+              toast((e as Error).message);
+            }
+            setBusy(false);
+          }}
+        >
+          {busy ? "جارٍ الإرسال…" : "أرسل"}
+        </button>
+      </Sheet>
+    </>
   );
 }

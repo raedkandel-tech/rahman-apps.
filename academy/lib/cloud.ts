@@ -13,12 +13,13 @@ export function cloud(): SupabaseClient {
   return client;
 }
 
-export type CloudRole = "manager" | "admin" | "examiner" | "teacher";
+export type CloudRole = "manager" | "admin" | "examiner" | "teacher" | "student";
 export const CLOUD_ROLE_LABELS: Record<CloudRole, string> = {
   manager: "المدير والمالي",
   admin: "إداري",
   examiner: "مختبِر/ة",
   teacher: "معلم/ة",
+  student: "طالب/ة (رفيق الحفظ)",
 };
 export type Center = { id: number; name: string; has_male: boolean; has_female: boolean; active: boolean };
 export type Scope = { center_id: number; section: "male" | "female" };
