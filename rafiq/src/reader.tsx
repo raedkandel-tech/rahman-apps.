@@ -433,8 +433,9 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
               <Icon name="repeat" className="size-5 text-brand-700" />
               {L("كرِّر الآية", "Repeat the ayah")}
             </button>
+            <div className="col-span-2 grid grid-cols-3 gap-3">
             <button
-              className="btn-soft"
+              className="btn-soft !px-2"
               onClick={() => {
                 toggleBookmark(sel);
                 toast(getState().bookmarks.some((b) => b.ayah === sel) ? L("أضيفت العلامة", "Bookmark added") : L("أزيلت العلامة", "Bookmark removed"));
@@ -444,10 +445,15 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
               <Icon name="bookmark" className="size-5 text-gold-500" />
               {isBm(sel) ? L("إزالة العلامة", "Remove bookmark") : L("علامة", "Bookmark")}
             </button>
-            <button className="btn-soft" onClick={() => (shareAyah(sel), setSel(null))}>
+            <button className="btn-soft !px-2" onClick={() => (copyAyah(sel), setSel(null))} data-testid="copy-ayah">
+              <Icon name="copy" className="size-5 text-brand-700" />
+              {L("نسخ", "Copy")}
+            </button>
+            <button className="btn-soft !px-2" onClick={() => (shareAyah(sel), setSel(null))}>
               <Icon name="share" className="size-5 text-brand-700" />
               {L("مشاركة", "Share")}
             </button>
+            </div>
             <AyahRules a={sel} />
             <button className="btn-gold col-span-2" onClick={() => go(`#/setup/${suraOf(sel)}/${ayahNo(sel)}`)}>
               <Icon name="mic" className="size-5" />
@@ -492,8 +498,26 @@ function PageSuraHead({ sura }: { sura: number }) {
   );
 }
 
+/** the ayah with its reference, signed with the app's name */
+const ayahText = (a: number) => `﴿${Q().ayat[a]}﴾ [${suraTitle(suraOf(a))}: ${ar(ayahNo(a))}]\n${L("— بواسطة تطبيق رفيق الحفظ", "— via the Rafiq al-Hifz app")}`;
+
+export async function copyAyah(a: number) {
+  const txt = ayahText(a);
+  try {
+    await navigator.clipboard.writeText(txt);
+  } catch {
+    const t = document.createElement("textarea");
+    t.value = txt;
+    document.body.appendChild(t);
+    t.select();
+    document.execCommand("copy");
+    t.remove();
+  }
+  toast(L("نُسخت الآية", "Ayah copied"));
+}
+
 export async function shareAyah(a: number) {
-  const txt = `﴿${Q().ayat[a]}﴾ [${suraName(suraOf(a))}: ${ar(ayahNo(a))}]`;
+  const txt = ayahText(a);
   try {
     if (navigator.share) await navigator.share({ text: txt });
     else {

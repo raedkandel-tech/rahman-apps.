@@ -29,7 +29,6 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const hash = useHash();
-  useBadgeWatcher();
   useDailySync();
   const font = useStore((s) => s.settings.font);
   useLayoutEffect(() => {

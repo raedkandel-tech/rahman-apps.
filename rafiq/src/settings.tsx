@@ -104,7 +104,6 @@ export function SettingsPage({ sub }: { sub?: string }) {
           <Row icon="book" label={L("ختمة القراءة", "Reading khatma")} to="#/khatma" />
           <Row icon="clock" label={L("سجل التسميع", "Recitation history")} to="#/history" />
           <Row icon="chart" label={L("إحصائياتي", "My statistics")} to="#/stats" />
-          <Row icon="star" label={L("إنجازاتي", "Achievements")} to="#/badges" />
           <Row icon="sparkle" label={L("أحكام التجويد", "Tajweed rules")} to="#/tajweed" />
           <Row icon="search" label={L("البحث في القرآن", "Search the Quran")} to="#/search" />
         </Group>
@@ -288,7 +287,10 @@ function SubPage({ sub }: { sub: Sub }) {
         )}
       </p>
       <p>{L("التعرّف على الصوت: محرّك القرآن على جهازك.", "Listening: the Quran recognizer runs on your device.")}</p>
-      <p className="text-stone-400">{L("رفيق الحفظ — الإصدار ٢٫١", "Rafiq al-Hifz — version 2.1")} · {ar(Q().ayat.length)} {L("آية", "ayat")}</p>
+      <p className="!mt-4 rounded-2xl bg-brand-50 p-3 text-center text-sm leading-7 font-bold text-brand-800" data-testid="author">
+        {L("صُمِّم هذا التطبيق وأُنشئ بواسطة رائد قنديل، خدمةً لكتاب الله وأهله. نسأل الله أن يتقبّله وينفع به.", "Designed and made by Raed Kandel, in service of the Book of Allah and its people. May Allah accept it and make it beneficial.")}
+      </p>
+      <p className="text-stone-400">{L("رفيق الحفظ — الإصدار ٢٫٢", "Rafiq al-Hifz — version 2.2")} · {ar(Q().ayat.length)} {L("آية", "ayat")}</p>
     </div>
   );
 }

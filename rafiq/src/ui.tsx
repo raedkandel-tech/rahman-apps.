@@ -60,6 +60,13 @@ export function Icon({ name, className = "size-6" }: { name: string; className?:
     next: EN ? <path d="m9 18 6-6-6-6" /> : <path d="m15 18-6-6 6-6" />,
     "chev-r": <path d="m9 18 6-6-6-6" />,
     "chev-l": <path d="m15 18-6-6 6-6" />,
+    trash: <path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v6m4-6v6" />,
+    copy: (
+      <>
+        <rect x="8" y="8" width="12" height="12" rx="2" />
+        <path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" />
+      </>
+    ),
     close: <path d="M6 6l12 12M18 6 6 18" />,
     globe: (
       <>

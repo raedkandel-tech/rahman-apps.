@@ -6,8 +6,8 @@ import { reviewQueue } from "./home";
 import { align, tokenize, type Mark, type Word } from "./match";
 import { Listener, beep, bell, buzz, canListen, type ListenError, type ListenState } from "./listen";
 import { ENGINE, QuranListener, canRunModel, loadModel, modelDownloaded, modelState, useModelState, type ModelId } from "./asr/engine";
-import { getRecording, saveRecording } from "./recordings";
-import { getState, recordSession, setSetting, startOfDay, useStore, type Mistake, type Session } from "./store";
+import { deleteRecordings, getRecording, saveRecording } from "./recordings";
+import { deleteSessions, getState, recordSession, setSetting, startOfDay, useStore, type Mistake, type Session } from "./store";
 import { getMe, useMe } from "./cloud";
 import { sendFromSession } from "./school";
 import { Icon, Ring, Sheet, Toggle, TopBar, back, fmtMins, go, toast } from "./ui";
@@ -922,6 +922,26 @@ export function ResultPage({ id }: { id: string }) {
             <Icon name="book" className="size-5" />
             {L("راجع الآيات في المصحف", "See the ayat in the mushaf")}
           </button>
+          <div className="grid grid-cols-2 gap-3">
+            <button className="btn-soft" onClick={() => go("#/history")} data-testid="go-history">
+              <Icon name="clock" className="size-5 text-brand-700" />
+              {L("سجل التسميع", "All recitations")}
+            </button>
+            <button
+              className="btn-soft !text-rose-600"
+              data-testid="delete-session"
+              onClick={() => {
+                if (!confirm(L("حذف هذا التسميع وتسجيله من السجل؟", "Delete this recitation and its recording?"))) return;
+                deleteSessions([sess.id]);
+                deleteRecordings([sess.id]);
+                toast(L("حُذف التسميع", "Recitation deleted"));
+                go("#/history");
+              }}
+            >
+              <Icon name="trash" className="size-5" />
+              {L("حذف التسميع", "Delete")}
+            </button>
+          </div>
         </div>
       </div>
     </div>
