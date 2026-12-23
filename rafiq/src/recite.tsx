@@ -5,7 +5,7 @@ import { nextInSeries, seriesActive } from "./series";
 import { reviewQueue } from "./home";
 import { align, tokenize, type Mark, type Word } from "./match";
 import { Listener, beep, buzz, canListen, type ListenError, type ListenState } from "./listen";
-import { QuranListener, canRunModel, loadModel, modelState, useModelState, MODELS, type ModelId } from "./asr/engine";
+import { QuranListener, canRunModel, loadModel, modelDownloaded, modelState, useModelState, MODELS, type ModelId } from "./asr/engine";
 import { getRecording, saveRecording } from "./recordings";
 import { getState, recordSession, setSetting, startOfDay, useStore, type Mistake, type Session } from "./store";
 import { getMe, useMe } from "./cloud";
@@ -417,6 +417,11 @@ export function RecitePage({ a0, a1, mode, variant = "hide", page }: { a0: numbe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pos]);
 
+  // the engine is on the phone: load it into memory now, so it is ready when the reciter presses the microphone
+  useEffect(() => {
+    if (mode === "voice" && engine !== "device" && modelDownloaded(engine as ModelId)) loadModel(engine as ModelId).catch(() => {});
+  }, [mode, engine]);
+
   const startListening = async () => {
     setLerr(null);
     setPaused(null);
@@ -683,11 +688,11 @@ export function RecitePage({ a0, a1, mode, variant = "hide", page }: { a0: numbe
         {mode === "voice" && lost && !lerr && <div className="mb-3 rounded-2xl bg-sky-50 p-3 text-sm text-sky-900 ring-1 ring-sky-200">لم أستطع متابعة قراءتك هنا. أعد القراءة من بداية الآية، أو استعن بزر «كلمة».</div>}
         {modelBusy && (
           <div className="mb-3 rounded-2xl bg-brand-50 p-3 text-sm text-brand-900 ring-1 ring-brand-200" data-testid="model-loading">
-            <div className="mb-1 font-bold">{ms.total && ms.loaded < ms.total ? "تحميل محرّك القرآن (مرة واحدة فقط)…" : "تجهيز محرّك القرآن…"}</div>
+            <div className="mb-1 font-bold">{modelDownloaded(engine as ModelId) ? "تجهيز محرّك القرآن من ذاكرة الهاتف… لحظات" : ms.total && ms.loaded < ms.total ? "تحميل محرّك القرآن (مرة واحدة فقط)…" : "تجهيز محرّك القرآن…"}</div>
             <div className="h-2 overflow-hidden rounded-full bg-white">
               <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${ms.total ? Math.round((ms.loaded / ms.total) * 100) : 5}%` }} />
             </div>
-            {ms.total > 0 && <div className="mt-1 text-xs text-brand-700">{ar(Math.round(ms.loaded / 1048576))} من {ar(Math.round(ms.total / 1048576))} م.ب</div>}
+            {ms.total > 0 && !modelDownloaded(engine as ModelId) && <div className="mt-1 text-xs text-brand-700">{ar(Math.round(ms.loaded / 1048576))} من {ar(Math.round(ms.total / 1048576))} م.ب</div>}
           </div>
         )}
         {mode === "voice" && listening && heard && (

@@ -18,15 +18,51 @@ env.fetch = async (u: RequestInfo | URL, init?: RequestInit) => {
   const k = String(u);
   const prev = open.get(k);
   if (prev && !prev.bodyUsed) prev.body?.cancel().catch(() => {});
-  let r = await fetch(u, { ...init, cache: "no-store" });
+  const onnx = /\.onnx$/.test(new URL(k, self.location.href).pathname);
+  // already on the phone in parts? join them straight from the store
+  if (onnx && (await stored(k + ".parts"))) {
+    const m = await get(k + ".parts");
+    if (m.ok) {
+      const r = joined(k, (await m.json()) as { n: number; size: number });
+      open.set(k, r);
+      return r;
+    }
+  }
+  let r = await get(k, init);
   // a big model file stored in parts (hosts that limit file size): join them as one response
-  if (r.status === 404 && /\.onnx$/.test(new URL(k, self.location.href).pathname)) {
-    const m = await fetch(k + ".parts", { cache: "no-store" });
+  if (r.status === 404 && onnx) {
+    const m = await get(k + ".parts");
     if (m.ok) r = joined(k, (await m.json()) as { n: number; size: number });
   }
   open.set(k, r);
   return r;
 };
+/** a model file: from the phone's store if it is there, else downloaded and stored (Safari may not pass a
+ *  worker's requests through the service worker, so the worker keeps the files itself) */
+async function get(k: string, init?: RequestInit) {
+  const url = new URL(k, self.location.href).href;
+  try {
+    const c = await caches.open("rafiq-models-v1");
+    const hit = await c.match(url);
+    if (hit) return hit;
+    const r = await fetch(url, { ...init, cache: "no-store" });
+    if (r.ok && /\/models\//.test(url)) {
+      await c.put(url, r.clone());
+      return (await c.match(url)) ?? r;
+    }
+    return r;
+  } catch {
+    return fetch(url, { ...init, cache: "no-store" });
+  }
+}
+async function stored(k: string) {
+  try {
+    const c = await caches.open("rafiq-models-v1");
+    return !!(await c.match(new URL(k, self.location.href).href));
+  } catch {
+    return false;
+  }
+}
 function joined(k: string, { n, size }: { n: number; size: number }) {
   let i = 0;
   let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
@@ -35,7 +71,7 @@ function joined(k: string, { n, size }: { n: number; size: number }) {
       for (;;) {
         if (!reader) {
           if (i >= n) return ctl.close();
-          const p = await fetch(`${k}.part${i++}`, { cache: "no-store" });
+          const p = await get(`${k}.part${i++}`);
           if (!p.ok || !p.body) return ctl.error(new Error("part " + (i - 1)));
           reader = p.body.getReader();
         }

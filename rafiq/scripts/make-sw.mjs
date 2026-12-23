@@ -99,7 +99,12 @@ self.addEventListener("fetch", (e) => {
       const key = url.origin + url.pathname;
       const hit = await c.match(key);
       if (hit) return hit;
-      const res = await fetch(key);
+      let res;
+      try {
+        res = await fetch(key);
+      } catch {
+        return new Response("", { status: 504 });
+      }
       if (res.ok) await c.put(key, res.clone());
       return res;
     })());

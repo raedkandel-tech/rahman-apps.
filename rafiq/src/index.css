@@ -202,5 +202,5 @@ html.dark .qpc-ruled { border-bottom-color: rgb(200 190 160 / .12); }
   font-size: 1em;
   line-height: 1;
 }
-.qpc-head > span { font-size: 2.1em; transform: translateY(.04em); }
+.qpc-head .qpc-name { height: 1.15em; width: auto; max-width: 70%; }
 .w-faint { opacity: .28; }

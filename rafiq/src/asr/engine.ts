@@ -57,6 +57,7 @@ function getWorker() {
       setMS({ status: "ready", threads: m.threads });
       try {
         if (state.id) localStorage.setItem(FLAG + state.id, "1");
+        navigator.storage?.persist?.().catch(() => {});
       } catch {
         /* ignore */
       }

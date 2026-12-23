@@ -27,6 +27,36 @@ export function loadLayout() {
 }
 export const pageLines = (page: number) => layout?.pages[page - 1];
 
+/** the calligraphic sura names, as drawings (the same in every browser) */
+let names: [string, string][] | null = null;
+let namesP: Promise<void> | null = null;
+function loadNames() {
+  if (names) return Promise.resolve();
+  if (!namesP)
+    namesP = fetch("./qpc/sura-names.json")
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json();
+      })
+      .then((d) => {
+        names = d;
+      })
+      .catch((e) => {
+        namesP = null;
+        throw e;
+      });
+  return namesP;
+}
+export function SuraName({ sura, className = "" }: { sura: number; className?: string }) {
+  const n = names?.[sura];
+  if (!n) return null;
+  return (
+    <svg viewBox={n[0]} className={className} fill="currentColor" role="img" aria-label="">
+      <path transform="scale(1,-1)" d={n[1]} />
+    </svg>
+  );
+}
+
 const fonts = new Map<string, Promise<void>>();
 function loadFont(family: string, url: string) {
   let p = fonts.get(family);
@@ -43,7 +73,7 @@ function loadFont(family: string, url: string) {
 const pageFont = (page: number) => loadFont(`qpc${page}`, `./qpc/p${page}.woff2`);
 /** everything a page needs: the layout, its font, the basmala and sura-name fonts */
 export function preparePage(page: number) {
-  return Promise.all([loadLayout(), pageFont(page), loadFont("qpc-bsml", "./qpc/bsml.ttf"), loadFont("qpc-surahs", "./qpc/surahs.ttf")]).then(() => undefined);
+  return Promise.all([loadLayout(), pageFont(page), loadFont("qpc-bsml", "./qpc/bsml.ttf"), loadNames()]).then(() => undefined);
 }
 
 /** is the page ready to draw (or did it fail, e.g. offline the first time)? */
@@ -126,7 +156,7 @@ export function MushafPage({
     if (line[0] === "h")
       return (
         <div key={i} dir="ltr" className="qpc-head" style={measure ? undefined : { height: lineH }}>
-          <span style={{ fontFamily: "qpc-surahs" }}>{String((line[1] as number) + 1).padStart(3, "0")}</span>
+          <SuraName sura={line[1] as number} className="qpc-name" />
         </div>
       );
     if (line[0] === "b")
