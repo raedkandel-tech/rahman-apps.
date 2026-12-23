@@ -1,12 +1,14 @@
-# روابط التطبيقات (Netlify ← GitHub: rahman-apps.)
+# روابط التطبيقات (Cloudflare ← GitHub: rahman-apps.)
 
-| التطبيق | مشروع Netlify | الرابط | Base directory |
+| التطبيق | مشروع Cloudflare | الرابط | Root directory |
 |---|---|---|---|
-| أكاديمية الرحمن | glittery-figolla-5db44d | https://glittery-figolla-5db44d.netlify.app | academy |
-| رفيق الحفظ | keen-maamoul-de6216 | https://keen-maamoul-de6216.netlify.app | rafiq |
-| تلاقة | tourmaline-mooncake-9fda0c | https://tourmaline-mooncake-9fda0c.netlify.app | talaqa |
-| حساباتي | stalwart-sunflower-9e1833 | https://stalwart-sunflower-9e1833.netlify.app | hisabati |
-| متجري | inspiring-tulumba-ada3cc | https://inspiring-tulumba-ada3cc.netlify.app | matjari |
+| أكاديمية الرحمن | rahman-academy | https://rahman-academy.raed-kandel.workers.dev | /academy |
+| رفيق الحفظ | rahman-apps | https://rahman-apps.raed-kandel.workers.dev | /rafiq |
+| طلاقة | rahman-talaqa | https://rahman-talaqa.raed-kandel.workers.dev | /talaqa |
+| حساباتي | rahman-hisabati | https://rahman-hisabati.raed-kandel.workers.dev | /hisabati |
+| متجري | rahman-matjari | https://rahman-matjari.raed-kandel.workers.dev | /matjari |
 
-كل دفعة (push) إلى الفرع main تُحدّث المواقع تلقائياً على نفس الروابط.
-المزامنة مفعّلة في: الأكاديمية، متجري، حساباتي.
+- إعدادات كل مشروع: Build command `npm run build`، Deploy command `npx wrangler deploy`.
+- كل دفعة (push) إلى الفرع main تُحدّث المواقع تلقائياً.
+- المزامنة (الأكاديمية، متجري، حساباتي) عبر worker/index.js (Durable Objects)، وتُنقل بيانات كل رمز مزامنة مرة واحدة من موقع Netlify القديم عند أول استعمال.
+- روابط Netlify القديمة باقية على النسخة القديمة.
