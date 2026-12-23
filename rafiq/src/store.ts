@@ -45,7 +45,7 @@ export type Settings = {
   /** most page reviews a day (new memorized pages are spread to keep under it) */
   perDay: number;
   /** listening: repeat each ayah, repeat the whole range (0 = endless), speed */
-  play: { each: number; all: number; rate: number };
+  play: { each: number; all: number; rate: number; gap?: number };
 };
 /** reading the whole Quran in a number of days */
 export type Khatma = { start: number; days: number; from: number; pos: number; done: number };

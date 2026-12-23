@@ -4,6 +4,7 @@ import { migrateToPages, setPageHelpers, setSuraPages, useStore } from "./store"
 import { HifzPage, HistoryPage, HomePage, TestMePage, WeakPage } from "./home";
 import { IndexPage, ReaderPage, SearchPage } from "./mushaf";
 import { RecitePage, RecitePagePage, ResultPage, SetupPage } from "./recite";
+import { Onboarding } from "./extras";
 import { BadgesPage, StatsPage, TestSummaryPage, useBadgeWatcher } from "./progress";
 import { TajweedPage } from "./mushaf";
 import { KhatmaPage, PlanPage } from "./plans";
@@ -180,6 +181,7 @@ export default function App() {
       {page}
       {route !== "recite" && route !== "rp" && route !== "read" && <Nav tab={tab} />}
       <ToastHost />
+      <Onboarding />
     </div>
   );
 }

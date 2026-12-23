@@ -5,7 +5,7 @@ import { Q, ar, arQ, ayahNo, hasBasmalaHeader, juzOf, pageOf, pageRange, search,
 import { getState, markRead, setSetting, setState, toggleBookmark, useStore } from "./store";
 import { Icon, Sheet, back, go, replaceHash, toast } from "./ui";
 import { RULES, ayahTajweed, pieces, rulesIn } from "./tajweed";
-import { RECITERS, playAyat, stopAudio } from "./audio";
+import { RECITERS, playAyat, stopAudio, downloadSura, isDownloaded } from "./audio";
 import { MushafPage, usePageReady } from "./mushafpage";
 import { clearVisits, jumpedFrom, leaveReader, useVisits, visitPage } from "./visits";
 import { normWord } from "./match";
@@ -14,15 +14,15 @@ import { SURAS_EN } from "./suras-en";
 
 /** the tafsirs and translations (public/tafsir/<id>, public/tr/<id>; built by scripts/build_library.py) */
 export const LIBRARY: { id: string; name: string; kind: "t" | "tr"; by: string; dir?: "ltr" }[] = [
-  { id: "muyassar", name: "الميسَّر", kind: "t", by: "التفسير الميسَّر — مجمع الملك فهد لطباعة المصحف الشريف" },
-  { id: "mukhtasar", name: "المختصر", kind: "t", by: "المختصر في تفسير القرآن الكريم — مركز تفسير للدراسات القرآنية" },
-  { id: "saadi", name: "السعدي", kind: "t", by: "تيسير الكريم الرحمن — عبد الرحمن بن ناصر السعدي" },
-  { id: "jalalayn", name: "الجلالين", kind: "t", by: "تفسير الجلالين — جلال الدين المحلي وجلال الدين السيوطي" },
-  { id: "ibnkathir", name: "ابن كثير", kind: "t", by: "تفسير القرآن العظيم — ابن كثير" },
-  { id: "baghawi", name: "البغوي", kind: "t", by: "معالم التنزيل — البغوي" },
-  { id: "wasit", name: "الوسيط", kind: "t", by: "التفسير الوسيط — محمد سيد طنطاوي" },
-  { id: "qurtubi", name: "القرطبي", kind: "t", by: "الجامع لأحكام القرآن — القرطبي" },
-  { id: "tabari", name: "الطبري", kind: "t", by: "جامع البيان — ابن جرير الطبري" },
+  { id: "muyassar", name: L("الميسَّر", "Al-Muyassar"), kind: "t", by: L("التفسير الميسَّر — مجمع الملك فهد لطباعة المصحف الشريف", "At-Tafsir al-Muyassar — King Fahd Complex") },
+  { id: "mukhtasar", name: L("المختصر", "Al-Mukhtasar"), kind: "t", by: L("المختصر في تفسير القرآن الكريم — مركز تفسير للدراسات القرآنية", "Al-Mukhtasar — Tafsir Center for Quranic Studies") },
+  { id: "saadi", name: L("السعدي", "As-Sa'di"), kind: "t", by: L("تيسير الكريم الرحمن — عبد الرحمن بن ناصر السعدي", "Taysir al-Karim ar-Rahman — Abd ar-Rahman as-Sa'di") },
+  { id: "jalalayn", name: L("الجلالين", "Al-Jalalayn"), kind: "t", by: L("تفسير الجلالين — جلال الدين المحلي وجلال الدين السيوطي", "Tafsir al-Jalalayn — al-Mahalli and as-Suyuti") },
+  { id: "ibnkathir", name: L("ابن كثير", "Ibn Kathir"), kind: "t", by: L("تفسير القرآن العظيم — ابن كثير", "Tafsir al-Quran al-Azim — Ibn Kathir") },
+  { id: "baghawi", name: L("البغوي", "Al-Baghawi"), kind: "t", by: L("معالم التنزيل — البغوي", "Ma'alim at-Tanzil — al-Baghawi") },
+  { id: "wasit", name: L("الوسيط", "Al-Wasit"), kind: "t", by: L("التفسير الوسيط — محمد سيد طنطاوي", "At-Tafsir al-Wasit — Muhammad Sayyid Tantawi") },
+  { id: "qurtubi", name: L("القرطبي", "Al-Qurtubi"), kind: "t", by: L("الجامع لأحكام القرآن — القرطبي", "Al-Jami' li-Ahkam al-Quran — al-Qurtubi") },
+  { id: "tabari", name: L("الطبري", "At-Tabari"), kind: "t", by: L("جامع البيان — ابن جرير الطبري", "Jami' al-Bayan — Ibn Jarir at-Tabari") },
   { id: "en-saheeh", name: "English (Saheeh)", kind: "tr", by: "Saheeh International", dir: "ltr" },
   { id: "en-rowwad", name: "English (Rowwad)", kind: "tr", by: "Rowwad Translation Center", dir: "ltr" },
   { id: "fr", name: "Français", kind: "tr", by: "Muhammad Hamidullah", dir: "ltr" },
@@ -809,6 +809,43 @@ const EACH = [1, 2, 3, 5, 7, 10];
 const ALL = [1, 2, 3, 5, 10, 0];
 const RATES = [0.75, 1, 1.25, 1.5];
 /** listening options for memorizing: reciter, repeat each ayah, repeat the range, speed */
+const GAPS = [
+  [0, L("بلا", "None")],
+  [1, L("بقدر الآية", "Ayah length")],
+  [1.5, L("مرة ونصف", "1.5×")],
+  [2, L("ضعفها", "Double")],
+] as const;
+
+/** keep this sura's recitation on the phone, to listen with no internet */
+function DownloadSura({ reciter, sura }: { reciter: string; sura: number }) {
+  const [p, setP] = useState<number | null>(null);
+  const [, force] = useState(0);
+  const has = isDownloaded(reciter, sura);
+  return (
+    <button
+      className="flex w-full items-center gap-3 rounded-2xl bg-stone-50 px-4 py-3 text-start text-sm ring-1 ring-stone-200 disabled:opacity-70"
+      disabled={has || p !== null}
+      data-testid="download-sura"
+      onClick={async () => {
+        setP(0);
+        try {
+          await downloadSura(reciter, sura, setP);
+          toast(L(`نُزِّلت ${suraTitle(sura)} — تُسمع الآن دون إنترنت`, `${suraTitle(sura)} downloaded — plays with no internet`));
+        } catch {
+          toast(L("تعذّر التنزيل — تحقّق من الإنترنت", "Download failed — check the internet"));
+        }
+        setP(null);
+        force((n) => n + 1);
+      }}
+    >
+      <Icon name={has ? "check" : "headphones"} className={`size-5 shrink-0 ${has ? "text-brand-600" : "text-brand-700"}`} />
+      <span className="min-w-0 flex-1 font-bold text-stone-700">
+        {has ? L(`${suraTitle(sura)} منزَّلة على جهازك`, `${suraTitle(sura)} is on your phone`) : p !== null ? L(`جارٍ التنزيل… ${ar(Math.round(p * 100))}%`, `Downloading… ${Math.round(p * 100)}%`) : L(`نزِّل ${suraTitle(sura)} للاستماع دون إنترنت`, `Download ${suraTitle(sura)} to listen offline`)}
+      </span>
+    </button>
+  );
+}
+
 export function PlayerOptions({ onPlay, page, range }: { onPlay: (from: number, to: number) => void; page?: number; range?: [number, number] }) {
   const st = useStore((s) => s.settings);
   const pl = st.play;
@@ -875,6 +912,14 @@ export function PlayerOptions({ onPlay, page, range }: { onPlay: (from: number, 
           </button>
         ))}
       </Row>
+      <Row label={L("مهلة بعد كل آية للترديد خلف القارئ", "Pause after each ayah to repeat after the reciter")}>
+        {GAPS.map(([g, l]) => (
+          <button key={g} className={chip((pl.gap ?? 0) === g)} onClick={() => setPl({ gap: g })} data-testid={`gap-${g}`}>
+            {l}
+          </button>
+        ))}
+      </Row>
+      {span && <DownloadSura reciter={st.reciter} sura={suraOf(span[0])} />}
       {span && (
         <button className="btn-primary w-full" onClick={() => onPlay(span[0], span[1])} data-testid="player-start">
           <Icon name="play" className="size-5" />
@@ -913,14 +958,16 @@ function AyahRules({ a }: { a: number }) {
   return (
     <div className="col-span-2 rounded-2xl bg-stone-50 p-3" data-testid="ayah-rules">
       <div className="mb-2 text-sm font-bold text-brand-900">{L("أحكام التجويد في هذه الآية", "Tajweed rules in this ayah")}</div>
-      <div className="max-h-40 space-y-1.5 overflow-y-auto">
+      <div className="max-h-44 space-y-1 overflow-y-auto pe-3 ps-1">
         {list.map((x, i) => (
-          <div key={i} className="flex items-center gap-2 text-sm">
+          <div key={i} className="flex items-center gap-2 text-sm leading-tight">
             <span className="size-3 shrink-0 rounded-full" style={{ background: RULES[x.rule].color }} />
             <span className="font-bold" style={{ color: RULES[x.rule].color }}>
               {RULES[x.rule].name}
             </span>
-            <span className="quran ms-auto !text-[19px] !leading-normal">{x.word}</span>
+            <span className="ms-auto shrink-0 px-2 py-1 text-[20px] leading-[1.9] whitespace-nowrap" style={{ fontFamily: "var(--font-quran)" }} dir="rtl">
+              {x.word}
+            </span>
           </div>
         ))}
       </div>

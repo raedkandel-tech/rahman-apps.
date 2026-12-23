@@ -9,6 +9,7 @@ import { streakOf } from "./progress";
 import { Icon, Ring, Sheet, TopBar, fmtDate, fmtMins, go } from "./ui";
 import { Empty } from "./mushaf";
 import { deleteRecordings } from "./recordings";
+import { BackupCard, EngineBanner } from "./extras";
 
 const pctOf = (s: Session) => (s.total ? Math.round((s.ok / s.total) * 100) : 0);
 const ayatOf = (s: Session) => s.to - s.from + 1;
@@ -115,6 +116,7 @@ export function HomePage() {
       </div>
 
       <div className="relative z-10 -mt-12 space-y-5 px-4">
+        <EngineBanner />
         {/* the two things most opened: read on, recite */}
         <section className="grid grid-cols-2 gap-3">
           <button onClick={() => go(st.lastRead ? `#/read/${st.lastRead.page}/${st.lastRead.ayah}` : "#/read/1")} className="card flex flex-col items-start gap-3 p-4 text-start" data-testid="continue-read">
@@ -177,6 +179,7 @@ export function HomePage() {
         </section>
 
         {/* ayah of the day */}
+        <BackupCard />
         <section className="card overflow-hidden" data-testid="daily-ayah">
           <div className="flex items-center justify-between px-4 pt-3">
             <span className="flex items-center gap-2 text-sm font-bold text-gold-700">

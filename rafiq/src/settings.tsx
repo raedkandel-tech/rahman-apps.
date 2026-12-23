@@ -1,13 +1,14 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Q, ar } from "./quran";
-import { exportBackup, importBackup, resetAll, setSetting, useStore } from "./store";
-import { RECITERS } from "./audio";
+import { importBackup, resetAll, setSetting, useStore } from "./store";
+import { RECITERS, clearDownloads, downloadedCount } from "./audio";
 import { Icon, Toggle, TopBar, back, go, toast } from "./ui";
 import { EN, L, LANG, setLang } from "./i18n";
+import { addReminder, reminderTime, saveBackup } from "./extras";
 
 export const FONT_SIZES = [22, 25, 28, 32, 36];
 
-type Sub = "recite" | "listen" | "mushaf" | "hidden" | "theme" | "goals" | "data" | "about" | "lang";
+type Sub = "recite" | "listen" | "mushaf" | "hidden" | "theme" | "goals" | "data" | "about" | "lang" | "remind";
 const TITLES: Record<Sub, string> = {
   recite: L("التسميع", "Recitation"),
   listen: L("الاستماع", "Listening"),
@@ -18,6 +19,7 @@ const TITLES: Record<Sub, string> = {
   data: L("بياناتي", "My data"),
   about: L("عن التطبيق", "About"),
   lang: L("اللغة", "Language"),
+  remind: L("التذكير اليومي", "Daily reminder"),
 };
 
 /** one row of a settings list: icon, label, current value, arrow */
@@ -98,6 +100,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
         <Group title={L("المظهر", "Appearance")}>
           <Row icon="sparkle" label={L("المظهر", "Theme")} value={theme} to="#/settings/theme" testid="set-theme" />
           <Row icon="target" label={L("الأهداف اليومية", "Daily goals")} value={L(`${ar(s.dailyGoal)} آية`, `${s.dailyGoal} ayat`)} to="#/settings/goals" />
+          <Row icon="clock" label={L("التذكير اليومي", "Daily reminder")} value={reminderTime() ?? L("غير مفعّل", "Off")} to="#/settings/remind" testid="set-remind" />
         </Group>
         <Group title={L("المزيد", "More")}>
           <Row icon="target" label={L("خطة الحفظ", "Memorization plan")} to="#/plan" />
@@ -119,6 +122,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
 function SubPage({ sub }: { sub: Sub }) {
   const s = useStore((x) => x.settings);
   const file = useRef<HTMLInputElement>(null);
+  if (sub === "remind") return <RemindForm />;
   if (sub === "lang")
     return (
       <>
@@ -152,6 +156,7 @@ function SubPage({ sub }: { sub: Sub }) {
       <section>
         <div className="mb-2 px-2 text-[15px] text-stone-500">{L("القارئ (يحتاج إنترنت أول مرة)", "Reciter (needs internet the first time)")}</div>
         <Choice value={s.reciter} onChange={(v) => setSetting("reciter", v)} options={RECITERS.map((r) => [r.id, r.name] as const)} />
+        <Downloads />
       </section>
     );
   if (sub === "mushaf")
@@ -220,18 +225,11 @@ function SubPage({ sub }: { sub: Sub }) {
   if (sub === "data")
     return (
       <div className="space-y-3 rounded-3xl bg-white p-4 ring-1 ring-stone-200/70">
-        <p className="text-sm leading-6 text-stone-500">{L("بياناتك (السجل والمحفوظات والعلامات) محفوظة على هذا الجهاز. احفظ نسخة لنقلها إلى جهاز آخر.", "Your data (history, memorized pages, bookmarks) is kept on this device. Save a copy to move it to another device.")}</p>
+        <p className="text-sm leading-6 text-stone-500">{L("بياناتك (السجل والمحفوظات والعلامات) محفوظة على هذا الجهاز فقط. احفظ نسخة كل أسبوع في «الملفات» أو iCloud، فإذا غيّرت هاتفك أو مُسحت بيانات المتصفح استعدتها من هنا.", "Your data (history, memorized pages, bookmarks) is only on this device. Save a copy weekly to Files or iCloud; if you change phones or the browser data is cleared, restore it here.")}</p>
         <div className="grid grid-cols-2 gap-3">
           <button
             className="btn-soft"
-            onClick={() => {
-              const b = new Blob([exportBackup()], { type: "application/json" });
-              const a = document.createElement("a");
-              a.href = URL.createObjectURL(b);
-              a.download = `rafiq-alhifz-${new Date().toISOString().slice(0, 10)}.json`;
-              a.click();
-              setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-            }}
+            onClick={saveBackup}
           >
             {L("حفظ نسخة", "Save a copy")}
           </button>
@@ -295,3 +293,52 @@ function SubPage({ sub }: { sub: Sub }) {
   );
 }
 
+
+function RemindForm() {
+  const [t, setT] = useState(reminderTime() ?? "20:00");
+  return (
+    <div className="space-y-4 rounded-3xl bg-white p-4 ring-1 ring-stone-200/70" data-testid="remind-form">
+      <p className="text-sm leading-7 text-stone-600">
+        {L(
+          "اختر وقتاً، ثم اضغط الزر: يُضاف موعد يومي إلى تقويم هاتفك، فيذكّرك كل يوم بالمراجعة حتى لو كان التطبيق مغلقاً.",
+          "Choose a time and tap the button: a daily event is added to your phone's calendar, which reminds you every day even when the app is closed.",
+        )}
+      </p>
+      <input type="time" value={t} onChange={(e) => setT(e.target.value)} className="w-full rounded-2xl bg-stone-50 px-4 py-3 text-center text-2xl font-bold ring-1 ring-stone-200" data-testid="remind-time" />
+      <button className="btn-primary w-full" onClick={() => (addReminder(t), toast(L("افتح الملف واختر «إضافة» إلى التقويم", "Open the file and choose «Add» to the calendar")))} data-testid="remind-add">
+        <Icon name="clock" className="size-5" />
+        {L("أضِف التذكير إلى التقويم", "Add the reminder to the calendar")}
+      </button>
+      <p className="text-xs leading-6 text-stone-400">{L("لإلغائه: احذف الموعد «رفيق الحفظ» من تطبيق التقويم.", "To stop it: delete the «Rafiq al-Hifz» event in the Calendar app.")}</p>
+    </div>
+  );
+}
+
+function Downloads() {
+  const [n, setN] = useState(downloadedCount());
+  return (
+    <div className="mt-4 rounded-3xl bg-white p-4 text-sm leading-6 text-stone-600 ring-1 ring-stone-200/70" data-testid="downloads">
+      <p>
+        {L(
+          "لتسمع سورة دون إنترنت: افتح الاستماع في المصحف واضغط «نزِّل السورة».",
+          "To listen to a sura offline: open listening in the mushaf and tap «Download».",
+        )}
+      </p>
+      <div className="mt-2 flex items-center justify-between">
+        <span className="font-bold text-stone-800">{L(`السور المنزّلة: ${ar(n)}`, `Downloaded suras: ${n}`)}</span>
+        {n > 0 && (
+          <button
+            className="chip bg-white text-rose-600 ring-rose-200"
+            onClick={async () => {
+              if (!confirm(L("حذف كل التلاوات المنزّلة من الجهاز؟", "Delete all downloaded recitations?"))) return;
+              await clearDownloads();
+              setN(0);
+            }}
+          >
+            {L("حذف الكل", "Delete all")}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

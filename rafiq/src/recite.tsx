@@ -97,6 +97,14 @@ export function SetupPage({ sura: s0, from: f0 }: { sura?: number; from?: number
         )}
         {mode === "voice" && <EngineNote />}
         <div className="card divide-y divide-stone-100 px-4">
+          {mode === "voice" && (
+            <p className="rounded-2xl bg-sky-50 px-4 py-3 text-xs leading-6 text-sky-900" data-testid="voice-limits">
+              {L(
+                "يتحقق التطبيق من الكلمات وترتيبها ومن الكلمات المتروكة. أما الحركات الدقيقة وأحكام التجويد فقد لا يميّزها، فاعرض تلاوتك على شيخك («مع شيخي»).",
+                "The app checks the words, their order and missed words. Exact vowels and tajweed rules may not be caught — have a teacher hear you («My teacher»).",
+              )}
+            </p>
+          )}
           {mode === "voice" && <Toggle on={settings.stopOnError} onChange={(v) => setSetting("stopOnError", v)} label={L("التوقف عند كل خطأ", "Stop at every mistake")} sub={L("يتوقف الاستماع ويعرض لك الصواب حتى تتابع", "Listening pauses and shows the right word until you go on")} />}
           <Toggle on={settings.firstWord} onChange={(v) => setSetting("firstWord", v)} label={L("إظهار أول كلمة من كل آية", "Show the first word of each ayah")} sub={L("عون للمبتدئ على تذكّر بدايات الآيات", "Helps beginners remember how ayat start")} />
         </div>
@@ -255,8 +263,23 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
   );
 
   const finish = useCallback(
-    (v: (Mark | null)[]) => {
+    (v0: (Mark | null)[]) => {
       if (done) return;
+      // ended early: score only what was recited, up to the last word reached
+      let last = -1;
+      v0.forEach((m, k) => {
+        if (m && m.st !== "auto") last = k;
+      });
+      const inSeries = variant === "test" && !!seriesActive();
+      if (last < 0 && !inSeries) {
+        toast(L("لم يُحفظ شيء — لم تُسمِّع أي كلمة بعد", "Nothing saved — no words recited yet"));
+        back("#/");
+        return;
+      }
+      // a «test me» question left blank still counts as not known
+      if (inSeries) last = v0.length - 1;
+      const v = v0.map((m, k) => (k > last ? ({ st: "auto" } as Mark) : m));
+      const aEnd = W[last].ayah;
       setDone(true);
       listener.current?.stop();
       const s = getState().settings;
@@ -285,7 +308,7 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
         at: Date.now(),
         sura,
         from: a0,
-        to: a1,
+        to: Math.min(a1, aEnd),
         mode,
         variant,
         pages,
@@ -865,6 +888,11 @@ export function ResultPage({ id }: { id: string }) {
 
         <RecordingPlayer id={sess.id} />
         <SendToSheikh sess={sess} />
+        {sess.mode === "voice" && (
+          <p className="px-1 text-[11px] leading-5 text-stone-400">
+            {L("النتيجة عن الكلمات وترتيبها؛ الحركات وأحكام التجويد يحكم عليها الشيخ.", "The score is about words and their order; vowels and tajweed are for a teacher to judge.")}
+          </p>
+        )}
         {byAyah.size > 0 ? (
           <div className="space-y-3">
             <h2 className="font-bold text-brand-900">{L("مواضع تحتاج انتباهك", "Places to work on")}</h2>

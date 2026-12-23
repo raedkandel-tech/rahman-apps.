@@ -4,6 +4,7 @@ import App from "./App";
 import { prepareEngine } from "./asr/engine";
 import "./index.css";
 import { applyLang } from "./i18n";
+import { keepData } from "./extras";
 
 applyLang();
 
@@ -20,3 +21,4 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
 
 // the listening engine: ready in the background as soon as the app is open (after the first screen is drawn)
 setTimeout(prepareEngine, 1200);
+keepData();
