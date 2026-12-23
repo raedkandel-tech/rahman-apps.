@@ -4,7 +4,7 @@ import { ayahTajweed, pieces, RULES } from "./tajweed";
 import { nextInSeries, seriesActive } from "./series";
 import { reviewQueue } from "./home";
 import { align, tokenize, type Mark, type Word } from "./match";
-import { Listener, beep, buzz, canListen, type ListenError, type ListenState } from "./listen";
+import { Listener, beep, bell, buzz, canListen, type ListenError, type ListenState } from "./listen";
 import { QuranListener, canRunModel, loadModel, modelDownloaded, modelState, useModelState, MODELS, type ModelId } from "./asr/engine";
 import { getRecording, saveRecording } from "./recordings";
 import { getState, recordSession, setSetting, startOfDay, useStore, type Mistake, type Session } from "./store";
@@ -106,7 +106,7 @@ export function SetupPage({ sura: s0, from: f0 }: { sura?: number; from?: number
                   [
                     [0, "دقيقة"],
                     [1, "متوسطة"],
-                    [2, "متسامحة"],
+                    [2, "للحفظ فقط"],
                   ] as const
                 ).map(([v, l]) => (
                   <button key={v} onClick={() => setSetting("tolerance", v)} className={`chip flex-1 ${settings.tolerance === v ? "bg-brand-700 text-white ring-brand-700" : "bg-white text-stone-600 ring-stone-200"}`}>
@@ -114,7 +114,7 @@ export function SetupPage({ sura: s0, from: f0 }: { sura?: number; from?: number
                   </button>
                 ))}
               </div>
-              <p className="mt-2 text-xs text-stone-500">إن نبّهك التطبيق على كلمات قرأتها صحيحة فاختر «متسامحة».</p>
+              <p className="mt-2 text-xs text-stone-500">«للحفظ فقط»: يتابع حفظك للكلمات ويتسامح في النطق والتجويد (الأنسب لأغلب الناس). «دقيقة»: ينبّه على أي اختلاف في الكلمة.</p>
             </div>
           )}
         </div>
@@ -171,7 +171,9 @@ export function RecitePagePage({ page, mode, variant }: { page: number; mode: "v
   return <RecitePage a0={a0} a1={a1 - 1} mode={mode} variant={variant} page={page} />;
 }
 
-export function RecitePage({ a0, a1, mode, variant = "hide", page }: { a0: number; a1: number; mode: "voice" | "self"; variant?: Variant; page?: number }) {
+export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: { a0: number; a1: number; mode: "voice" | "self"; variant?: Variant; page?: number }) {
+  // the ayat can be shown or hidden during the recitation (button in the top bar)
+  const [variant, setVariant] = useState<Variant>(variant0);
   const sura = suraOf(a0);
   const from = ayahNo(a0);
   const to = suraOf(a1) === sura ? ayahNo(a1) : suraLen(sura);
@@ -438,7 +440,12 @@ export function RecitePage({ a0, a1, mode, variant = "hide", page }: { a0: numbe
       }
       setModelBusy(false);
     }
-    listener.current?.start();
+    // a clear bell: start reading now (the microphone does not count the bell itself)
+    if (settings.sound) {
+      bell();
+      if (listener.current instanceof QuranListener) listener.current.start(0.75);
+      else setTimeout(() => listener.current?.start(), 650);
+    } else listener.current?.start();
   };
   const stopListening = () => {
     listener.current?.stop();
@@ -567,11 +574,24 @@ export function RecitePage({ a0, a1, mode, variant = "hide", page }: { a0: numbe
         sub={page ? `${pageLabel(page)} · ${mode === "voice" ? "بالصوت" : "ذاتي"}` : variant === "test" && seriesActive() ? seriesActive() : `الآيات ${ar(from)}–${ar(ayahNo(a1))} · ${mode === "voice" ? "بالصوت" : "ذاتي"}`}
         onBack={() => (revealed && !done ? setConfirmExit(true) : back("#/"))}
         right={
+          <div className="flex items-center gap-1.5">
+          {mode === "voice" && variant !== "test" && (
+            <button
+              onClick={() => setVariant(variant === "follow" ? "hide" : "follow")}
+              className={`grid size-9 place-items-center rounded-full ring-1 ${variant === "follow" ? "bg-brand-700 text-white ring-brand-700" : "bg-white text-stone-600 ring-stone-200"}`}
+              aria-label={variant === "follow" ? "إخفاء الآيات" : "إظهار الآيات"}
+              title={variant === "follow" ? "إخفاء الآيات" : "إظهار الآيات"}
+              data-testid="toggle-show"
+            >
+              <Icon name="eye" className="size-5" />
+            </button>
+          )}
           <div className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-bold ring-1 ring-stone-200">
             <span className="text-brand-700">{ar(revealed)}</span>
             <span className="text-stone-400">/</span>
             <span className="text-stone-500">{ar(total)}</span>
             {errs > 0 && <span className="ms-1 rounded-full bg-rose-100 px-2 text-rose-600">{ar(errs)} ✗</span>}
+          </div>
           </div>
         }
       />

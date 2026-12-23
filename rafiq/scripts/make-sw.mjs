@@ -9,6 +9,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 
 const OUT = "dist";
+// the tafsirs and translations (thousands of files) are kept out of public/, where they slow the bundler a lot
+for (const d of ["tafsir", "tr"]) if (fs.existsSync(path.join("library", d))) fs.cpSync(path.join("library", d), path.join(OUT, d), { recursive: true });
 // the bundler copies onnxruntime's 27 MB WebGPU build; the app loads the CPU build from ort/ instead
 for (const f of fs.readdirSync(path.join(OUT, "assets"))) if (/\.(asyncify|jsep)-.*\.wasm$/.test(f)) fs.rmSync(path.join(OUT, "assets", f));
 // Cloudflare refuses files over 25 MiB: split big model files into parts (the speech worker joins them)
@@ -31,7 +33,7 @@ const files = [];
   for (const f of fs.readdirSync(d)) {
     const p = path.join(d, f);
     if (fs.statSync(p).isDirectory()) walk(p);
-    else if (f !== "sw.js" && !f.endsWith(".map") && !/[\\/](audio|models|ort|tafsir|qpc)[\\/]/.test(p)) files.push(path.relative(OUT, p).split(path.sep).join("/"));
+    else if (f !== "sw.js" && !f.endsWith(".map") && !/[\\/](audio|models|ort|tafsir|tr|qpc)[\\/]/.test(p)) files.push(path.relative(OUT, p).split(path.sep).join("/"));
   }
 })(OUT);
 const hash = crypto.createHash("sha1");
@@ -93,7 +95,7 @@ self.addEventListener("fetch", (e) => {
     })());
     return;
   }
-  if (/\\/(models|ort|tafsir|qpc)\\//.test(url.pathname)) {
+  if (/\\/(models|ort|tafsir|tr|qpc)\\//.test(url.pathname)) {
     e.respondWith((async () => {
       const c = await caches.open(MODELS);
       const key = url.origin + url.pathname;

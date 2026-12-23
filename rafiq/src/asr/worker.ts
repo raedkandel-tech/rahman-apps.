@@ -110,6 +110,7 @@ let noise = 0.004; // running noise floor
 let busy = false;
 let running = false;
 let segId = 0;
+let skip = 0; // samples still to ignore (the start bell)
 const FRAME = 480; // 30 ms
 
 function post(m: unknown) {
@@ -187,10 +188,10 @@ async function tick() {
   busy = true;
   try {
     const silence = len - lastSpeechEnd;
-    if (speechSamples > SR * 0.2 && silence > SR * 0.55) {
+    if (speechSamples > SR * 0.2 && silence > SR * 0.42) {
       // a pause after speech: the end of a phrase
       await finalize(lastSpeechEnd);
-    } else if (len > SR * 12) {
+    } else if (len > SR * 10) {
       // long phrase without a pause: cut at the quietest point of the last 3 s
       let best = len - SR, bestE = Infinity;
       for (let o = len - SR * 3; o + FRAME <= len - SR * 0.5; o += FRAME) {
@@ -202,7 +203,7 @@ async function tick() {
         }
       }
       await finalize(best);
-    } else if (speechSamples > SR * 0.2 && len - decodedAt > SR * 0.45) {
+    } else if (speechSamples > SR * 0.2 && len - decodedAt > SR * 0.35) {
       decodedAt = len;
       const id = segId;
       const text = await decode(buf.slice(0, len));
@@ -227,9 +228,17 @@ self.onmessage = async (ev: MessageEvent) => {
     decodedAt = 0;
     speechSamples = 0;
     lastSpeechEnd = 0;
-    if (!timer) timer = setInterval(() => running && tick(), 120);
+    skip = m.skip || 0;
+    if (!timer) timer = setInterval(() => running && tick(), 80);
   } else if (m.type === "audio") {
-    if (running) append(m.samples as Float32Array);
+    if (!running) return;
+    let x = m.samples as Float32Array;
+    if (skip > 0) {
+      const k = Math.min(skip, x.length);
+      skip -= k;
+      x = x.subarray(k);
+    }
+    if (x.length) append(x);
   } else if (m.type === "stop") {
     running = false;
     while (busy) await new Promise((r) => setTimeout(r, 30));

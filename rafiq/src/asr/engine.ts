@@ -152,7 +152,8 @@ export class QuranListener {
     return this.on;
   }
 
-  async start() {
+  /** skip: seconds of sound to ignore at the start (the bell) */
+  async start(skip = 0) {
     if (this.on) return;
     if (state.status !== "ready") {
       this.onError("model");
@@ -203,7 +204,7 @@ export class QuranListener {
       this.rec.push(i16);
       w.postMessage({ type: "audio", samples: s }, [s.buffer]);
     };
-    w.postMessage({ type: "start" });
+    w.postMessage({ type: "start", skip: Math.round(skip * 16000) });
     await ctx.resume();
     this.onState("on");
   }

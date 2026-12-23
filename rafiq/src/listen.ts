@@ -128,6 +128,39 @@ export function beep(kind: "err" | "done" = "err") {
     /* no audio */
   }
 }
+/** a clear bell (struck metal: a few inharmonic partials that ring out) — the signal to start reading */
+export function bell() {
+  try {
+    ctx = ctx || new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+    ctx.resume?.();
+    const t = ctx.currentTime;
+    const out = ctx.createGain();
+    out.gain.value = 0.9;
+    out.connect(ctx.destination);
+    const f0 = 1046.5; // C6
+    for (const [r, a, d] of [
+      [1, 0.5, 1.1],
+      [2.0, 0.25, 0.8],
+      [2.76, 0.2, 0.6],
+      [5.4, 0.12, 0.35],
+      [0.5, 0.3, 1.2],
+    ]) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.value = f0 * r;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(a, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g).connect(out);
+      o.start(t);
+      o.stop(t + d + 0.05);
+    }
+  } catch {
+    /* no audio */
+  }
+  buzz(60);
+}
 export function buzz(ms = 120) {
   try {
     navigator.vibrate?.(ms);

@@ -27,6 +27,7 @@ export type Settings = {
   font: number; // 0..4
   reciter: string;
   tolerance: 0 | 1 | 2;
+  tolV2?: boolean;
   stopOnError: boolean;
   firstWord: boolean;
   sound: boolean;
@@ -74,7 +75,7 @@ export type State = {
 const KEY = "rafiq:v1";
 const DEFAULT: State = {
   v: 1,
-  settings: { name: "", font: 2, reciter: "Husary_128kbps", tolerance: 1, stopOnError: false, firstWord: false, sound: true, vibrate: true, dailyGoal: 10, engine: "rafiq-quran-asr-tiny", record: true, tajweed: false, peek: "none", theme: "auto", perDay: 10, play: { each: 1, all: 1, rate: 1 } },
+  settings: { name: "", font: 2, reciter: "Husary_128kbps", tolerance: 2, stopOnError: false, firstWord: false, sound: true, vibrate: true, dailyGoal: 10, engine: "rafiq-quran-asr-tiny", record: true, tajweed: false, peek: "none", theme: "auto", perDay: 10, play: { each: 1, all: 1, rate: 1 } },
   lastRead: null,
   bookmarks: [],
   sessions: [],
@@ -92,6 +93,9 @@ function load(): State {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw);
+      // v2: "memorization only" (lenient) became the default; move users still on the old default
+      if (s.settings && s.settings.tolerance === 1 && !s.settings.tolV2) s.settings.tolerance = 2;
+      if (s.settings) s.settings.tolV2 = true;
       return { ...DEFAULT, ...s, settings: { ...DEFAULT.settings, ...(s.settings || {}) } };
     }
   } catch {
@@ -166,6 +170,13 @@ export function recordSession(sess: Session) {
         s.pages[pg] = review({ ...r, mem: true }, pct, sess.at);
       }
     }
+  });
+}
+
+/** remove recitations from the log (ids, or all). The memorization progress stays. */
+export function deleteSessions(ids: string[] | "all") {
+  setState((s) => {
+    s.sessions = ids === "all" ? [] : s.sessions.filter((x) => !ids.includes(x.id));
   });
 }
 

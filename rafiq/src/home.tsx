@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Q, ar, ayahIndex, ayahNo, juzPages, pageLabel, pageOf, pageRange, suraLen, suraName, suraOf } from "./quran";
-import { DAY, getState, khatmaToday, planIndex, planPortion, setMemorized, setPagesMemorized, setState, startOfDay, useStore, type Session } from "./store";
+import { DAY, deleteSessions, getState, khatmaToday, planIndex, planPortion, setMemorized, setPagesMemorized, setState, startOfDay, useStore, type Session } from "./store";
 import { TafsirSheet, shareAyah } from "./reader";
 import { duePages } from "./srs";
 import { startSeries } from "./series";
 import { streakOf } from "./progress";
 import { Icon, Ring, Sheet, TopBar, fmtDate, fmtMins, go } from "./ui";
 import { Empty } from "./mushaf";
+import { deleteRecordings } from "./recordings";
 
 const pctOf = (s: Session) => (s.total ? Math.round((s.ok / s.total) * 100) : 0);
 const ayatOf = (s: Session) => s.to - s.from + 1;
@@ -266,10 +267,11 @@ export function PageBadge({ p, score, small }: { p: number; score: number; small
   return <span className={`grid shrink-0 place-items-center rounded-xl font-bold ${small ? "size-9 text-xs" : "size-10 text-sm"} ${c}`}>{ar(p)}</span>;
 }
 
-export function SessionRow({ s }: { s: Session }) {
+export function SessionRow({ s, sel, onSel }: { s: Session; sel?: boolean; onSel?: () => void }) {
   const p = pctOf(s);
   return (
-    <button onClick={() => go(`#/result/${s.id}`)} className="card flex w-full items-center gap-3 p-3 text-start">
+    <button onClick={() => (onSel ? onSel() : go(`#/result/${s.id}`))} className={`card flex w-full items-center gap-3 p-3 text-start ${sel ? "ring-2 ring-rose-400" : ""}`} data-testid="session-row">
+      {onSel && <span className={`grid size-6 shrink-0 place-items-center rounded-md ring-2 ${sel ? "bg-rose-500 text-white ring-rose-500" : "ring-stone-300"}`}>{sel && <Icon name="check" className="size-4" />}</span>}
       <span className={p >= 90 ? "text-brand-600" : p >= 70 ? "text-gold-500" : "text-rose-500"}>
         <Ring pct={p / 100} size={46} stroke={5}>
           <span className="text-[11px] font-bold text-stone-700">{ar(p)}٪</span>
@@ -283,17 +285,66 @@ export function SessionRow({ s }: { s: Session }) {
           {fmtDate(s.at)} · {fmtMins(s.secs)} · {s.mode === "voice" ? "بالصوت" : "ذاتي"} · {ar(s.err + s.skip)} خطأ
         </div>
       </div>
-      <Icon name="next" className="size-5 text-stone-300" />
+      {!onSel && <Icon name="next" className="size-5 text-stone-300" />}
     </button>
   );
 }
 
 export function HistoryPage() {
   const sessions = useStore((s) => s.sessions);
+  const [edit, setEdit] = useState(false);
+  const [sel, setSel] = useState<string[]>([]);
+  const [ask, setAsk] = useState<"sel" | "all" | null>(null);
+  const del = () => {
+    const ids = ask === "all" ? "all" : sel;
+    deleteSessions(ids);
+    deleteRecordings(ids);
+    setSel([]);
+    setAsk(null);
+    setEdit(false);
+  };
   return (
-    <div className="pb-28">
-      <TopBar title="سجل التسميع" sub={`${ar(sessions.length)} جلسة`} onBack={() => go("#/")} />
-      <div className="space-y-2 px-4">{sessions.length ? sessions.map((s) => <SessionRow key={s.id} s={s} />) : <Empty icon="list" text="لا توجد جلسات بعد." />}</div>
+    <div className="pb-36">
+      <TopBar
+        title="سجل التسميع"
+        sub={`${ar(sessions.length)} جلسة`}
+        onBack={() => go("#/")}
+        right={
+          sessions.length > 0 && (
+            <button onClick={() => (setEdit(!edit), setSel([]))} className={`chip ${edit ? "bg-stone-800 text-white ring-stone-800" : "bg-white text-rose-600 ring-rose-200"}`} data-testid="history-edit">
+              {edit ? "تم" : "حذف"}
+            </button>
+          )
+        }
+      />
+      <div className="space-y-2 px-4">
+        {sessions.length ? (
+          sessions.map((s) => <SessionRow key={s.id} s={s} sel={sel.includes(s.id)} onSel={edit ? () => setSel(sel.includes(s.id) ? sel.filter((x) => x !== s.id) : [...sel, s.id]) : undefined} />)
+        ) : (
+          <Empty icon="list" text="لا توجد جلسات بعد." />
+        )}
+      </div>
+      {edit && (
+        <div className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-w-lg gap-2 border-t border-stone-200 bg-white p-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur">
+          <button className="btn-primary flex-1 !bg-rose-600" disabled={!sel.length} onClick={() => setAsk("sel")} data-testid="delete-selected">
+            حذف المحدَّد ({ar(sel.length)})
+          </button>
+          <button className="btn-soft flex-1 !text-rose-600" onClick={() => setAsk("all")} data-testid="delete-all">
+            حذف السجل كله
+          </button>
+        </div>
+      )}
+      <Sheet open={ask !== null} onClose={() => setAsk(null)} title={ask === "all" ? "حذف السجل كله؟" : `حذف ${ar(sel.length)} من الجلسات؟`}>
+        <p className="mb-4 text-sm leading-7 text-stone-600">تُحذف الجلسات وتسجيلاتها الصوتية من هذا الجهاز. يبقى تقدّمك في الحفظ والمراجعة كما هو.</p>
+        <div className="grid grid-cols-2 gap-2">
+          <button className="btn-primary !bg-rose-600" onClick={del} data-testid="confirm-delete">
+            حذف
+          </button>
+          <button className="btn-soft" onClick={() => setAsk(null)}>
+            إلغاء
+          </button>
+        </div>
+      </Sheet>
     </div>
   );
 }

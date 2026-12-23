@@ -6,22 +6,49 @@ import { getState, markRead, setSetting, setState, toggleBookmark, useStore } fr
 import { Icon, Sheet, back, go, replaceHash, toast } from "./ui";
 import { RULES, ayahTajweed, pieces, rulesIn } from "./tajweed";
 import { RECITERS, playAyat, stopAudio } from "./audio";
-import { MushafPage, usePageReady } from "./mushafpage";
+import { MushafPage, hafsFont, usePageReady } from "./mushafpage";
 
-const TAFSIR = new Map<number, Promise<Record<string, string>>>();
-/** التفسير الميسر of a sura (1-based file per sura), kept after the first load */
-export function tafsirOf(sura: number) {
-  let p = TAFSIR.get(sura);
+/** the tafsirs and translations (public/tafsir/<id>, public/tr/<id>; built by scripts/build_library.py) */
+export const LIBRARY: { id: string; name: string; kind: "t" | "tr"; by: string; dir?: "ltr" }[] = [
+  { id: "muyassar", name: "الميسَّر", kind: "t", by: "التفسير الميسَّر — مجمع الملك فهد لطباعة المصحف الشريف" },
+  { id: "mukhtasar", name: "المختصر", kind: "t", by: "المختصر في تفسير القرآن الكريم — مركز تفسير للدراسات القرآنية" },
+  { id: "saadi", name: "السعدي", kind: "t", by: "تيسير الكريم الرحمن — عبد الرحمن بن ناصر السعدي" },
+  { id: "jalalayn", name: "الجلالين", kind: "t", by: "تفسير الجلالين — جلال الدين المحلي وجلال الدين السيوطي" },
+  { id: "ibnkathir", name: "ابن كثير", kind: "t", by: "تفسير القرآن العظيم — ابن كثير" },
+  { id: "baghawi", name: "البغوي", kind: "t", by: "معالم التنزيل — البغوي" },
+  { id: "wasit", name: "الوسيط", kind: "t", by: "التفسير الوسيط — محمد سيد طنطاوي" },
+  { id: "qurtubi", name: "القرطبي", kind: "t", by: "الجامع لأحكام القرآن — القرطبي" },
+  { id: "tabari", name: "الطبري", kind: "t", by: "جامع البيان — ابن جرير الطبري" },
+  { id: "en-saheeh", name: "English (Saheeh)", kind: "tr", by: "Saheeh International", dir: "ltr" },
+  { id: "en-rowwad", name: "English (Rowwad)", kind: "tr", by: "Rowwad Translation Center", dir: "ltr" },
+  { id: "fr", name: "Français", kind: "tr", by: "Muhammad Hamidullah", dir: "ltr" },
+  { id: "tr", name: "Türkçe", kind: "tr", by: "Diyanet İşleri", dir: "ltr" },
+  { id: "id", name: "Indonesia", kind: "tr", by: "Kementerian Agama RI", dir: "ltr" },
+  { id: "ms", name: "Melayu", kind: "tr", by: "Abdullah Muhammad Basmeih", dir: "ltr" },
+  { id: "ur", name: "اردو", kind: "tr", by: "محمد جوناگڑھی" },
+  { id: "fa", name: "فارسی", kind: "tr", by: "IslamHouse.com" },
+  { id: "bn", name: "বাংলা", kind: "tr", by: "Abu Bakr Zakaria", dir: "ltr" },
+  { id: "de", name: "Deutsch", kind: "tr", by: "Bubenheim & Elyas", dir: "ltr" },
+  { id: "es", name: "Español", kind: "tr", by: "Muhammad Isa García", dir: "ltr" },
+  { id: "ru", name: "Русский", kind: "tr", by: "Эльмир Кулиев", dir: "ltr" },
+];
+const LIB = new Map<string, Promise<Record<string, string>>>();
+/** one sura of a tafsir or translation, kept after the first load */
+export function libOf(id: string, sura: number) {
+  const e = LIBRARY.find((x) => x.id === id) ?? LIBRARY[0];
+  const key = e.id + ":" + sura;
+  let p = LIB.get(key);
   if (!p) {
-    p = fetch(`./tafsir/${sura + 1}.json`).then((r) => {
+    p = fetch(`./${e.kind === "t" ? "tafsir" : "tr"}/${e.id}/${sura + 1}.json`).then((r) => {
       if (!r.ok) throw new Error(String(r.status));
       return r.json();
     });
-    p.catch(() => TAFSIR.delete(sura));
-    TAFSIR.set(sura, p);
+    p.catch(() => LIB.delete(key));
+    LIB.set(key, p);
   }
   return p;
 }
+export const tafsirOf = (sura: number) => libOf("muyassar", sura);
 
 const noNet = () => toast("تعذّر تشغيل التلاوة — تحتاج إلى اتصال بالإنترنت");
 const suraEnd = (a: number) => {
@@ -45,7 +72,12 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
   const [size, setSize] = useState(22);
   const [fitted, setFitted] = useState(false);
   const qs = usePageReady([page]);
-  const qpc = !st.tajweed && qs === "ok";
+  // tajweed: the same page lines in the King Fahd Complex Unicode font, coloured
+  const [hafs, setHafs] = useState<"wait" | "ok" | "fail">("wait");
+  useEffect(() => {
+    if (st.tajweed && hafs === "wait") hafsFont().then(() => setHafs("ok"), () => setHafs("fail"));
+  }, [st.tajweed, hafs]);
+  const qpc = qs === "ok" && (!st.tajweed || hafs === "ok");
 
   // remember where the reader is; count the page as read after a while on it
   useEffect(() => {
@@ -190,12 +222,13 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
               <MushafPage
                 key={page}
                 page={page}
+                tajweed={st.tajweed}
                 ayahClass={(a) => `${sel === a ? "bg-gold-100" : playing === a ? "bg-brand-100" : focus === a ? "bg-gold-50" : ""} ${isBm(a) ? "qpc-bm" : ""}`}
               />
             </div>
           )}
           <div ref={box} className={`relative min-h-0 flex-1 ${qpc ? "hidden" : ""}`}>
-            <div ref={content} className={`absolute inset-x-0 top-0 ${fitted && (st.tajweed || qs === "fail") ? "" : "invisible"}`} style={{ fontSize: "var(--q-size)" }}>
+            <div ref={content} className={`absolute inset-x-0 top-0 ${fitted && (qs === "fail" || (st.tajweed && hafs === "fail")) ? "" : "invisible"}`} style={{ fontSize: "var(--q-size)" }}>
               {blocks.map((b) => (
                 <section key={b.sura}>
                   {b.ayat[0] === Q().suras[b.sura][3] && <PageSuraHead sura={b.sura} />}
@@ -297,7 +330,7 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
           <div className="grid grid-cols-2 gap-3" data-testid="ayah-sheet">
             <button className="btn-primary col-span-2" onClick={() => (setTafsir(sel), setSel(null))} data-testid="open-tafsir">
               <Icon name="book" className="size-5" />
-              التفسير الميسَّر
+              التفسير والترجمة
             </button>
             <button className="btn-soft" onClick={() => (play(sel, suraEnd(sel)), setSel(null))}>
               <Icon name="play" className="size-5 text-brand-700" />
@@ -374,36 +407,71 @@ export async function shareAyah(a: number) {
 }
 
 export function TafsirSheet({ ayah, onChange }: { ayah: number | null; onChange: (a: number | null) => void }) {
-  const [txt, setTxt] = useState<string | null>(null);
+  const [id, setId] = useState(() => localStorage.getItem("rafiq:tafsir") || "muyassar");
+  const [res, setRes] = useState<{ txt: string; from: number } | null>(null);
   const [err, setErr] = useState(false);
+  const e = LIBRARY.find((x) => x.id === id) ?? LIBRARY[0];
   useEffect(() => {
     if (ayah === null) return;
-    setTxt(null);
+    setRes(null);
     setErr(false);
     let live = true;
-    tafsirOf(suraOf(ayah)).then(
-      (d) => live && setTxt(d[String(ayahNo(ayah))] ?? ""),
+    libOf(id, suraOf(ayah)).then(
+      (d) => {
+        if (!live) return;
+        const no = ayahNo(ayah);
+        let t = d[String(no)] ?? "";
+        let from = no;
+        if (t.startsWith("=")) {
+          from = +t.slice(1); // explained together with the ayat before it
+          t = d[String(from)] ?? "";
+        }
+        if (!t) {
+          // no entry of its own: the explanation of the passage that contains it
+          for (let k = no - 1; k >= 1 && !t; k--) if (d[String(k)] && !d[String(k)].startsWith("=")) (t = d[String(k)]), (from = k);
+        }
+        setRes({ txt: t, from });
+      },
       () => live && setErr(true),
     );
     return () => {
       live = false;
     };
-  }, [ayah]);
+  }, [ayah, id]);
+  const pick = (x: string) => {
+    localStorage.setItem("rafiq:tafsir", x);
+    setId(x);
+  };
   return (
-    <Sheet open={ayah !== null} onClose={() => onChange(null)} title={ayah !== null ? `التفسير الميسَّر · ${suraName(suraOf(ayah))} ${ar(ayahNo(ayah))}` : ""}>
+    <Sheet open={ayah !== null} onClose={() => onChange(null)} title={ayah !== null ? `${e.kind === "t" ? "تفسير" : "ترجمة"} ${e.name} · ${suraName(suraOf(ayah))} ${ar(ayahNo(ayah))}` : ""}>
       {ayah !== null && (
         <div data-testid="tafsir">
+          <div className="no-scrollbar -mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1" data-testid="lib-chips">
+            {LIBRARY.map((x, i) => (
+              <button
+                key={x.id}
+                onClick={() => pick(x.id)}
+                className={`chip shrink-0 ${x.id === id ? "bg-brand-700 text-white ring-brand-700" : x.kind === "tr" ? "bg-sky-50 text-sky-800 ring-sky-100" : ""} ${i > 0 && LIBRARY[i - 1].kind !== x.kind ? "ms-2" : ""}`}
+                data-testid={`lib-${x.id}`}
+              >
+                {x.name}
+              </button>
+            ))}
+          </div>
           <div className="quran mb-3 rounded-2xl bg-gold-50 p-3 !text-[21px] !leading-loose text-stone-800">{Q().ayat[ayah]}</div>
           {err ? (
-            <p className="text-sm text-rose-600">تعذّر تحميل التفسير — يحتاج إلى اتصال بالإنترنت أول مرة.</p>
-          ) : txt === null ? (
+            <p className="text-sm text-rose-600">تعذّر التحميل — يحتاج إلى اتصال بالإنترنت أول مرة لكل سورة.</p>
+          ) : res === null ? (
             <p className="text-sm text-stone-500">جارٍ التحميل…</p>
           ) : (
-            <p className="whitespace-pre-line text-[15px] leading-8 text-stone-700" data-testid="tafsir-text">
-              {txt || "لا يوجد تفسير لهذه الآية."}
-            </p>
+            <>
+              {res.from !== ayahNo(ayah) && <p className="mb-2 text-xs font-bold text-gold-700">تفسير الآيات {ar(res.from)}–{ar(ayahNo(ayah))} معاً:</p>}
+              <p dir={e.dir ?? "rtl"} className={`max-h-[45vh] overflow-y-auto whitespace-pre-line text-[15px] leading-8 text-stone-700 ${e.dir ? "text-left" : ""}`} data-testid="tafsir-text">
+                {res.txt || "لا يوجد نص لهذه الآية."}
+              </p>
+            </>
           )}
-          <p className="mt-3 text-[11px] text-stone-400">المصدر: التفسير الميسَّر — مجمع الملك فهد لطباعة المصحف الشريف.</p>
+          <p className="mt-3 text-[11px] text-stone-400">المصدر: {e.by}.</p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button className="btn-soft" disabled={ayah >= Q().ayat.length - 1} onClick={() => onChange(ayah + 1)}>
               <Icon name="back" className="size-5" />

@@ -39,3 +39,18 @@ export async function getRecording(id: string): Promise<Blob | null> {
     return null;
   }
 }
+export async function deleteRecordings(ids: string[] | "all") {
+  try {
+    const db = await open();
+    await new Promise<void>((res) => {
+      const tx = db.transaction("rec", "readwrite");
+      const st = tx.objectStore("rec");
+      if (ids === "all") st.clear();
+      else ids.forEach((x) => st.delete(x));
+      tx.oncomplete = () => res();
+      tx.onerror = () => res();
+    });
+  } catch {
+    /* storage unavailable */
+  }
+}

@@ -55,16 +55,52 @@ function threshold(len: number, tol: Tolerance) {
   return [0.8, 0.7, 0.6][tol];
 }
 
-function score(tok: string, keys: string[]) {
+/** how a word sounds, roughly: letters that are easily confused (by the listener or in pronunciation) become one,
+ *  and the long vowels (written differently in the mushaf: الصلوة / الصلاة) are dropped. For "memorization only". */
+/** the word without the joined و / ف and the article */
+const stem = (t: string) => t.replace(/^[وف](?=ال)/, "").replace(/^ال/, "");
+export function sound(t: string) {
+  const r = t
+    .replace(/[ثص]/g, "س")
+    .replace(/[ذظض]/g, "ز")
+    .replace(/ط/g, "ت")
+    .replace(/ح/g, "ه")
+    .replace(/ق/g, "ك")
+    .replace(/[عء]/g, "ا")
+    .replace(/غ/g, "خ");
+  const body = r.slice(1).replace(/[اوي]/g, "");
+  return (r[0] ?? "") + body;
+}
+
+function score(tok: string, keys: string[], tol: Tolerance = 1) {
   let best = 0;
-  for (const k of keys) best = Math.max(best, sim(tok, k));
+  const st = stem(tok);
+  for (const k of keys) {
+    // the article shared by both words says nothing: compare what follows it
+    const both = st !== tok && stem(k) !== k;
+    const a = both ? st : tok;
+    const b = both ? stem(k) : k;
+    best = Math.max(best, sim(a, b));
+    if (tol === 2 && best < 1) best = Math.max(best, sim(sound(a), sound(b)) - 0.02);
+  }
   return best;
 }
 
 function passes(tok: string, keys: string[], tol: Tolerance) {
   if (!keys.length) return false;
   const len = Math.max(...keys.map((k) => [...k].length));
-  return score(tok, keys) >= threshold(Math.min(len, [...tok].length || len), tol);
+  return score(tok, keys, tol) >= threshold(Math.min(len, [...tok].length || len), tol);
+}
+
+/** memorization only: a word that was heard a little differently, while the reciter is clearly on the right place,
+ *  is counted as right (the listener mishears more often than a memorizer swaps a word that starts the same) */
+function closeEnough(tok: string, keys: string[]) {
+  const a = stem(tok);
+  return keys.some((k) => {
+    const b = stem(k);
+    if (!a || !b) return false;
+    return sound(a)[0] === sound(b)[0] || sim(sound(a), sound(b)) >= 0.5;
+  });
 }
 
 // Words people say before reciting; ignored at the start of a session.
@@ -115,7 +151,7 @@ export function align(words: Word[], from: number, tokens: string[], final: bool
     let joined = "";
     for (let n = 1; n <= maxN && ti + n <= tokens.length; n++) {
       joined = (joined + tokens[ti + n - 1]).replace(/(.)\1+/gu, "$1");
-      const s = score(joined, w.keys);
+      const s = score(joined, w.keys, tol);
       if (s > best + 0.04 && passes(joined, w.keys, tol)) {
         best = s;
         bestN = n;
@@ -205,8 +241,18 @@ export function align(words: Word[], from: number, tokens: string[], final: bool
       continue;
     }
     // a wrong word in place of the right one
-    const confirmed = take(i + 1, p + 1) > 0 || takeTwo(i + 1, p + 1) || final || i + 2 < tokens.length;
+    const onTrack = take(i + 1, p + 1) > 0 || takeTwo(i + 1, p + 1);
+    const confirmed = onTrack || final || i + 2 < tokens.length;
     if (!confirmed) break;
+    if (tol === 2 && (onTrack || (final && i + 1 >= tokens.length)) && closeEnough(tokens[i], words[p].keys)) {
+      marks.push({ st: "ok" });
+      p++;
+      i++;
+      errRun = 0;
+      leading = 0;
+      safe = { marks: marks.length, p };
+      continue;
+    }
     if (errRun >= 2) {
       // too far off: look ahead for the point where the reciter is back on track
       for (let k = i + 1; k < tokens.length - 1; k++) {
