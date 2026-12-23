@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Q, ar, ayahNo, hasBasmalaHeader, juzOf, pageOf, pageRange, suraName, suraOf, suraFirstPage } from "./quran";
 import { getState, markRead, setSetting, setState, toggleBookmark, useStore } from "./store";
-import { Icon, Sheet, back, go, toast } from "./ui";
+import { Icon, Sheet, back, go, replaceHash, toast } from "./ui";
 import { RULES, ayahTajweed, pieces, rulesIn } from "./tajweed";
 import { RECITERS, playAyat, stopAudio } from "./audio";
+import { MushafPage, usePageReady } from "./mushafpage";
 
 const TAFSIR = new Map<number, Promise<Record<string, string>>>();
 /** التفسير الميسر of a sura (1-based file per sura), kept after the first load */
@@ -32,7 +33,9 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
   const [sel, setSel] = useState<number | null>(null);
   const [tafsir, setTafsir] = useState<number | null>(null);
   const [sheet, setSheet] = useState<"" | "goto" | "player">("");
-  const [ui, setUi] = useState(false);
+  // with a mouse (computer) the controls stay on; on a phone a tap shows them
+  const desk = useMemo(() => matchMedia("(hover: hover) and (pointer: fine)").matches, []);
+  const [ui, setUi] = useState(desk);
   const [playing, setPlaying] = useState(-1);
   const st = useStore((s) => s.settings);
   const bookmarks = useStore((s) => s.bookmarks);
@@ -41,6 +44,8 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
   const content = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(22);
   const [fitted, setFitted] = useState(false);
+  const qs = usePageReady([page]);
+  const qpc = !st.tajweed && qs === "ok";
 
   // remember where the reader is; count the page as read after a while on it
   useEffect(() => {
@@ -68,12 +73,21 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
       const p = page + d;
       if (p >= 1 && p <= 604) {
         if (d > 0) markRead(page);
-        history.replaceState(null, "", `#/read/${p}`);
-        dispatchEvent(new HashChangeEvent("hashchange"));
+        replaceHash(`#/read/${p}`);
       }
     },
     [page],
   );
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") turn(1);
+      else if (e.key === "ArrowRight") turn(-1);
+      else if (e.key === "Escape") back("#/");
+    };
+    addEventListener("keydown", k);
+    return () => removeEventListener("keydown", k);
+  }, [turn]);
 
   const blocks = useMemo(() => {
     const out: { sura: number; ayat: number[] }[] = [];
@@ -107,7 +121,7 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
   }, []);
   useLayoutEffect(() => {
     fit();
-  }, [fit, page, st.tajweed]);
+  }, [fit, page, st.tajweed, qpc]);
   useEffect(() => {
     const ro = new ResizeObserver(() => fit());
     if (box.current) ro.observe(box.current);
@@ -155,7 +169,7 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
   const isBm = (a: number) => bookmarks.some((x) => x.ayah === a);
 
   return (
-    <div className="reader fixed inset-0 z-30 mx-auto flex max-w-lg flex-col bg-[var(--page-bg)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] select-none" data-testid="reader">
+    <div className={`reader fixed inset-0 z-30 mx-auto flex max-w-lg flex-col bg-[var(--page-bg)] select-none ${desk && ui ? "pt-[64px] pb-[76px]" : "pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"}`} data-testid="reader">
       {/* the page's own margins: sura name and juz, like a printed mushaf */}
       <div className="flex items-center justify-between px-5 pt-1.5 text-[13px] text-gold-700">
         <span className="font-quran">سورة {suraName(sura)}</span>
@@ -171,8 +185,17 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
           onContextMenu={(e) => e.preventDefault()}
           data-testid="page"
         >
-          <div ref={box} className="relative min-h-0 flex-1">
-            <div ref={content} className={`absolute inset-x-0 top-0 ${fitted ? "" : "invisible"}`} style={{ fontSize: "var(--q-size)" }}>
+          {qpc && (
+            <div className="relative min-h-0 flex-1 text-stone-900">
+              <MushafPage
+                key={page}
+                page={page}
+                ayahClass={(a) => `${sel === a ? "bg-gold-100" : playing === a ? "bg-brand-100" : focus === a ? "bg-gold-50" : ""} ${isBm(a) ? "qpc-bm" : ""}`}
+              />
+            </div>
+          )}
+          <div ref={box} className={`relative min-h-0 flex-1 ${qpc ? "hidden" : ""}`}>
+            <div ref={content} className={`absolute inset-x-0 top-0 ${fitted && (st.tajweed || qs === "fail") ? "" : "invisible"}`} style={{ fontSize: "var(--q-size)" }}>
               {blocks.map((b) => (
                 <section key={b.sura}>
                   {b.ayat[0] === Q().suras[b.sura][3] && <PageSuraHead sura={b.sura} />}
@@ -208,6 +231,9 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
                   الجزء {ar(juz)} · الصفحة {ar(page)}
                 </div>
               </div>
+              <button onClick={() => go("#/")} className="grid size-10 place-items-center rounded-full bg-white text-brand-700 ring-1 ring-stone-200" aria-label="الرئيسية" data-testid="reader-home">
+                <Icon name="home" className="size-5" />
+              </button>
               <button onClick={() => go("#/search")} className="grid size-10 place-items-center rounded-full bg-white text-brand-700 ring-1 ring-stone-200" aria-label="بحث">
                 <Icon name="search" className="size-5" />
               </button>

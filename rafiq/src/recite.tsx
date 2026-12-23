@@ -13,6 +13,7 @@ import { sendFromSession } from "./school";
 import { Icon, Ring, Sheet, Toggle, TopBar, back, fmtMins, go, toast } from "./ui";
 import { playAyat, stopAudio } from "./audio";
 import { Empty } from "./mushaf";
+import { MushafPage, usePageReady, type WordLook } from "./mushafpage";
 
 // ---------------- choose what to recite ----------------
 export function SetupPage({ sura: s0, from: f0 }: { sura?: number; from?: number }) {
@@ -211,6 +212,33 @@ export function RecitePage({ a0, a1, mode, variant = "hide", page }: { a0: numbe
   const listener = useRef<Listener | QuranListener | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const tol = settings.tolerance;
+  // the printed mushaf pages this recitation covers: hidden words keep their place on the page
+  const mPages = useMemo(() => {
+    const out: number[] = [];
+    for (let p = pageOf(a0); p <= pageOf(a1); p++) out.push(p);
+    return out;
+  }, [a0, a1]);
+  const qs = usePageReady(mPages);
+  const qpc = qs === "ok";
+  const wIdx = useMemo(() => {
+    const m = new Map<string, number>();
+    W.forEach((w, k) => m.set(`${w.ayah}:${w.i}`, k));
+    return m;
+  }, [W]);
+  const ctrl = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLDivElement>(null);
+  const [pageH, setPageH] = useState(560);
+  useEffect(() => {
+    const f = () => setPageH(Math.max(430, innerHeight - (top.current?.offsetHeight ?? 70) - (ctrl.current?.offsetHeight ?? 220) - 28));
+    f();
+    const ro = new ResizeObserver(f);
+    if (ctrl.current) ro.observe(ctrl.current);
+    addEventListener("resize", f);
+    return () => {
+      ro.disconnect();
+      removeEventListener("resize", f);
+    };
+  }, []);
 
   const anyCommitted = () => committed.current.some(Boolean);
   const compute = useCallback(
@@ -384,7 +412,9 @@ export function RecitePage({ a0, a1, mode, variant = "hide", page }: { a0: numbe
     };
   }, []);
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+    if (qpc) document.querySelector("[data-testid=recite] .qpc-cursor")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    else endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pos]);
 
   const startListening = async () => {
@@ -492,6 +522,31 @@ export function RecitePage({ a0, a1, mode, variant = "hide", page }: { a0: numbe
     );
   };
 
+  /** how a word of the printed page looks during the recitation */
+  const look = (a: number, k0: number, k1: number): WordLook => {
+    if (a < a0 || a > a1) return { className: "w-faint" };
+    const ks: number[] = [];
+    for (let i = k0; i <= k1; i++) {
+      const k = wIdx.get(`${a}:${i}`);
+      if (k !== undefined) ks.push(k);
+    }
+    if (!ks.length) return { className: "w-faint" };
+    const first = ks[0];
+    const last = ks[ks.length - 1];
+    const marks = ks.map((k) => view[k]);
+    if (marks.some((m) => !m)) {
+      if (variant === "follow" && last >= pos) return { className: ks.includes(pos) ? "bg-gold-100 text-stone-500" : "text-stone-400" };
+      if (settings.peek === "letter" && last >= pos && W[first].keys.length) return { hidden: true, overlay: firstLetter(W[first].text) + "…", cursor: ks.includes(pos) };
+      if (settings.firstWord && W[first].first && last >= pos) return { className: "text-stone-300", cursor: ks.includes(pos) };
+      return { hidden: true, cursor: ks.includes(pos) };
+    }
+    const bad = ks.find((k) => view[k]!.st === "err" || view[k]!.st === "skip");
+    const k = bad ?? last;
+    const m = view[k]!;
+    const cls = m.st === "err" ? "w-err" : m.st === "skip" ? "w-skip w-err" : marks.some((x) => x!.st === "hint") ? "w-hint" : "w-ok";
+    return { className: `${cls} w-new`, onClick: () => (m.st === "err" || m.st === "skip" ? setLastErr(k) : toggleMistake(k)) };
+  };
+
   // ---- render ----
   const blocks: { ayah: number; ws: number[] }[] = [];
   W.forEach((w, k) => {
@@ -501,6 +556,7 @@ export function RecitePage({ a0, a1, mode, variant = "hide", page }: { a0: numbe
 
   return (
     <div className="flex min-h-dvh flex-col">
+      <div ref={top}>
       <TopBar
         title={page ? `تسميع الصفحة ${ar(page)}` : variant === "test" ? "اختبرني" : `تسميع سورة ${suraName(sura)}`}
         sub={page ? `${pageLabel(page)} · ${mode === "voice" ? "بالصوت" : "ذاتي"}` : variant === "test" && seriesActive() ? seriesActive() : `الآيات ${ar(from)}–${ar(ayahNo(a1))} · ${mode === "voice" ? "بالصوت" : "ذاتي"}`}
@@ -517,9 +573,21 @@ export function RecitePage({ a0, a1, mode, variant = "hide", page }: { a0: numbe
       <div className="h-1.5 bg-stone-200">
         <div className="h-full bg-brand-600 transition-all" style={{ width: `${(revealed / Math.max(1, total)) * 100}%` }} />
       </div>
+      </div>
 
-      <div className="flex-1 px-3 pt-3 pb-64">
-        <article key={shake} className={`mushaf min-h-[40vh] px-4 py-3 ${shake ? "shake" : ""}`} data-testid="recite">
+      {qpc && (
+        <div className="flex-1 space-y-3 px-2 pt-2" style={{ paddingBottom: (ctrl.current?.offsetHeight ?? 220) + 12 }}>
+          <div key={shake} className={`space-y-3 ${shake ? "shake" : ""}`} data-testid="recite">
+            {mPages.map((pg) => (
+              <article key={pg} className="mushaf px-2 py-2 text-stone-900" style={{ height: pageH }} data-page={pg}>
+                <MushafPage page={pg} lines word={look} mark={(a) => ({ className: a < a0 || a > a1 ? "w-faint" : "text-gold-700" })} />
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className={`flex-1 px-3 pt-3 pb-64 ${qpc ? "hidden" : ""}`}>
+        <article key={shake} className={`mushaf min-h-[40vh] px-4 py-3 ${shake ? "shake" : ""}`} data-testid={qpc ? undefined : "recite"}>
           <p className="quran text-stone-900">
             {blocks.map((b) => {
               const head = ayahNo(b.ayah) === 1 && (variant !== "test" || b.ayah === a0);
@@ -578,7 +646,12 @@ export function RecitePage({ a0, a1, mode, variant = "hide", page }: { a0: numbe
       </div>
 
       {/* bottom controls */}
-      <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg rounded-t-3xl bg-white/95 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),14px)] shadow-[0_-8px_30px_-12px_rgba(0,0,0,.25)] backdrop-blur">
+      <div ref={ctrl} className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg rounded-t-3xl bg-white/95 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),14px)] shadow-[0_-8px_30px_-12px_rgba(0,0,0,.25)] backdrop-blur">
+        {qpc && revealed === given && !lerr && (
+          <p className="mb-2 text-center text-xs text-stone-500" data-testid="qpc-tip">
+            {mode === "voice" ? (variant === "follow" ? "اقرأ من المصحف والتطبيق يتابعك كلمة كلمة." : variant === "test" ? "أكمل من حيث تنتهي الكلمات الظاهرة." : `اضغط الميكروفون واقرأ غيباً من سورة ${suraName(sura)} الآية ${ar(from)} — تظهر الكلمات في مكانها كلما قرأت.`) : "تذكّر الكلمة التالية ثم اضغط «الكلمة التالية» لتظهر في مكانها."}
+          </p>
+        )}
         {lastErr !== null && view[lastErr] && (
           <div className="mb-3 flex items-center gap-3 rounded-2xl bg-rose-50 p-3 ring-1 ring-rose-200" data-testid="correction">
             <div className="min-w-0 flex-1">

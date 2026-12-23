@@ -31,7 +31,7 @@ const files = [];
   for (const f of fs.readdirSync(d)) {
     const p = path.join(d, f);
     if (fs.statSync(p).isDirectory()) walk(p);
-    else if (f !== "sw.js" && !f.endsWith(".map") && !/[\\/](audio|models|ort|tafsir)[\\/]/.test(p)) files.push(path.relative(OUT, p).split(path.sep).join("/"));
+    else if (f !== "sw.js" && !f.endsWith(".map") && !/[\\/](audio|models|ort|tafsir|qpc)[\\/]/.test(p)) files.push(path.relative(OUT, p).split(path.sep).join("/"));
   }
 })(OUT);
 const hash = crypto.createHash("sha1");
@@ -93,7 +93,7 @@ self.addEventListener("fetch", (e) => {
     })());
     return;
   }
-  if (/\\/(models|ort|tafsir)\\//.test(url.pathname)) {
+  if (/\\/(models|ort|tafsir|qpc)\\//.test(url.pathname)) {
     e.respondWith((async () => {
       const c = await caches.open(MODELS);
       const key = url.origin + url.pathname;

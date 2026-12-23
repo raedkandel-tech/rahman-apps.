@@ -4,9 +4,26 @@ import { ar } from "./quran";
 export const go = (h: string) => {
   location.hash = h;
 };
+// the screens visited inside the app (history.length also counts other sites, so it can't tell)
+const trail: string[] = [location.hash || "#/"];
+addEventListener("hashchange", () => {
+  const h = location.hash || "#/";
+  if (trail.length > 1 && trail[trail.length - 2] === h) trail.pop();
+  else if (trail[trail.length - 1] !== h) trail.push(h);
+});
+/** page turns replace the current screen */
+export const replaceHash = (h: string) => {
+  history.replaceState(null, "", h);
+  trail[trail.length - 1] = h;
+  dispatchEvent(new HashChangeEvent("hashchange"));
+};
 export const back = (fallback = "#/") => {
-  if (history.length > 1) history.back();
-  else go(fallback);
+  if (trail.length > 1) history.back();
+  else {
+    history.replaceState(null, "", fallback);
+    trail[0] = fallback;
+    dispatchEvent(new HashChangeEvent("hashchange"));
+  }
 };
 
 export function Icon({ name, className = "size-6" }: { name: string; className?: string }) {
