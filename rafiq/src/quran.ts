@@ -1,3 +1,5 @@
+import { EN } from "./i18n";
+import { SURAS_EN } from "./suras-en";
 // The Quran data (built by scripts/build_quran.py from verified sources) and small helpers.
 export type QuranData = {
   v: number;
@@ -33,7 +35,10 @@ export function loadQuran(): Promise<QuranData> {
 export const Q = () => data!;
 
 const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
-export const ar = (n: number | string) => String(n).replace(/\d/g, (d) => AR_DIGITS[+d]);
+/** a number for the interface: Arabic-Indic digits in Arabic, Western digits in English */
+export const ar = (n: number | string) => (EN ? String(n) : String(n).replace(/\d/g, (d) => AR_DIGITS[+d]));
+/** a number in Arabic-Indic digits (ayah marks inside the Quran text) */
+export const arQ = (n: number | string) => String(n).replace(/\d/g, (d) => AR_DIGITS[+d]);
 
 export function suraOf(ayah: number) {
   const s = Q().suras;
@@ -48,7 +53,12 @@ export function suraOf(ayah: number) {
 }
 export const ayahNo = (ayah: number) => ayah - Q().suras[suraOf(ayah)][3] + 1;
 export const ayahIndex = (sura: number, no: number) => Q().suras[sura][3] + no - 1;
-export const suraName = (sura: number) => Q().suras[sura][0];
+/** the sura's name for the interface (in English: its name in Latin letters) */
+export const suraName = (sura: number) => (EN ? SURAS_EN[sura] : Q().suras[sura][0]);
+/** the sura's Arabic name (for the page margins and titles in Arabic script) */
+export const suraNameAr = (sura: number) => Q().suras[sura][0];
+/** "سورة البقرة" / "Al-Baqara" */
+export const suraTitle = (sura: number) => (EN ? SURAS_EN[sura] : "سورة " + Q().suras[sura][0]);
 export const suraLen = (sura: number) => Q().suras[sura][1];
 
 function lastLE(arr: number[], v: number) {

@@ -3,21 +3,21 @@ import { Q, ar } from "./quran";
 import { exportBackup, importBackup, resetAll, setSetting, useStore } from "./store";
 import { RECITERS } from "./audio";
 import { Icon, Toggle, TopBar, back, go, toast } from "./ui";
-import { canListen } from "./listen";
-import { MODELS, canRunModel, deleteModel, loadModel, modelDownloaded, useModelState } from "./asr/engine";
+import { EN, L, LANG, setLang } from "./i18n";
 
 export const FONT_SIZES = [22, 25, 28, 32, 36];
 
-type Sub = "recite" | "listen" | "mushaf" | "hidden" | "theme" | "goals" | "data" | "about";
+type Sub = "recite" | "listen" | "mushaf" | "hidden" | "theme" | "goals" | "data" | "about" | "lang";
 const TITLES: Record<Sub, string> = {
-  recite: "التسميع",
-  listen: "الاستماع",
-  mushaf: "المصحف والتجويد",
-  hidden: "الآيات المخفية",
-  theme: "المظهر",
-  goals: "الأهداف اليومية",
-  data: "بياناتي",
-  about: "عن التطبيق",
+  recite: L("التسميع", "Recitation"),
+  listen: L("الاستماع", "Listening"),
+  mushaf: L("المصحف والتجويد", "Mushaf & tajweed"),
+  hidden: L("الآيات المخفية", "Hidden ayat"),
+  theme: L("المظهر", "Appearance"),
+  goals: L("الأهداف اليومية", "Daily goals"),
+  data: L("بياناتي", "My data"),
+  about: L("عن التطبيق", "About"),
+  lang: L("اللغة", "Language"),
 };
 
 /** one row of a settings list: icon, label, current value, arrow */
@@ -27,7 +27,7 @@ function Row({ icon, label, value, to, tone = "text-stone-800", testid }: { icon
       <Icon name={icon} className={`size-6 shrink-0 ${tone}`} />
       <span className={`flex-1 text-[17px] ${tone}`}>{label}</span>
       {value && <span className="text-[15px] text-stone-400">{value}</span>}
-      <Icon name="back" className="size-5 shrink-0 text-stone-300" />
+      <Icon name="next" className="size-5 shrink-0 text-stone-300" />
     </button>
   );
 }
@@ -66,41 +66,51 @@ export function SettingsPage({ sub }: { sub?: string }) {
         </div>
       </div>
     );
-  const theme = { auto: "تلقائي", light: "فاتح", dark: "ليلي" }[s.theme];
+  const theme = { auto: L("تلقائي", "Automatic"), light: L("فاتح", "Light"), dark: L("ليلي", "Dark") }[s.theme];
   const reciter = RECITERS.find((r) => r.id === s.reciter)?.name ?? "";
   return (
     <div className="pb-28" data-testid="settings">
-      <h1 className="px-5 pt-[max(20px,env(safe-area-inset-top))] pb-4 text-4xl font-bold text-stone-900">الإعدادات</h1>
+      <h1 className="px-5 pt-[max(20px,env(safe-area-inset-top))] pb-4 text-4xl font-bold text-stone-900">{L("الإعدادات", "Settings")}</h1>
       <div className="no-scrollbar mb-6 flex snap-x gap-3 overflow-x-auto px-4">
         <button onClick={() => go("#/test")} className="relative w-[82%] shrink-0 snap-start overflow-hidden rounded-3xl bg-gradient-to-l from-rose-50 to-violet-100 p-5 text-start ring-1 ring-rose-100">
-          <div className="text-lg font-bold text-stone-900">جديد: اختبرني</div>
-          <p className="mt-1 text-sm leading-6 text-stone-600">اختبر حفظك من أي موضع في القرآن، وابنِ الثقة في تسميعك.</p>
-          <span className="mt-3 inline-block rounded-full bg-gold-300 px-5 py-2 text-sm font-bold text-stone-900">اختبر نفسك</span>
+          <div className="text-lg font-bold text-stone-900">{L("جديد: اختبرني", "New: Test me")}</div>
+          <p className="mt-1 text-sm leading-6 text-stone-600">{L("اختبر حفظك من أي موضع في القرآن، وابنِ الثقة في تسميعك.", "Test your memorization from anywhere in the Quran and build confidence.")}</p>
+          <span className="mt-3 inline-block rounded-full bg-gold-300 px-5 py-2 text-sm font-bold text-stone-900">{L("اختبر نفسك", "Test yourself")}</span>
           <Icon name="sparkle" className="absolute -bottom-3 -left-3 size-24 text-violet-300/70" />
         </button>
         <button onClick={() => go("#/read/1")} className="relative w-[82%] shrink-0 snap-start overflow-hidden rounded-3xl bg-gradient-to-l from-sky-50 to-sky-100 p-5 text-start ring-1 ring-sky-100">
-          <div className="text-lg font-bold text-stone-900">التفاسير والتراجم</div>
-          <p className="mt-1 text-sm leading-6 text-stone-600">اضغط مطوّلاً على أي آية في المصحف: ٩ تفاسير و١٢ ترجمة.</p>
-          <span className="mt-3 inline-block rounded-full bg-white px-5 py-2 text-sm font-bold text-sky-800">افتح المصحف</span>
+          <div className="text-lg font-bold text-stone-900">{L("التفاسير والتراجم", "Tafsir & translations")}</div>
+          <p className="mt-1 text-sm leading-6 text-stone-600">{L("اضغط مطوّلاً على أي آية في المصحف: ٩ تفاسير و١٢ ترجمة.", "Press and hold any ayah in the mushaf: 9 tafsirs and 12 translations.")}</p>
+          <span className="mt-3 inline-block rounded-full bg-white px-5 py-2 text-sm font-bold text-sky-800">{L("افتح المصحف", "Open the mushaf")}</span>
           <Icon name="book" className="absolute -bottom-3 -left-3 size-24 text-sky-300/70" />
         </button>
       </div>
       <div className="space-y-6 px-4">
-        <Group title="التجارب">
-          <Row icon="mic" label="التسميع" to="#/settings/recite" testid="set-recite" />
-          <Row icon="headphones" label="الاستماع" value={reciter} to="#/settings/listen" />
+        <Group title={L("التجارب", "Experience")}>
+          <Row icon="mic" label={L("التسميع", "Recitation")} to="#/settings/recite" testid="set-recite" />
+          <Row icon="headphones" label={L("الاستماع", "Listening")} value={reciter} to="#/settings/listen" />
+          <Row icon="globe" label={L("اللغة", "Language")} value={EN ? "English" : "العربية"} to="#/settings/lang" testid="set-lang" />
         </Group>
-        <Group title="مظهر المصحف">
-          <Row icon="book" label="المصحف والتجويد" value={s.tajweed ? "بالتجويد" : "بدون تجويد"} to="#/settings/mushaf" testid="set-mushaf" />
-          <Row icon="eye" label="الآيات المخفية" value={s.peek === "letter" ? "أول حرف" : "مخفية"} to="#/settings/hidden" />
+        <Group title={L("مظهر المصحف", "Mushaf")}>
+          <Row icon="book" label={L("المصحف والتجويد", "Mushaf & tajweed")} value={s.tajweed ? L("بالتجويد", "Tajweed") : L("بدون تجويد", "Plain")} to="#/settings/mushaf" testid="set-mushaf" />
+          <Row icon="eye" label={L("الآيات المخفية", "Hidden ayat")} value={s.peek === "letter" ? L("أول حرف", "First letter") : L("مخفية", "Hidden")} to="#/settings/hidden" />
         </Group>
-        <Group title="المظهر">
-          <Row icon="sparkle" label="المظهر" value={theme} to="#/settings/theme" testid="set-theme" />
-          <Row icon="target" label="الأهداف اليومية" value={`${ar(s.dailyGoal)} آية`} to="#/settings/goals" />
+        <Group title={L("المظهر", "Appearance")}>
+          <Row icon="sparkle" label={L("المظهر", "Theme")} value={theme} to="#/settings/theme" testid="set-theme" />
+          <Row icon="target" label={L("الأهداف اليومية", "Daily goals")} value={L(`${ar(s.dailyGoal)} آية`, `${s.dailyGoal} ayat`)} to="#/settings/goals" />
         </Group>
-        <Group title="البيانات">
-          <Row icon="list" label="بياناتي ونسخة احتياطية" to="#/settings/data" />
-          <Row icon="star" label="عن التطبيق" to="#/settings/about" />
+        <Group title={L("المزيد", "More")}>
+          <Row icon="target" label={L("خطة الحفظ", "Memorization plan")} to="#/plan" />
+          <Row icon="book" label={L("ختمة القراءة", "Reading khatma")} to="#/khatma" />
+          <Row icon="clock" label={L("سجل التسميع", "Recitation history")} to="#/history" />
+          <Row icon="chart" label={L("إحصائياتي", "My statistics")} to="#/stats" />
+          <Row icon="star" label={L("إنجازاتي", "Achievements")} to="#/badges" />
+          <Row icon="sparkle" label={L("أحكام التجويد", "Tajweed rules")} to="#/tajweed" />
+          <Row icon="search" label={L("البحث في القرآن", "Search the Quran")} to="#/search" />
+        </Group>
+        <Group title={L("البيانات", "Data")}>
+          <Row icon="list" label={L("بياناتي ونسخة احتياطية", "My data & backup")} to="#/settings/data" />
+          <Row icon="star" label={L("عن التطبيق", "About")} to="#/settings/about" />
         </Group>
       </div>
     </div>
@@ -110,22 +120,38 @@ export function SettingsPage({ sub }: { sub?: string }) {
 function SubPage({ sub }: { sub: Sub }) {
   const s = useStore((x) => x.settings);
   const file = useRef<HTMLInputElement>(null);
+  if (sub === "lang")
+    return (
+      <>
+        <Choice
+          value={LANG}
+          onChange={(v) => v !== LANG && setLang(v)}
+          testid="lang"
+          options={
+            [
+              ["ar", "العربية", "واجهة التطبيق بالعربية"],
+              ["en", "English", "The app in English (the Quran stays in Arabic)"],
+            ] as const
+          }
+        />
+      </>
+    );
   if (sub === "recite")
     return (
       <>
         <div className="divide-y divide-stone-100 rounded-3xl bg-white px-4 ring-1 ring-stone-200/70">
-          <Toggle on={s.sound} onChange={(v) => setSetting("sound", v)} label="الجرس والتنبيهات الصوتية" sub="جرس عند بدء القراءة، وصوت عند الخطأ" />
-          <Toggle on={s.record} onChange={(v) => setSetting("record", v)} label="تسجيل تلاوتي" sub="تسمعها بعد التسميع (آخر ١٥ تلاوة، على جهازك فقط)" />
-          <Toggle on={s.vibrate} onChange={(v) => setSetting("vibrate", v)} label="الاهتزاز عند الخطأ" sub="على الأندرويد" />
-          <Toggle on={s.stopOnError} onChange={(v) => setSetting("stopOnError", v)} label="التوقف عند كل خطأ" />
-          <Toggle on={s.firstWord} onChange={(v) => setSetting("firstWord", v)} label="إظهار أول كلمة من كل آية" />
+          <Toggle on={s.sound} onChange={(v) => setSetting("sound", v)} label={L("الجرس والتنبيهات الصوتية", "Bell and sounds")} sub={L("جرس عند بدء القراءة، وصوت عند الخطأ", "A bell when you start, a sound on a mistake")} />
+          <Toggle on={s.record} onChange={(v) => setSetting("record", v)} label={L("تسجيل تلاوتي", "Record my recitation")} sub={L("تسمعها بعد التسميع (آخر ١٥ تلاوة، على جهازك فقط)", "Listen to it afterwards (last 15, on this device only)")} />
+          <Toggle on={s.vibrate} onChange={(v) => setSetting("vibrate", v)} label={L("الاهتزاز عند الخطأ", "Vibrate on a mistake")} sub={L("على الأندرويد", "On Android")} />
+          <Toggle on={s.stopOnError} onChange={(v) => setSetting("stopOnError", v)} label={L("التوقف عند كل خطأ", "Stop at every mistake")} />
+          <Toggle on={s.firstWord} onChange={(v) => setSetting("firstWord", v)} label={L("إظهار أول كلمة من كل آية", "Show the first word of each ayah")} />
         </div>
       </>
     );
   if (sub === "listen")
     return (
       <section>
-        <div className="mb-2 px-2 text-[15px] text-stone-500">القارئ (يحتاج إنترنت أول مرة)</div>
+        <div className="mb-2 px-2 text-[15px] text-stone-500">{L("القارئ (يحتاج إنترنت أول مرة)", "Reciter (needs internet the first time)")}</div>
         <Choice value={s.reciter} onChange={(v) => setSetting("reciter", v)} options={RECITERS.map((r) => [r.id, r.name] as const)} />
       </section>
     );
@@ -138,12 +164,12 @@ function SubPage({ sub }: { sub: Sub }) {
           testid="mushaf"
           options={
             [
-              ["p", "مصحف المدينة", "خط مجمع الملك فهد بالأسود"],
-              ["t", "مصحف التجويد", "الخط نفسه بألوان أحكام التجويد"],
+              ["p", L("مصحف المدينة", "Madinah mushaf"), L("خط مجمع الملك فهد بالأسود", "King Fahd Complex script, in black")],
+              ["t", L("مصحف التجويد", "Tajweed mushaf"), L("الخط نفسه بألوان أحكام التجويد", "The same script with tajweed colours")],
             ] as const
           }
         />
-        <p className="px-2 text-xs leading-6 text-stone-500">يظهر في القراءة وفي التسميع. تُحمَّل خطوط كل صفحة عند فتحها أول مرة ثم تبقى على جهازك.</p>
+        <p className="px-2 text-xs leading-6 text-stone-500">{L("يظهر في القراءة وفي التسميع. تُحمَّل خطوط كل صفحة عند فتحها أول مرة ثم تبقى على جهازك.", "Used for reading and recitation. Each page's font loads the first time it opens, then stays on your device.")}</p>
       </>
     );
   if (sub === "hidden")
@@ -154,8 +180,8 @@ function SubPage({ sub }: { sub: Sub }) {
         testid="peek"
         options={
           [
-            ["none", "مخفية تماماً", "أسطر فارغة مع أرقام الآيات"],
-            ["letter", "أول حرف فقط", "عون على التذكّر"],
+            ["none", L("مخفية تماماً", "Fully hidden"), L("أسطر فارغة مع أرقام الآيات", "Empty lines with the ayah numbers")],
+            ["letter", L("أول حرف فقط", "First letter only"), L("عون على التذكّر", "A help to remember")],
           ] as const
         }
       />
@@ -168,9 +194,9 @@ function SubPage({ sub }: { sub: Sub }) {
         testid="theme"
         options={
           [
-            ["auto", "تلقائي", "حسب إعداد الهاتف"],
-            ["light", "فاتح"],
-            ["dark", "ليلي"],
+            ["auto", L("تلقائي", "Automatic"), L("حسب إعداد الهاتف", "As the phone is set")],
+            ["light", L("فاتح", "Light")],
+            ["dark", L("ليلي", "Dark")],
           ] as const
         }
       />
@@ -179,23 +205,23 @@ function SubPage({ sub }: { sub: Sub }) {
     return (
       <>
         <label className="block rounded-3xl bg-white p-4 ring-1 ring-stone-200/70">
-          <span className="mb-1 block text-sm text-stone-500">اسمك (للترحيب)</span>
-          <input value={s.name} onChange={(e) => setSetting("name", e.target.value)} className="w-full rounded-2xl bg-stone-50 px-4 py-3 ring-1 ring-stone-200" placeholder="مثلاً: عبد الله" />
+          <span className="mb-1 block text-sm text-stone-500">{L("اسمك (للترحيب)", "Your name (for the greeting)")}</span>
+          <input value={s.name} onChange={(e) => setSetting("name", e.target.value)} className="w-full rounded-2xl bg-stone-50 px-4 py-3 ring-1 ring-stone-200" placeholder={L("مثلاً: عبد الله", "e.g. Abdullah")} />
         </label>
         <section>
-          <div className="mb-2 px-2 text-[15px] text-stone-500">وِردك اليومي من التسميع</div>
-          <Choice value={s.dailyGoal} onChange={(v) => setSetting("dailyGoal", v)} options={[5, 10, 15, 20, 30, 50, 100].map((n) => [n, `${ar(n)} آية`] as const)} />
+          <div className="mb-2 px-2 text-[15px] text-stone-500">{L("وِردك اليومي من التسميع", "Your daily recitation goal")}</div>
+          <Choice value={s.dailyGoal} onChange={(v) => setSetting("dailyGoal", v)} options={[5, 10, 15, 20, 30, 50, 100].map((n) => [n, L(`${ar(n)} آية`, `${n} ayat`)] as const)} />
         </section>
         <section>
-          <div className="mb-2 px-2 text-[15px] text-stone-500">أقصى عدد من الصفحات الجديدة في مراجعة اليوم</div>
-          <Choice value={s.perDay} onChange={(v) => setSetting("perDay", v)} options={[3, 5, 10, 15, 20, 30, 40].map((n) => [n, `${ar(n)} صفحات`] as const)} />
+          <div className="mb-2 px-2 text-[15px] text-stone-500">{L("أقصى عدد من الصفحات الجديدة في مراجعة اليوم", "Most new pages in a day's review")}</div>
+          <Choice value={s.perDay} onChange={(v) => setSetting("perDay", v)} options={[3, 5, 10, 15, 20, 30, 40].map((n) => [n, L(`${ar(n)} صفحات`, `${n} pages`)] as const)} />
         </section>
       </>
     );
   if (sub === "data")
     return (
       <div className="space-y-3 rounded-3xl bg-white p-4 ring-1 ring-stone-200/70">
-        <p className="text-sm leading-6 text-stone-500">بياناتك (السجل والمحفوظات والعلامات) محفوظة على هذا الجهاز. احفظ نسخة لنقلها إلى جهاز آخر.</p>
+        <p className="text-sm leading-6 text-stone-500">{L("بياناتك (السجل والمحفوظات والعلامات) محفوظة على هذا الجهاز. احفظ نسخة لنقلها إلى جهاز آخر.", "Your data (history, memorized pages, bookmarks) is kept on this device. Save a copy to move it to another device.")}</p>
         <div className="grid grid-cols-2 gap-3">
           <button
             className="btn-soft"
@@ -208,10 +234,10 @@ function SubPage({ sub }: { sub: Sub }) {
               setTimeout(() => URL.revokeObjectURL(a.href), 5000);
             }}
           >
-            حفظ نسخة
+            {L("حفظ نسخة", "Save a copy")}
           </button>
           <button className="btn-soft" onClick={() => file.current?.click()}>
-            استعادة نسخة
+            {L("استعادة نسخة", "Restore a copy")}
           </button>
         </div>
         <input
@@ -225,36 +251,44 @@ function SubPage({ sub }: { sub: Sub }) {
             if (!f) return;
             try {
               importBackup(await f.text());
-              toast("استُعيدت النسخة");
+              toast(L("استُعيدت النسخة", "Copy restored"));
             } catch {
-              toast("الملف غير صالح");
+              toast(L("الملف غير صالح", "Not a valid file"));
             }
           }}
         />
         <button className="w-full py-2 text-sm font-bold text-stone-700" onClick={() => go("#/history")}>
-          سجل التسميع وحذفه
+          {L("سجل التسميع وحذفه", "Recitation history")}
         </button>
         <button
           className="w-full py-2 text-sm font-bold text-rose-600"
           onClick={() => {
-            if (confirm("حذف كل السجل والمحفوظات والعلامات من هذا الجهاز؟")) {
+            if (confirm(L("حذف كل السجل والمحفوظات والعلامات من هذا الجهاز؟", "Delete all history, memorized pages and bookmarks from this device?"))) {
               resetAll();
-              toast("حُذفت البيانات");
+              toast(L("حُذفت البيانات", "Data deleted"));
             }
           }}
         >
-          حذف كل البيانات
+          {L("حذف كل البيانات", "Delete all data")}
         </button>
       </div>
     );
   return (
     <div className="space-y-2 rounded-3xl bg-white p-4 text-xs leading-6 text-stone-600 ring-1 ring-stone-200/70">
       <p>
-        نص المصحف: الرسم العثماني برواية حفص عن عاصم من مجمع الملك فهد لطباعة المصحف الشريف، وقد طوبق حرفاً حرفاً مع نسخة المجمع في جميع الآيات (٦٢٣٦ آية).
+        {L(
+          "نص المصحف: الرسم العثماني برواية حفص عن عاصم من مجمع الملك فهد لطباعة المصحف الشريف، وقد طوبق حرفاً حرفاً مع نسخة المجمع في جميع الآيات (٦٢٣٦ آية).",
+          "Quran text: the Uthmani script, Hafs from Asim, from the King Fahd Complex for the Printing of the Holy Quran, checked letter by letter against the Complex's copy in all 6236 ayat.",
+        )}
       </p>
-      <p>خطوط المصحف وتخطيط الصفحات: مصحف المدينة النبوية (خطوط مجمع الملك فهد QPC V2، وخط التجويد QPC V4). التفاسير والتراجم من مصادرها المذكورة في كل تفسير. التلاوات الصوتية من everyayah.com.</p>
-      <p>التعرّف على الصوت: محرّك القرآن على جهازك{canListen() ? "، أو خدمة المتصفح" : ""}.</p>
-      <p className="text-stone-400">رفيق الحفظ — الإصدار ٢٫٠ · {ar(Q().ayat.length)} آية</p>
+      <p>
+        {L(
+          "خطوط المصحف وتخطيط الصفحات: مصحف المدينة النبوية (خطوط مجمع الملك فهد QPC). التفاسير والتراجم من مصادرها المذكورة في كل تفسير. التلاوات الصوتية من everyayah.com.",
+          "Mushaf fonts and page layout: the Madinah mushaf (King Fahd Complex QPC fonts). Tafsirs and translations from the sources named with each. Recitations from everyayah.com.",
+        )}
+      </p>
+      <p>{L("التعرّف على الصوت: محرّك القرآن على جهازك.", "Listening: the Quran recognizer runs on your device.")}</p>
+      <p className="text-stone-400">{L("رفيق الحفظ — الإصدار ٢٫١", "Rafiq al-Hifz — version 2.1")} · {ar(Q().ayat.length)} {L("آية", "ayat")}</p>
     </div>
   );
 }

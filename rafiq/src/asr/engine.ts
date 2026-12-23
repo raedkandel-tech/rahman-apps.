@@ -1,4 +1,5 @@
 // The on-device Quran recognizer: microphone capture + the worker. Same interface as Listener in listen.ts.
+import { getMic, releaseMic } from "../mic";
 import { useSyncExternalStore } from "react";
 import type { ListenError, ListenState } from "../listen";
 
@@ -176,7 +177,7 @@ export class QuranListener {
     this.on = true;
     this.onState("starting");
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      this.stream = await getMic();
     } catch {
       this.on = false;
       this.onState("off");
@@ -227,7 +228,7 @@ export class QuranListener {
   stop() {
     if (!this.on) return;
     this.on = false;
-    this.stream?.getTracks().forEach((t) => t.stop());
+    if (this.stream) releaseMic();
     this.ctx?.close().catch(() => {});
     this.stream = null;
     this.ctx = null;

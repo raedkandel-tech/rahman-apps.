@@ -2,6 +2,7 @@
 // marks the words, and both see it. Same accounts as the academy app.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { useSyncExternalStore } from "react";
+import { EN, L, LOCALE } from "./i18n";
 
 const URL = "https://htggywpbbaceijxiixyf.supabase.co";
 const KEY = "sb_publishable_WOwSV06zfqirtdkJ0xptcA_56C9D2za"; // public key: the tables are protected by row-level security
@@ -41,12 +42,12 @@ const loginToEmail = (l: string) => (l.includes("@") ? l.trim().toLowerCase() : 
 export async function signIn(login: string, password: string): Promise<string | null> {
   try {
     const { data, error } = await cloud().auth.signInWithPassword({ email: loginToEmail(login), password });
-    if (error) return /banned/i.test(error.message) ? "هذا الحساب موقوف، راجع إدارة المدرسة" : /invalid/i.test(error.message) ? "اسم المستخدم أو كلمة المرور غير صحيحة" : error.message;
+    if (error) return /banned/i.test(error.message) ? L("هذا الحساب موقوف، راجع إدارة المدرسة", "This account is suspended; contact the school") : /invalid/i.test(error.message) ? L("اسم المستخدم أو كلمة المرور غير صحيحة", "Wrong username or password") : error.message;
     const uid = data.user!.id;
     const [p, r] = await Promise.all([cloud().from("profiles").select("full_name, username, active").eq("id", uid).single(), cloud().from("user_roles").select("role").eq("user_id", uid)]);
     if (p.error) {
       await cloud().auth.signOut();
-      return "تعذّرت قراءة بيانات الحساب من الخادم";
+      return L("تعذّرت قراءة بيانات الحساب من الخادم", "Could not read the account from the server");
     }
     const roles = (r.data ?? []).map((x) => x.role as string);
     setMe({
@@ -58,7 +59,7 @@ export async function signIn(login: string, password: string): Promise<string | 
     });
     return null;
   } catch {
-    return "لا يوجد اتصال بالإنترنت";
+    return L("لا يوجد اتصال بالإنترنت", "No internet connection");
   }
 }
 export async function signOut() {
@@ -91,12 +92,12 @@ export type Recitation = {
 export type MarkRow = { id: number; recitation_id: string; ayah: number; word: number; kind: "hifz" | "tajweed"; rule: string | null; comment: string | null };
 
 const fail = (e: { message: string } | null) => {
-  if (e) throw new Error(/JWT|session/i.test(e.message) ? "انتهت الجلسة، سجّل الدخول من جديد" : e.message);
+  if (e) throw new Error(/JWT|session/i.test(e.message) ? L("انتهت الجلسة، سجّل الدخول من جديد", "Your session ended; sign in again") : e.message);
 };
 
 export async function sendRecitation(r: { a0: number; a1: number; title: string; audio: Blob; secs: number; auto_pct?: number; auto_marks?: unknown; note?: string }) {
   const m = getMe();
-  if (!m) throw new Error("سجّل الدخول بحساب المدرسة أولاً");
+  if (!m) throw new Error(L("سجّل الدخول بحساب المدرسة أولاً", "Sign in with your school account first"));
   const ext = r.audio.type.includes("webm") ? "webm" : r.audio.type.includes("mp4") ? "m4a" : r.audio.type.includes("ogg") ? "ogg" : "wav";
   const path = `${m.id}/${Date.now().toString(36)}.${ext}`;
   const up = await cloud().storage.from("recitations").upload(path, r.audio, { contentType: r.audio.type || "audio/wav" });

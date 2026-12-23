@@ -5,6 +5,7 @@ import { earn, getState, startOfDay, useStore, type Session, type State } from "
 import { Icon, Ring, TopBar, fmtMins, go, toast } from "./ui";
 import { lastSeries } from "./series";
 import { SessionRow } from "./home";
+import { EN, L, LOCALE, PCT } from "./i18n";
 
 const DAY = 86400000;
 const pct = (s: Session) => (s.total ? Math.round((s.ok / s.total) * 100) : 0);
@@ -35,19 +36,19 @@ const memPages = (st: State) => Object.entries(st.pages).filter(([, r]) => r.mem
 // ---------------- achievements ----------------
 type Badge = { id: string; name: string; desc: string; icon: string; test: (st: State) => boolean };
 export const BADGES: Badge[] = [
-  { id: "first", name: "البداية المباركة", desc: "أول تسميع", icon: "mic", test: (s) => s.sessions.length >= 1 },
-  { id: "perfect", name: "تسميع متقن", desc: "تسميع ٢٠ كلمة فأكثر بلا خطأ ولا تلميح", icon: "check", test: (s) => s.sessions.some((x) => x.total >= 20 && x.ok === x.total) },
-  { id: "streak3", name: "ثلاثة أيام", desc: "تسميع ٣ أيام متتالية", icon: "flame", test: (s) => longestStreak(s.sessions) >= 3 },
-  { id: "streak7", name: "أسبوع كامل", desc: "تسميع ٧ أيام متتالية", icon: "flame", test: (s) => longestStreak(s.sessions) >= 7 },
-  { id: "streak30", name: "شهر من المواظبة", desc: "تسميع ٣٠ يوماً متتالية", icon: "flame", test: (s) => longestStreak(s.sessions) >= 30 },
-  { id: "pages10", name: "عشر صفحات", desc: "١٠ صفحات محفوظة", icon: "book", test: (s) => memPages(s).length >= 10 },
-  { id: "juz", name: "جزء كامل", desc: "حفظ جزء كامل", icon: "star", test: (s) => Array.from({ length: 30 }, (_, j) => j + 1).some((j) => juzPages(j).every((p) => s.pages[p]?.mem)) },
-  { id: "pages100", name: "مئة صفحة", desc: "١٠٠ صفحة محفوظة", icon: "book", test: (s) => memPages(s).length >= 100 },
-  { id: "half", name: "نصف القرآن", desc: "٣٠٢ صفحة محفوظة", icon: "star", test: (s) => memPages(s).length >= 302 },
-  { id: "khatm", name: "خاتم القرآن", desc: "حفظ المصحف كاملاً ٦٠٤ صفحات", icon: "star", test: (s) => memPages(s).length >= 604 },
-  { id: "test10", name: "مختبَر", desc: "١٠ أسئلة في «اختبرني»", icon: "bulb", test: (s) => s.sessions.filter((x) => x.variant === "test").length >= 10 },
-  { id: "s100", name: "مئة تسميع", desc: "١٠٠ جلسة تسميع", icon: "repeat", test: (s) => s.sessions.length >= 100 },
-  { id: "hours10", name: "عشر ساعات", desc: "١٠ ساعات من التسميع", icon: "clock", test: (s) => s.sessions.reduce((n, x) => n + x.secs, 0) >= 36000 },
+  { id: "first", name: L("البداية المباركة", "A blessed start"), desc: L("أول تسميع", "First recitation"), icon: "mic", test: (s) => s.sessions.length >= 1 },
+  { id: "perfect", name: L("تسميع متقن", "Flawless"), desc: L("تسميع ٢٠ كلمة فأكثر بلا خطأ ولا تلميح", "20+ words with no mistake or hint"), icon: "check", test: (s) => s.sessions.some((x) => x.total >= 20 && x.ok === x.total) },
+  { id: "streak3", name: L("ثلاثة أيام", "Three days"), desc: L("تسميع ٣ أيام متتالية", "Recite 3 days in a row"), icon: "flame", test: (s) => longestStreak(s.sessions) >= 3 },
+  { id: "streak7", name: L("أسبوع كامل", "A full week"), desc: L("تسميع ٧ أيام متتالية", "Recite 7 days in a row"), icon: "flame", test: (s) => longestStreak(s.sessions) >= 7 },
+  { id: "streak30", name: L("شهر من المواظبة", "A steady month"), desc: L("تسميع ٣٠ يوماً متتالية", "Recite 30 days in a row"), icon: "flame", test: (s) => longestStreak(s.sessions) >= 30 },
+  { id: "pages10", name: L("عشر صفحات", "Ten pages"), desc: L("١٠ صفحات محفوظة", "10 pages memorized"), icon: "book", test: (s) => memPages(s).length >= 10 },
+  { id: "juz", name: L("جزء كامل", "A whole juz"), desc: L("حفظ جزء كامل", "Memorize a whole juz"), icon: "star", test: (s) => Array.from({ length: 30 }, (_, j) => j + 1).some((j) => juzPages(j).every((p) => s.pages[p]?.mem)) },
+  { id: "pages100", name: L("مئة صفحة", "A hundred pages"), desc: L("١٠٠ صفحة محفوظة", "100 pages memorized"), icon: "book", test: (s) => memPages(s).length >= 100 },
+  { id: "half", name: L("نصف القرآن", "Half the Quran"), desc: L("٣٠٢ صفحة محفوظة", "302 pages memorized"), icon: "star", test: (s) => memPages(s).length >= 302 },
+  { id: "khatm", name: L("خاتم القرآن", "The whole Quran"), desc: L("حفظ المصحف كاملاً ٦٠٤ صفحات", "All 604 pages memorized"), icon: "star", test: (s) => memPages(s).length >= 604 },
+  { id: "test10", name: L("مختبَر", "Tested"), desc: L("١٠ أسئلة في «اختبرني»", "10 questions in «Test me»"), icon: "bulb", test: (s) => s.sessions.filter((x) => x.variant === "test").length >= 10 },
+  { id: "s100", name: L("مئة تسميع", "A hundred recitations"), desc: L("١٠٠ جلسة تسميع", "100 recitation sessions"), icon: "repeat", test: (s) => s.sessions.length >= 100 },
+  { id: "hours10", name: L("عشر ساعات", "Ten hours"), desc: L("١٠ ساعات من التسميع", "10 hours of recitation"), icon: "clock", test: (s) => s.sessions.reduce((n, x) => n + x.secs, 0) >= 36000 },
 ];
 
 /** award new achievements (call after each change of sessions or pages) */
@@ -57,7 +58,7 @@ export function useBadgeWatcher() {
     const st = getState();
     if (!st.sessions.length && !Object.keys(st.pages).length) return;
     try {
-      for (const b of BADGES) if (!st.badges[b.id] && b.test(st) && earn(b.id)) toast(`🏅 إنجاز جديد: ${b.name}`);
+      for (const b of BADGES) if (!st.badges[b.id] && b.test(st) && earn(b.id)) toast(L(`🏅 إنجاز جديد: ${b.name}`, `🏅 New achievement: ${b.name}`));
     } catch {
       /* the Quran data is not loaded yet */
     }
@@ -69,7 +70,7 @@ export function BadgesPage() {
   const got = BADGES.filter((b) => badges[b.id]).length;
   return (
     <div className="pb-28">
-      <TopBar title="إنجازاتي" sub={`${ar(got)} من ${ar(BADGES.length)}`} onBack={() => go("#/")} />
+      <TopBar title={L("إنجازاتي", "Achievements")} sub={L(`${ar(got)} من ${ar(BADGES.length)}`, `${got} of ${BADGES.length}`)} onBack={() => go("#/")} />
       <div className="grid grid-cols-2 gap-3 px-4">
         {BADGES.map((b) => {
           const on = !!badges[b.id];
@@ -109,30 +110,30 @@ export function StatsPage() {
   const juzDone = Array.from({ length: 30 }, (_, j) => juzPages(j + 1)).map((ps) => ps.filter((p) => st.pages[p]?.mem).length / ps.length);
   return (
     <div className="pb-28">
-      <TopBar title="إحصائياتي" onBack={() => go("#/")} />
+      <TopBar title={L("إحصائياتي", "My statistics")} onBack={() => go("#/")} />
       <div className="space-y-4 px-4">
         <div className="pattern-bg flex items-center gap-4 rounded-3xl p-5 text-white">
           <span className="text-gold-300">
             <Ring pct={mem.length / 604} size={92} stroke={9}>
-              <span className="text-xl font-bold text-white">{ar(((mem.length / 604) * 100).toFixed(1))}٪</span>
+              <span className="text-xl font-bold text-white">{ar(((mem.length / 604) * 100).toFixed(1))}{PCT}</span>
             </Ring>
           </span>
           <div className="text-sm leading-7">
-            <div className="text-lg font-bold">{ar(mem.length)} صفحة محفوظة</div>
+            <div className="text-lg font-bold">{L(`${ar(mem.length)} صفحة محفوظة`, `${mem.length} pages memorized`)}</div>
             <div className="text-white/80">
-              متقنة {ar(strong)} · تحتاج تقوية {ar(weak)}
+              {L(`متقنة ${ar(strong)} · تحتاج تقوية ${ar(weak)}`, `Strong ${strong} · need work ${weak}`)}
             </div>
-            <div className="text-white/80">أطول سلسلة أيام: {ar(longestStreak(ss))}</div>
+            <div className="text-white/80">{L("أطول سلسلة أيام:", "Longest streak:")} {ar(longestStreak(ss))}</div>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Box label="جلسات التسميع" value={ar(ss.length)} />
-          <Box label="وقت التسميع" value={secs >= 3600 ? `${ar((secs / 3600).toFixed(1))} ساعة` : fmtMins(secs)} />
-          <Box label="آيات سمّعتها" value={ar(ayat)} />
-          <Box label="دقة التسميع" value={`${ar(acc)}٪`} />
+          <Box label={L("جلسات التسميع", "Sessions")} value={ar(ss.length)} />
+          <Box label={L("وقت التسميع", "Time reciting")} value={secs >= 3600 ? L(`${ar((secs / 3600).toFixed(1))} ساعة`, `${(secs / 3600).toFixed(1)} h`) : fmtMins(secs)} />
+          <Box label={L("آيات سمّعتها", "Ayat recited")} value={ar(ayat)} />
+          <Box label={L("دقة التسميع", "Accuracy")} value={`${ar(acc)}٪`} />
         </div>
         <div className="card p-4">
-          <div className="mb-3 font-bold text-brand-900">آخر ٧ أيام (آيات)</div>
+          <div className="mb-3 font-bold text-brand-900">{L("آخر ٧ أيام (آيات)", "Last 7 days (ayat)")}</div>
           <div className="flex h-32 items-end gap-2">
             {week.map((w) => (
               <div key={w.d} className="flex flex-1 flex-col items-center gap-1">
@@ -144,7 +145,7 @@ export function StatsPage() {
           </div>
         </div>
         <div className="card p-4">
-          <div className="mb-3 font-bold text-brand-900">الأجزاء</div>
+          <div className="mb-3 font-bold text-brand-900">{L("الأجزاء", "Juz")}</div>
           <div className="grid grid-cols-6 gap-2">
             {juzDone.map((f, j) => (
               <button key={j} onClick={() => go(`#/hifz/${j + 1}`)} className="relative overflow-hidden rounded-xl bg-stone-100 py-2 text-center text-xs font-bold">
@@ -174,22 +175,22 @@ export function TestSummaryPage() {
   const list = ids.map((id) => sessions.find((s) => s.id === id)).filter(Boolean) as Session[];
   if (!list.length) return null;
   const avg = Math.round(list.reduce((n, s) => n + pct(s), 0) / list.length);
-  const grade = avg >= 95 ? "ممتاز" : avg >= 85 ? "جيد جداً" : avg >= 70 ? "جيد" : "يحتاج مراجعة";
+  const grade = avg >= 95 ? L("ممتاز", "Excellent") : avg >= 85 ? L("جيد جداً", "Very good") : avg >= 70 ? L("جيد", "Good") : L("يحتاج مراجعة", "Needs review");
   return (
     <div className="pb-28">
-      <TopBar title="نتيجة الاختبار" sub={`${ar(list.length)} أسئلة`} onBack={() => go("#/")} />
+      <TopBar title={L("نتيجة الاختبار", "Test result")} sub={L(`${ar(list.length)} أسئلة`, `${list.length} questions`)} onBack={() => go("#/")} />
       <div className="space-y-4 px-4">
         <div className="pattern-bg flex items-center gap-4 rounded-3xl p-5 text-white">
           <span className="text-gold-300">
             <Ring pct={avg / 100} size={92} stroke={9}>
               <span className="text-2xl font-bold text-white" data-testid="series-avg">
-                {ar(avg)}٪
+                {ar(avg)}{PCT}
               </span>
             </Ring>
           </span>
           <div>
             <div className="text-xl font-bold">{grade}</div>
-            <div className="text-sm text-white/80">متوسط إتقانك في الأسئلة</div>
+            <div className="text-sm text-white/80">{L("متوسط إتقانك في الأسئلة", "Your average across the questions")}</div>
           </div>
         </div>
         <div className="space-y-2">
@@ -198,7 +199,7 @@ export function TestSummaryPage() {
           ))}
         </div>
         <button className="btn-gold w-full" onClick={() => go("#/test")}>
-          <Icon name="repeat" /> اختبار جديد
+          <Icon name="repeat" /> {L("اختبار جديد", "New test")}
         </button>
       </div>
     </div>

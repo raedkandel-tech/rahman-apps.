@@ -44,6 +44,14 @@ button {
   touch-action: manipulation;
 }
 
+/* the Quran text is right to left in both languages */
+.quran,
+.qpc-page,
+.font-quran,
+[lang="ar"] {
+  direction: rtl;
+}
+
 @layer base {
   .quran {
     font-family: var(--font-quran);

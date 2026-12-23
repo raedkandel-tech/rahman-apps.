@@ -1,3 +1,4 @@
+import { EN, L, LOCALE } from "./i18n";
 // Tajweed rules read from the marks of the Madinah mushaf text itself (King Fahd Complex, Hafs).
 // That mushaf writes its tajweed into the dabt (marks), so most rules follow from them directly:
 //  - noon/tanween with no sukoon, and open (sequential) tanween  => ikhfa / idgham
@@ -23,19 +24,19 @@ export type Rule =
   | "silent";
 
 export const RULES: Record<Rule, { name: string; color: string; how: string; group: string }> = {
-  madd_lazim: { group: "المدود", name: "مدّ لازم", color: "#9f1239", how: "يُمدّ ست حركات لزوماً، وسببه سكون أو شدّة بعد حرف المد في الكلمة نفسها، أو في الحروف المقطّعة أوائل السور." },
-  madd_muttasil: { group: "المدود", name: "مدّ واجب متصل", color: "#e11d48", how: "حرف مدّ بعده همزة في الكلمة نفسها. يُمدّ أربع أو خمس حركات وجوباً." },
-  madd_munfasil: { group: "المدود", name: "مدّ جائز منفصل", color: "#f43f5e", how: "حرف مدّ في آخر كلمة والهمزة في أول الكلمة التالية. يُمدّ أربع أو خمس حركات من طريق الشاطبية." },
-  madd_arid: { group: "المدود", name: "مدّ عارض للسكون", color: "#ea580c", how: "حرف مدّ قبل الحرف الأخير عند الوقف على رأس الآية. يجوز مدّه حركتين أو أربعاً أو ستاً." },
-  ghunnah: { group: "النون والميم", name: "غنّة (نون أو ميم مشدّدة)", color: "#16a34a", how: "تُغنّ النون والميم المشدّدتان بمقدار حركتين." },
-  ikhfa: { group: "النون والميم", name: "إخفاء", color: "#15803d", how: "نون ساكنة أو تنوين بعدها أحد حروف الإخفاء الخمسة عشر. تُخفى النون مع غنّة بمقدار حركتين." },
-  idgham_g: { group: "النون والميم", name: "إدغام بغنّة", color: "#059669", how: "نون ساكنة أو تنوين بعدها أحد حروف (ينمو). تُدغم في الحرف التالي مع غنّة." },
-  idgham_n: { group: "النون والميم", name: "إدغام بلا غنّة", color: "#78716c", how: "نون ساكنة أو تنوين بعدها لام أو راء. تُدغم إدغاماً كاملاً بلا غنّة." },
-  iqlab: { group: "النون والميم", name: "إقلاب", color: "#0d9488", how: "نون ساكنة أو تنوين بعدها باء. تُقلب ميماً مخفاة مع غنّة (الميم الصغيرة فوق الحرف)." },
-  ikhfa_shafawi: { group: "النون والميم", name: "إخفاء شفوي", color: "#65a30d", how: "ميم ساكنة بعدها باء. تُخفى الميم مع غنّة." },
-  idgham_shafawi: { group: "النون والميم", name: "إدغام شفوي (مثلين)", color: "#4d7c0f", how: "ميم ساكنة بعدها ميم. تُدغم فيها مع غنّة." },
-  qalqalah: { group: "صفات", name: "قلقلة", color: "#0284c7", how: "أحد حروف (قطب جد) ساكناً، أو موقوفاً عليه آخر الآية. يُنطق بنبرة واضحة." },
-  silent: { group: "صفات", name: "لا يُنطق", color: "#a8a29e", how: "حرف يُكتب ولا يُقرأ: همزة الوصل في درج الكلام، واللام الشمسية، والحروف التي عليها علامة الصفر." },
+  madd_lazim: { group: L("المدود", "Madd (prolongation)"), name: L("مدّ لازم", "Madd lazim (necessary)"), color: "#9f1239", how: L("يُمدّ ست حركات لزوماً، وسببه سكون أو شدّة بعد حرف المد في الكلمة نفسها، أو في الحروف المقطّعة أوائل السور.", "Six counts, always: a sukoon or shadda follows the madd letter in the same word, or in the separate letters at the start of some suras.") },
+  madd_muttasil: { group: L("المدود", "Madd (prolongation)"), name: L("مدّ واجب متصل", "Madd wajib muttasil (joined)"), color: "#e11d48", how: L("حرف مدّ بعده همزة في الكلمة نفسها. يُمدّ أربع أو خمس حركات وجوباً.", "A madd letter followed by a hamza in the same word. Four or five counts, obligatory.") },
+  madd_munfasil: { group: L("المدود", "Madd (prolongation)"), name: L("مدّ جائز منفصل", "Madd ja'iz munfasil (separated)"), color: "#f43f5e", how: L("حرف مدّ في آخر كلمة والهمزة في أول الكلمة التالية. يُمدّ أربع أو خمس حركات من طريق الشاطبية.", "A madd letter at the end of a word and a hamza at the start of the next. Four or five counts by way of al-Shatibiyyah.") },
+  madd_arid: { group: L("المدود", "Madd (prolongation)"), name: L("مدّ عارض للسكون", "Madd 'arid (pause)"), color: "#ea580c", how: L("حرف مدّ قبل الحرف الأخير عند الوقف على رأس الآية. يجوز مدّه حركتين أو أربعاً أو ستاً.", "A madd letter before the last letter when stopping at the end of an ayah. Two, four or six counts.") },
+  ghunnah: { group: L("النون والميم", "Noon and meem"), name: L("غنّة (نون أو ميم مشدّدة)", "Ghunnah (doubled noon or meem)"), color: "#16a34a", how: L("تُغنّ النون والميم المشدّدتان بمقدار حركتين.", "A noon or meem with shadda is nasalized for two counts.") },
+  ikhfa: { group: L("النون والميم", "Noon and meem"), name: L("إخفاء", "Ikhfa' (hiding)"), color: "#15803d", how: L("نون ساكنة أو تنوين بعدها أحد حروف الإخفاء الخمسة عشر. تُخفى النون مع غنّة بمقدار حركتين.", "A noon sakinah or tanween before one of the fifteen ikhfa' letters: the noon is hidden with a ghunnah of two counts.") },
+  idgham_g: { group: L("النون والميم", "Noon and meem"), name: L("إدغام بغنّة", "Idgham with ghunnah"), color: "#059669", how: L("نون ساكنة أو تنوين بعدها أحد حروف (ينمو). تُدغم في الحرف التالي مع غنّة.", "A noon sakinah or tanween before one of the letters of «ينمو»: merged into the next letter with a ghunnah.") },
+  idgham_n: { group: L("النون والميم", "Noon and meem"), name: L("إدغام بلا غنّة", "Idgham without ghunnah"), color: "#78716c", how: L("نون ساكنة أو تنوين بعدها لام أو راء. تُدغم إدغاماً كاملاً بلا غنّة.", "A noon sakinah or tanween before lam or ra: merged completely, without ghunnah.") },
+  iqlab: { group: L("النون والميم", "Noon and meem"), name: L("إقلاب", "Iqlab (turning)"), color: "#0d9488", how: L("نون ساكنة أو تنوين بعدها باء. تُقلب ميماً مخفاة مع غنّة (الميم الصغيرة فوق الحرف).", "A noon sakinah or tanween before ba: turned into a hidden meem with ghunnah (the small meem over the letter).") },
+  ikhfa_shafawi: { group: L("النون والميم", "Noon and meem"), name: L("إخفاء شفوي", "Ikhfa' shafawi (lips)"), color: "#65a30d", how: L("ميم ساكنة بعدها باء. تُخفى الميم مع غنّة.", "A meem sakinah before ba: the meem is hidden with ghunnah.") },
+  idgham_shafawi: { group: L("النون والميم", "Noon and meem"), name: L("إدغام شفوي (مثلين)", "Idgham shafawi (two meems)"), color: "#4d7c0f", how: L("ميم ساكنة بعدها ميم. تُدغم فيها مع غنّة.", "A meem sakinah before a meem: merged into it with ghunnah.") },
+  qalqalah: { group: L("صفات", "Qualities"), name: L("قلقلة", "Qalqalah (echo)"), color: "#0284c7", how: L("أحد حروف (قطب جد) ساكناً، أو موقوفاً عليه آخر الآية. يُنطق بنبرة واضحة.", "One of the letters of «قطب جد» with sukoon, or stopped on at the end of an ayah: pronounced with a clear bounce.") },
+  silent: { group: L("صفات", "Qualities"), name: L("لا يُنطق", "Not pronounced"), color: "#a8a29e", how: L("حرف يُكتب ولا يُقرأ: همزة الوصل في درج الكلام، واللام الشمسية، والحروف التي عليها علامة الصفر.", "A letter written but not read: the connecting hamza in continuous reading, the sun lam, and letters with the small zero sign.") },
 };
 
 const isMark = (c: string) => /\p{Mn}/u.test(c);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Q, ar, ayahIndex, ayahNo, hasBasmalaHeader, keysOf, pageLabel, pageOf, pageRange, suraLen, suraName, suraOf, words as ayahWords } from "./quran";
+import { Q, ar, arQ, ayahIndex, ayahNo, hasBasmalaHeader, keysOf, pageLabel, pageOf, pageRange, suraLen, suraName, suraOf, words as ayahWords, suraTitle, suraNameAr } from "./quran";
 import { ayahTajweed, pieces, RULES } from "./tajweed";
 import { nextInSeries, seriesActive } from "./series";
 import { reviewQueue } from "./home";
@@ -14,6 +14,7 @@ import { Icon, Ring, Sheet, Toggle, TopBar, back, fmtMins, go, toast } from "./u
 import { playAyat, stopAudio } from "./audio";
 import { Empty } from "./mushaf";
 import { MushafPage, usePageReady, type WordLook } from "./mushafpage";
+import { EN, L, LOCALE, PCT } from "./i18n";
 
 // ---------------- choose what to recite ----------------
 export function SetupPage({ sura: s0, from: f0 }: { sura?: number; from?: number }) {
@@ -34,22 +35,22 @@ export function SetupPage({ sura: s0, from: f0 }: { sura?: number; from?: number
   const nums = Array.from({ length: n }, (_, i) => i + 1);
   return (
     <div className="pb-32">
-      <TopBar title="تسميع جديد" sub="اختر السورة والآيات ثم ابدأ القراءة غيباً" onBack={() => back("#/")} />
+      <TopBar title={L("تسميع جديد", "New recitation")} sub={L("اختر السورة والآيات ثم ابدأ القراءة غيباً", "Choose the sura and ayat, then recite from memory")} onBack={() => back("#/")} />
       <div className="space-y-4 px-4">
         <div className="card space-y-3 p-4">
           <label className="block">
-            <span className="mb-1 block text-sm font-bold text-stone-600">السورة</span>
+            <span className="mb-1 block text-sm font-bold text-stone-600">{L("السورة", "Sura")}</span>
             <select value={sura} onChange={(e) => setSura(+e.target.value)} className="w-full rounded-2xl bg-stone-50 px-4 py-3 text-lg font-bold ring-1 ring-stone-200" data-testid="sura">
               {Q().suras.map((s, i) => (
                 <option key={i} value={i}>
-                  {ar(i + 1)}. سورة {s[0]} ({ar(s[1])} آية)
+                  {ar(i + 1)}. {suraTitle(i)} ({ar(s[1])} {L("آية", "ayat")})
                 </option>
               ))}
             </select>
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
-              <span className="mb-1 block text-sm font-bold text-stone-600">من الآية</span>
+              <span className="mb-1 block text-sm font-bold text-stone-600">{L("من الآية", "From ayah")}</span>
               <select value={from} onChange={(e) => setFrom(+e.target.value)} className="w-full rounded-2xl bg-stone-50 px-4 py-3 font-bold ring-1 ring-stone-200" data-testid="from">
                 {nums.map((x) => (
                   <option key={x} value={x}>
@@ -59,7 +60,7 @@ export function SetupPage({ sura: s0, from: f0 }: { sura?: number; from?: number
               </select>
             </label>
             <label className="block">
-              <span className="mb-1 block text-sm font-bold text-stone-600">إلى الآية</span>
+              <span className="mb-1 block text-sm font-bold text-stone-600">{L("إلى الآية", "To ayah")}</span>
               <select value={fixedTo} onChange={(e) => setTo(+e.target.value)} className="w-full rounded-2xl bg-stone-50 px-4 py-3 font-bold ring-1 ring-stone-200" data-testid="to">
                 {nums
                   .filter((x) => x >= from)
@@ -72,20 +73,20 @@ export function SetupPage({ sura: s0, from: f0 }: { sura?: number; from?: number
             </label>
           </div>
           <p className="quran line-clamp-1 !text-[19px] !text-start text-stone-500">{Q().ayat[ayahIndex(sura, from)]}</p>
-          <p className="text-xs text-stone-500">{ar(count)} آية</p>
+          <p className="text-xs text-stone-500">{ar(count)} {L("آية", "ayat")}</p>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <ModeCard on={mode === "voice"} disabled={!canListen() && !canRunModel()} onClick={() => setMode("voice")} icon="mic" title="تسميع بالصوت" sub={canListen() || canRunModel() ? "اقرأ والتطبيق يتابعك وينبّهك عند الخطأ" : "غير مدعوم في هذا المتصفح"} />
-          <ModeCard on={mode === "self"} onClick={() => setMode("self")} icon="eye" title="تسميع ذاتي" sub="اكشف الكلمات بنفسك وعلِّم أخطاءك" />
+          <ModeCard on={mode === "voice"} disabled={!canListen() && !canRunModel()} onClick={() => setMode("voice")} icon="mic" title={L("تسميع بالصوت", "By voice")} sub={canListen() || canRunModel() ? L("اقرأ والتطبيق يتابعك وينبّهك عند الخطأ", "Recite; the app follows and tells you of mistakes") : L("غير مدعوم في هذا المتصفح", "Not supported in this browser")} />
+          <ModeCard on={mode === "self"} onClick={() => setMode("self")} icon="eye" title={L("تسميع ذاتي", "By yourself")} sub={L("اكشف الكلمات بنفسك وعلِّم أخطاءك", "Reveal the words yourself and mark your mistakes")} />
         </div>
 
         {mode === "voice" && (
           <div className="grid grid-cols-2 gap-2 rounded-2xl bg-white p-1 ring-1 ring-stone-200">
             {(
               [
-                ["hide", "الآيات مخفية (حفظ)"],
-                ["follow", "الآيات ظاهرة (تلاوة)"],
+                ["hide", L("الآيات مخفية (حفظ)", "Ayat hidden (memorization)")],
+                ["follow", L("الآيات ظاهرة (تلاوة)", "Ayat shown (reading)")],
               ] as const
             ).map(([k, l]) => (
               <button key={k} onClick={() => setVariant(k)} className={`rounded-xl py-2.5 text-sm font-bold ${variant === k ? "bg-brand-700 text-white" : "text-stone-600"}`}>
@@ -96,12 +97,12 @@ export function SetupPage({ sura: s0, from: f0 }: { sura?: number; from?: number
         )}
         {mode === "voice" && <EngineNote />}
         <div className="card divide-y divide-stone-100 px-4">
-          {mode === "voice" && <Toggle on={settings.stopOnError} onChange={(v) => setSetting("stopOnError", v)} label="التوقف عند كل خطأ" sub="يتوقف الاستماع ويعرض لك الصواب حتى تتابع" />}
-          <Toggle on={settings.firstWord} onChange={(v) => setSetting("firstWord", v)} label="إظهار أول كلمة من كل آية" sub="عون للمبتدئ على تذكّر بدايات الآيات" />
+          {mode === "voice" && <Toggle on={settings.stopOnError} onChange={(v) => setSetting("stopOnError", v)} label={L("التوقف عند كل خطأ", "Stop at every mistake")} sub={L("يتوقف الاستماع ويعرض لك الصواب حتى تتابع", "Listening pauses and shows the right word until you go on")} />}
+          <Toggle on={settings.firstWord} onChange={(v) => setSetting("firstWord", v)} label={L("إظهار أول كلمة من كل آية", "Show the first word of each ayah")} sub={L("عون للمبتدئ على تذكّر بدايات الآيات", "Helps beginners remember how ayat start")} />
         </div>
         <button className="btn-primary w-full text-lg" onClick={() => go(`#/recite/${sura}/${from}/${fixedTo}/${mode}${mode === "voice" && variant === "follow" ? "/follow" : ""}`)} data-testid="start">
           <Icon name={mode === "voice" ? "mic" : "eye"} />
-          ابدأ التسميع
+          {L("ابدأ التسميع", "Start reciting")}
         </button>
       </div>
     </div>
@@ -115,7 +116,7 @@ function EngineNote() {
   const pct = ms.total ? Math.round((ms.loaded / ms.total) * 100) : 0;
   return (
     <div className="rounded-2xl bg-gold-50 px-4 py-3 text-xs text-stone-700 ring-1 ring-gold-100">
-      {ms.status === "error" ? "تعذّر تجهيز الاستماع — تأكد من الإنترنت ثم أعد فتح التطبيق." : <>جارٍ تجهيز الاستماع لأول مرة… {pct > 0 && pct < 100 ? `${ar(pct)}٪` : ""}</>}
+      {ms.status === "error" ? L("تعذّر تجهيز الاستماع — تأكد من الإنترنت ثم أعد فتح التطبيق.", "Could not prepare listening — check the internet, then open the app again.") : <>{L("جارٍ تجهيز الاستماع لأول مرة…", "Preparing listening for the first time…")} {pct > 0 && pct < 100 ? `${ar(pct)}${PCT}` : ""}</>}
     </div>
   );
 }
@@ -476,7 +477,7 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
       setListenAyah(-1);
       return;
     }
-    playAyat(settings.reciter, ayah, ayah, setListenAyah, () => toast("تعذّر تشغيل التلاوة — تحتاج إلى اتصال بالإنترنت"));
+    playAyat(settings.reciter, ayah, ayah, setListenAyah, () => toast(L("تعذّر تشغيل التلاوة — تحتاج إلى اتصال بالإنترنت", "Could not play — needs an internet connection")));
   };
 
   const total = W.filter((w) => w.keys.length).length;
@@ -554,8 +555,8 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
     <div className="flex min-h-dvh flex-col">
       <div ref={top}>
       <TopBar
-        title={page ? `تسميع الصفحة ${ar(page)}` : variant === "test" ? "اختبرني" : `تسميع سورة ${suraName(sura)}`}
-        sub={page ? `${pageLabel(page)} · ${mode === "voice" ? "بالصوت" : "ذاتي"}` : variant === "test" && seriesActive() ? seriesActive() : `الآيات ${ar(from)}–${ar(ayahNo(a1))} · ${mode === "voice" ? "بالصوت" : "ذاتي"}`}
+        title={page ? L(`تسميع الصفحة ${ar(page)}`, `Recite page ${page}`) : variant === "test" ? L("اختبرني", "Test me") : L(`تسميع سورة ${suraName(sura)}`, `Recite ${suraName(sura)}`)}
+        sub={page ? `${pageLabel(page)} · ${mode === "voice" ? L("بالصوت", "voice") : L("ذاتي", "self")}` : variant === "test" && seriesActive() ? seriesActive() : `${L("الآيات", "Ayat")} ${ar(from)}–${ar(ayahNo(a1))} · ${mode === "voice" ? L("بالصوت", "voice") : L("ذاتي", "self")}`}
         onBack={() => (revealed && !done ? setConfirmExit(true) : back("#/"))}
         right={
           <div className="flex items-center gap-1.5">
@@ -563,8 +564,8 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
             <button
               onClick={() => setVariant(variant === "follow" ? "hide" : "follow")}
               className={`grid size-9 place-items-center rounded-full ring-1 ${variant === "follow" ? "bg-brand-700 text-white ring-brand-700" : "bg-white text-stone-600 ring-stone-200"}`}
-              aria-label={variant === "follow" ? "إخفاء الآيات" : "إظهار الآيات"}
-              title={variant === "follow" ? "إخفاء الآيات" : "إظهار الآيات"}
+              aria-label={variant === "follow" ? L("إخفاء الآيات", "Hide the ayat") : L("إظهار الآيات", "Show the ayat")}
+              title={variant === "follow" ? L("إخفاء الآيات", "Hide the ayat") : L("إظهار الآيات", "Show the ayat")}
               data-testid="toggle-show"
             >
               <Icon name="eye" className="size-5" />
@@ -637,7 +638,7 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
                   })}
                   {complete && (
                     <span className="ayah-mark">
-                      {"\u06DD" + ar(ayahNo(b.ayah))}{" "}
+                      {"\u06DD" + arQ(ayahNo(b.ayah))}{" "}
                     </span>
                   )}
                 </span>
@@ -647,7 +648,16 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
           </p>
           {revealed === given && (
             <p className="py-6 text-center text-sm text-stone-500">
-              {mode === "voice" ? (variant === "test" ? "أكمل القراءة من حيث تنتهي الكلمات الظاهرة. اضغط الميكروفون وابدأ." : variant === "follow" ? "اقرأ من المصحف والتطبيق يتابعك كلمة كلمة وينبّهك عند الخطأ." : "اضغط زر الميكروفون وابدأ القراءة غيباً من " + (page ? `أول الصفحة (سورة ${suraName(sura)} الآية ${ar(from)})` : "الآية " + ar(from)) + " — ستظهر الآيات كلما قرأت.") : "تذكّر الكلمة التالية ثم اضغط «الكلمة التالية» لتتحقق منها. اضغط على أي كلمة ظهرت لتعلّمها خطأً."}
+              {mode === "voice"
+                ? variant === "test"
+                  ? L("أكمل القراءة من حيث تنتهي الكلمات الظاهرة. اضغط الميكروفون وابدأ.", "Go on from where the shown words end. Tap the microphone and start.")
+                  : variant === "follow"
+                    ? L("اقرأ من المصحف والتطبيق يتابعك كلمة كلمة وينبّهك عند الخطأ.", "Read from the mushaf; the app follows word by word and tells you of mistakes.")
+                    : L(
+                        "اضغط زر الميكروفون وابدأ القراءة غيباً من " + (page ? `أول الصفحة (سورة ${suraName(sura)} الآية ${ar(from)})` : "الآية " + ar(from)) + " — ستظهر الآيات كلما قرأت.",
+                        "Tap the microphone and recite from memory from " + (page ? `the top of the page (${suraName(sura)}, ayah ${from})` : `ayah ${from}`) + " — the ayat appear as you recite.",
+                      )
+                : L("تذكّر الكلمة التالية ثم اضغط «الكلمة التالية» لتتحقق منها. اضغط على أي كلمة ظهرت لتعلّمها خطأً.", "Recall the next word, then tap «Next word» to check it. Tap any shown word to mark it as a mistake.")}
             </p>
           )}
           <div ref={endRef} />
@@ -658,112 +668,118 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
       <div ref={ctrl} className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg rounded-t-3xl bg-white/95 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),14px)] shadow-[0_-8px_30px_-12px_rgba(0,0,0,.25)] backdrop-blur">
         {qpc && revealed === given && !lerr && (
           <p className="mb-2 text-center text-xs text-stone-500" data-testid="qpc-tip">
-            {mode === "voice" ? (variant === "follow" ? "اقرأ من المصحف والتطبيق يتابعك كلمة كلمة." : variant === "test" ? "أكمل من حيث تنتهي الكلمات الظاهرة." : `اضغط الميكروفون واقرأ غيباً من سورة ${suraName(sura)} الآية ${ar(from)} — تظهر الكلمات في مكانها كلما قرأت.`) : "تذكّر الكلمة التالية ثم اضغط «الكلمة التالية» لتظهر في مكانها."}
+            {mode === "voice"
+              ? variant === "follow"
+                ? L("اقرأ من المصحف والتطبيق يتابعك كلمة كلمة.", "Read from the mushaf; the app follows word by word.")
+                : variant === "test"
+                  ? L("أكمل من حيث تنتهي الكلمات الظاهرة.", "Go on from where the shown words end.")
+                  : L(`اضغط الميكروفون واقرأ غيباً من سورة ${suraName(sura)} الآية ${ar(from)} — تظهر الكلمات في مكانها كلما قرأت.`, `Tap the microphone and recite ${suraName(sura)} from ayah ${from} — the words appear in place as you recite.`)
+              : L("تذكّر الكلمة التالية ثم اضغط «الكلمة التالية» لتظهر في مكانها.", "Recall the next word, then tap «Next word» to show it in place.")}
           </p>
         )}
         {lastErr !== null && view[lastErr] && (
           <div className="mb-3 flex items-center gap-3 rounded-2xl bg-rose-50 p-3 ring-1 ring-rose-200" data-testid="correction">
             <div className="min-w-0 flex-1">
               <div className="text-xs font-bold text-rose-600">
-                {view[lastErr]!.st === "skip" ? "تركتَ كلمة" : "خطأ"} — الآية {ar(ayahNo(W[lastErr].ayah))}
+                {view[lastErr]!.st === "skip" ? L("تركتَ كلمة", "Word left out") : L("خطأ", "Mistake")} — {L("الآية", "ayah")} {ar(ayahNo(W[lastErr].ayah))}
               </div>
               <div className="flex flex-wrap items-baseline gap-x-3">
                 <span className="quran !text-[24px] !leading-normal text-rose-700">{W[lastErr].text}</span>
-                {view[lastErr]!.said && <span className="text-sm text-stone-500 line-through">سمعتُ: {view[lastErr]!.said}</span>}
+                {view[lastErr]!.said && <span className="text-sm text-stone-500 line-through">{L("سمعتُ:", "Heard:")} {view[lastErr]!.said}</span>}
               </div>
             </div>
-            <button onClick={() => listenTo(W[lastErr].ayah)} className="grid size-10 place-items-center rounded-full bg-white text-brand-700 ring-1 ring-rose-200" aria-label="استمع للآية">
+            <button onClick={() => listenTo(W[lastErr].ayah)} className="grid size-10 place-items-center rounded-full bg-white text-brand-700 ring-1 ring-rose-200" aria-label={L("استمع للآية", "Listen to the ayah")}>
               <Icon name={listenAyah >= 0 ? "stop" : "play"} className="size-5" />
             </button>
-            <button onClick={() => setLastErr(null)} className="grid size-8 place-items-center rounded-full text-stone-400" aria-label="إغلاق">
+            <button onClick={() => setLastErr(null)} className="grid size-8 place-items-center rounded-full text-stone-400" aria-label={L("إغلاق", "Close")}>
               <Icon name="close" className="size-4" />
             </button>
           </div>
         )}
         {mode === "voice" && lerr && (
           <div className="mb-3 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
-            {lerr === "denied" && "لم يُسمح باستخدام الميكروفون. اسمح للتطبيق باستخدامه من إعدادات المتصفح ثم أعد المحاولة."}
-            {lerr === "network" && "التعرّف على الصوت يحتاج اتصالاً بالإنترنت. تحقّق من الاتصال ثم أعد المحاولة، أو استخدم التسميع الذاتي."}
-            {lerr === "unsupported" && "هذا المتصفح لا يدعم التعرّف على الصوت. استخدم Safari على الآيفون أو Chrome على الأندرويد."}
-            {lerr === "other" && "حدث خطأ في الاستماع. اضغط الميكروفون مرة أخرى."}
-            {lerr === "model" && "تعذّر تحميل محرّك القرآن. تحقّق من الاتصال بالإنترنت (يُحمَّل مرة واحدة فقط)، أو اختر «خدمة الجهاز» من الإعدادات."}
+            {lerr === "denied" && L("لم يُسمح باستخدام الميكروفون. اسمح للتطبيق باستخدامه من إعدادات المتصفح ثم أعد المحاولة.", "The microphone was not allowed. Allow it in the browser settings, then try again.")}
+            {lerr === "network" && L("التعرّف على الصوت يحتاج اتصالاً بالإنترنت. تحقّق من الاتصال ثم أعد المحاولة، أو استخدم التسميع الذاتي.", "Listening needs an internet connection. Check it and try again, or recite by yourself.")}
+            {lerr === "unsupported" && L("هذا المتصفح لا يدعم التعرّف على الصوت. استخدم Safari على الآيفون أو Chrome على الأندرويد.", "This browser cannot listen. Use Safari on iPhone or Chrome on Android.")}
+            {lerr === "other" && L("حدث خطأ في الاستماع. اضغط الميكروفون مرة أخرى.", "Listening failed. Tap the microphone again.")}
+            {lerr === "model" && L("تعذّر تحميل محرّك الاستماع. تحقّق من الاتصال بالإنترنت (يُحمَّل مرة واحدة فقط).", "Could not load the listening engine. Check the internet (it loads only once).")}
           </div>
         )}
-        {mode === "voice" && lost && !lerr && <div className="mb-3 rounded-2xl bg-sky-50 p-3 text-sm text-sky-900 ring-1 ring-sky-200">لم أستطع متابعة قراءتك هنا. أعد القراءة من بداية الآية، أو استعن بزر «كلمة».</div>}
+        {mode === "voice" && lost && !lerr && <div className="mb-3 rounded-2xl bg-sky-50 p-3 text-sm text-sky-900 ring-1 ring-sky-200">{L("لم أستطع متابعة قراءتك هنا. أعد القراءة من بداية الآية، أو استعن بزر «كلمة».", "I lost your place here. Start the ayah again, or use «Word».")}</div>}
         {modelBusy && (
           <div className="mb-3 rounded-2xl bg-brand-50 p-3 text-sm text-brand-900 ring-1 ring-brand-200" data-testid="model-loading">
-            <div className="mb-1 font-bold">{modelDownloaded(engine as ModelId) ? "تجهيز الاستماع… لحظات" : "تجهيز الاستماع لأول مرة…"}</div>
+            <div className="mb-1 font-bold">{modelDownloaded(engine as ModelId) ? L("تجهيز الاستماع… لحظات", "Preparing listening…") : L("تجهيز الاستماع لأول مرة…", "Preparing listening for the first time…")}</div>
             <div className="h-2 overflow-hidden rounded-full bg-white">
               <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${ms.total ? Math.round((ms.loaded / ms.total) * 100) : 5}%` }} />
             </div>
-            {ms.total > 0 && !modelDownloaded(engine as ModelId) && <div className="mt-1 text-xs text-brand-700">{ar(Math.round(ms.loaded / 1048576))} من {ar(Math.round(ms.total / 1048576))} م.ب</div>}
+            {ms.total > 0 && !modelDownloaded(engine as ModelId) && <div className="mt-1 text-xs text-brand-700">{L(`${ar(Math.round(ms.loaded / 1048576))} من ${ar(Math.round(ms.total / 1048576))} م.ب`, `${Math.round(ms.loaded / 1048576)} of ${Math.round(ms.total / 1048576)} MB`)}</div>}
           </div>
         )}
         {mode === "voice" && listening && heard && (
           <div className="mb-2 truncate text-center text-xs text-stone-400" data-testid="heard">
-            أسمع: {heard}
+            {L("أسمع:", "Hearing:")} {heard}
           </div>
         )}
         <div className="flex items-center justify-between gap-3">
           <button onClick={() => reveal("word")} className="btn-soft h-14 flex-1 flex-col !gap-0 !px-2 text-xs" disabled={pos >= n} data-testid="hint-word">
             <Icon name={mode === "self" ? "eye" : "bulb"} className="size-5 text-gold-500" />
-            {mode === "self" ? "الكلمة التالية" : "كلمة"}
+            {mode === "self" ? L("الكلمة التالية", "Next word") : L("كلمة", "Word")}
           </button>
           {mode === "voice" ? (
             <button
               onClick={() => (listening ? stopListening() : startListening())}
               className={`grid size-20 shrink-0 place-items-center rounded-full text-white shadow-lg transition ${listening ? "mic-on bg-brand-600" : "bg-brand-800"}`}
-              aria-label={listening ? "إيقاف الاستماع" : "ابدأ القراءة"}
+              aria-label={listening ? L("إيقاف الاستماع", "Stop listening") : L("ابدأ القراءة", "Start reciting")}
               data-testid="mic"
             >
               <Icon name={listening ? "stop" : "mic"} className="size-9" />
             </button>
           ) : (
-            <button onClick={() => reveal("word")} className="grid size-20 shrink-0 place-items-center rounded-full bg-brand-800 text-white shadow-lg" aria-label="الكلمة التالية" data-testid="next-word">
+            <button onClick={() => reveal("word")} className="grid size-20 shrink-0 place-items-center rounded-full bg-brand-800 text-white shadow-lg" aria-label={L("الكلمة التالية", "Next word")} data-testid="next-word">
               <Icon name="back" className="size-9 rotate-180" />
             </button>
           )}
           <button onClick={() => reveal("ayah")} className="btn-soft h-14 flex-1 flex-col !gap-0 !px-2 text-xs" disabled={pos >= n} data-testid="hint-ayah">
             <Icon name="book" className="size-5 text-brand-600" />
-            {mode === "self" ? "الآية كاملة" : "أظهر الآية"}
+            {mode === "self" ? L("الآية كاملة", "Whole ayah") : L("أظهر الآية", "Show ayah")}
           </button>
         </div>
         <div className="mt-2 flex items-center justify-center gap-4 text-xs text-stone-500">
           <span>
-            الآية الحالية: {ar(ayahNo(curAyah))}
+            {L("الآية الحالية:", "Current ayah:")} {ar(ayahNo(curAyah))}
           </span>
 
           {revealed > 0 && !done && (
             <button className="font-bold text-brand-700 underline" onClick={() => finish(view.map((m, k) => m ?? (W[k].keys.length ? null : { st: "auto" })))}>
-              إنهاء الآن
+              {L("إنهاء الآن", "Finish now")}
             </button>
           )}
         </div>
       </div>
 
-      <Sheet open={paused !== null} onClose={() => setPaused(null)} title="انتبه — هنا خطأ">
+      <Sheet open={paused !== null} onClose={() => setPaused(null)} title={L("انتبه — هنا خطأ", "Careful — a mistake here")}>
         {paused !== null && (
           <div className="space-y-4 text-center">
             <p className="text-sm text-stone-500">
-              {view[paused]?.st === "skip" ? "تركتَ هذه الكلمة" : "الصواب"} في الآية {ar(ayahNo(W[paused].ayah))}:
+              {view[paused]?.st === "skip" ? L("تركتَ هذه الكلمة", "You left out this word") : L("الصواب", "The right word")} {L("في الآية", "in ayah")} {ar(ayahNo(W[paused].ayah))}:
             </p>
             <p className="quran !text-center !text-[34px] text-rose-700">{W[paused].text}</p>
-            {view[paused]?.said && <p className="text-sm text-stone-500">سمعتُ: «{view[paused]!.said}»</p>}
+            {view[paused]?.said && <p className="text-sm text-stone-500">{L("سمعتُ:", "Heard:")} «{view[paused]!.said}»</p>}
             <div className="grid grid-cols-2 gap-3">
               <button className="btn-soft" onClick={() => listenTo(W[paused].ayah)}>
                 <Icon name={listenAyah >= 0 ? "stop" : "play"} className="size-5 text-brand-700" />
-                استمع للآية
+                {L("استمع للآية", "Listen to the ayah")}
               </button>
               <button className="btn-primary" onClick={startListening} data-testid="continue">
                 <Icon name="mic" className="size-5" />
-                تابع القراءة
+                {L("تابع القراءة", "Continue")}
               </button>
             </div>
           </div>
         )}
       </Sheet>
-      <Sheet open={confirmExit} onClose={() => setConfirmExit(false)} title="الخروج من التسميع؟">
-        <p className="mb-4 text-center text-sm text-stone-500">يمكنك إنهاء التسميع وحفظ النتيجة، أو الخروج دون حفظ.</p>
+      <Sheet open={confirmExit} onClose={() => setConfirmExit(false)} title={L("الخروج من التسميع؟", "Leave the recitation?")}>
+        <p className="mb-4 text-center text-sm text-stone-500">{L("يمكنك إنهاء التسميع وحفظ النتيجة، أو الخروج دون حفظ.", "You can finish and save the result, or leave without saving.")}</p>
         <div className="grid grid-cols-2 gap-3">
           <button
             className="btn-primary"
@@ -772,10 +788,10 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
               finish(view.map((m, k) => m ?? (W[k].keys.length ? null : { st: "auto" })));
             }}
           >
-            إنهاء وحفظ
+            {L("إنهاء وحفظ", "Finish and save")}
           </button>
           <button className="btn-soft" onClick={() => back("#/")}>
-            خروج دون حفظ
+            {L("خروج دون حفظ", "Leave without saving")}
           </button>
         </div>
       </Sheet>
@@ -788,9 +804,9 @@ export function ResultPage({ id }: { id: string }) {
   const sess = useStore((s) => s.sessions.find((x) => x.id === id));
   const rec = useStore((s) => (sess ? s.hifz[sess.sura] : undefined));
   const allPages = useStore((s) => s.pages);
-  if (!sess) return <Empty icon="list" text="لم يُعثر على هذه النتيجة." />;
+  if (!sess) return <Empty icon="list" text={L("لم يُعثر على هذه النتيجة.", "Result not found.")} />;
   const pct = sess.total ? Math.round((sess.ok / sess.total) * 100) : 0;
-  const grade = pct >= 95 ? "ممتاز، بارك الله فيك" : pct >= 85 ? "جيد جداً" : pct >= 70 ? "جيد — راجع مواضع الخطأ" : "تحتاج إلى مراجعة";
+  const grade = pct >= 95 ? L("ممتاز، بارك الله فيك", "Excellent — may Allah bless you") : pct >= 85 ? L("جيد جداً", "Very good") : pct >= 70 ? L("جيد — راجع مواضع الخطأ", "Good — review the mistakes") : L("تحتاج إلى مراجعة", "Needs review");
   const byAyah = new Map<number, Mistake[]>();
   sess.mistakes.forEach((m) => byAyah.set(m.ayah, [...(byAyah.get(m.ayah) || []), m]));
   const errAyat = [...byAyah.keys()].filter((a) => byAyah.get(a)!.some((m) => m.st !== "hint"));
@@ -804,25 +820,28 @@ export function ResultPage({ id }: { id: string }) {
   const nextDays = pageRec ? Math.max(1, Math.round((pageRec.due - startOfDay()) / 86400000)) : days;
   return (
     <div className="pb-28">
-      <TopBar title="نتيجة التسميع" sub={`سورة ${suraName(sura)} · الآيات ${ar(fromNo)}–${ar(toNo)}`} onBack={() => go("#/")} />
+      <TopBar title={L("نتيجة التسميع", "Result")} sub={`${suraTitle(sura)} · ${L("الآيات", "ayat")} ${ar(fromNo)}–${ar(toNo)}`} onBack={() => go("#/")} />
       <div className="space-y-4 px-4">
         <div className="pattern-bg overflow-hidden rounded-3xl p-5 text-white shadow-lg">
           <div className="flex items-center gap-4">
             <span className="text-gold-300">
               <Ring pct={pct / 100} size={96} stroke={9}>
                 <span className="text-2xl font-bold text-white" data-testid="pct">
-                  {ar(pct)}٪
+                  {ar(pct)}{PCT}
                 </span>
               </Ring>
             </span>
             <div>
               <div className="text-xl font-bold">{grade}</div>
               <div className="mt-1 text-sm text-white/75">
-                المدة {fmtMins(sess.secs)} · {sess.mode === "voice" ? "تسميع بالصوت" : "تسميع ذاتي"}
+                {L("المدة", "Time")} {fmtMins(sess.secs)} · {sess.mode === "voice" ? L("تسميع بالصوت", "by voice") : L("تسميع ذاتي", "by yourself")}
               </div>
               {sess.variant !== "follow" && (
                 <div className="mt-1 text-xs text-gold-100/90">
-                  مراجعة {pageRec ? "الصفحة" : "السورة"} بعد {ar(nextDays)} {nextDays === 1 ? "يوم" : nextDays === 2 ? "يومين" : nextDays <= 10 ? "أيام" : "يوماً"}
+                  {L(
+                    `مراجعة ${pageRec ? "الصفحة" : "السورة"} بعد ${ar(nextDays)} ${nextDays === 1 ? "يوم" : nextDays === 2 ? "يومين" : nextDays <= 10 ? "أيام" : "يوماً"}`,
+                    `Review this ${pageRec ? "page" : "sura"} in ${nextDays} day${nextDays === 1 ? "" : "s"}`,
+                  )}
                 </div>
               )}
             </div>
@@ -830,10 +849,10 @@ export function ResultPage({ id }: { id: string }) {
           <div className="mt-4 grid grid-cols-4 gap-2 text-center">
             {(
               [
-                ["صحيح", sess.ok, "text-emerald-300"],
-                ["خطأ", sess.err, "text-rose-300"],
-                ["متروك", sess.skip, "text-orange-300"],
-                ["تلميح", sess.hint, "text-sky-300"],
+                [L("صحيح", "Right"), sess.ok, "text-emerald-300"],
+                [L("خطأ", "Wrong"), sess.err, "text-rose-300"],
+                [L("متروك", "Left out"), sess.skip, "text-orange-300"],
+                [L("تلميح", "Hints"), sess.hint, "text-sky-300"],
               ] as const
             ).map(([l, v, c]) => (
               <div key={l} className="rounded-2xl bg-white/10 py-2">
@@ -848,10 +867,10 @@ export function ResultPage({ id }: { id: string }) {
         <SendToSheikh sess={sess} />
         {byAyah.size > 0 ? (
           <div className="space-y-3">
-            <h2 className="font-bold text-brand-900">مواضع تحتاج انتباهك</h2>
+            <h2 className="font-bold text-brand-900">{L("مواضع تحتاج انتباهك", "Places to work on")}</h2>
             {[...byAyah.entries()].map(([a, ms]) => (
               <div key={a} className="card p-4">
-                <div className="mb-1 text-xs font-bold text-stone-500">الآية {ar(ayahNo(a))}</div>
+                <div className="mb-1 text-xs font-bold text-stone-500">{L("الآية", "Ayah")} {ar(ayahNo(a))}</div>
                 <p className="quran !text-[21px] !text-start">
                   {ayahWords(a).map((w, i) => {
                     const m = ms.find((x) => x.i === i);
@@ -866,42 +885,42 @@ export function ResultPage({ id }: { id: string }) {
                   <div className="mt-1 text-xs text-stone-500">
                     {ms
                       .filter((m) => m.said)
-                      .map((m) => `قلتَ «${m.said}» بدل «${ayahWords(a)[m.i]}»`)
+                      .map((m) => L(`قلتَ «${m.said}» بدل «${ayahWords(a)[m.i]}»`, `you said «${m.said}» for «${ayahWords(a)[m.i]}»`))
                       .join(" · ")}
                   </div>
                 )}
               </div>
             ))}
             <div className="flex flex-wrap gap-3 text-xs text-stone-500">
-              <span className="w-err">خطأ</span>
-              <span className="w-skip">كلمة متروكة</span>
-              <span className="w-hint">بتلميح</span>
+              <span className="w-err">{L("خطأ", "mistake")}</span>
+              <span className="w-skip">{L("كلمة متروكة", "left out")}</span>
+              <span className="w-hint">{L("بتلميح", "with a hint")}</span>
             </div>
           </div>
         ) : (
-          <div className="card p-5 text-center font-bold text-brand-700">لا أخطاء — تسميع متقن ✨</div>
+          <div className="card p-5 text-center font-bold text-brand-700">{L("لا أخطاء — تسميع متقن ✨", "No mistakes — flawless ✨")}</div>
         )}
 
         <div className="grid gap-3">
           {nextDue !== null && (
             <button className="btn-gold" onClick={() => go(`#/rp/${nextDue}/${sess.mode}`)} data-testid="next-review">
               <Icon name="next" className="size-5 rotate-180" />
-              الصفحة التالية في مراجعة اليوم ({ar(nextDue)})
+              {L("الصفحة التالية في مراجعة اليوم", "Next page of today's review")} ({ar(nextDue)})
             </button>
           )}
           {errAyat.length > 0 && (
             <button className="btn-gold" onClick={() => go(`#/recite/${sura}/${ayahNo(errAyat[0])}/${ayahNo(errAyat[errAyat.length - 1])}/${sess.mode}`)}>
               <Icon name="repeat" className="size-5" />
-              أعد تسميع مواضع الخطأ (الآيات {ar(ayahNo(errAyat[0]))}–{ar(ayahNo(errAyat[errAyat.length - 1]))})
+              {L("أعد تسميع مواضع الخطأ", "Recite the mistakes again")} ({L("الآيات", "ayat")} {ar(ayahNo(errAyat[0]))}–{ar(ayahNo(errAyat[errAyat.length - 1]))})
             </button>
           )}
           <button className="btn-primary" onClick={() => go(`#/recite/${sura}/${fromNo}/${toNo}/${sess.mode}`)}>
             <Icon name="mic" className="size-5" />
-            أعد التسميع كاملاً
+            {L("أعد التسميع كاملاً", "Recite it all again")}
           </button>
           <button className="btn-soft" onClick={() => go(`#/read/${pageOf(sess.from)}/${sess.from}`)}>
             <Icon name="book" className="size-5" />
-            راجع الآيات في المصحف
+            {L("راجع الآيات في المصحف", "See the ayat in the mushaf")}
           </button>
         </div>
       </div>
@@ -924,9 +943,9 @@ function RecordingPlayer({ id }: { id: string }) {
   return (
     <div className="card p-4" data-testid="recording">
       <div className="mb-2 flex items-center justify-between">
-        <span className="font-bold text-brand-900">استمع إلى تسميعك</span>
+        <span className="font-bold text-brand-900">{L("استمع إلى تسميعك", "Listen to your recitation")}</span>
         <a href={url} download={`tasmee-${id}.wav`} className="text-sm font-bold text-brand-700">
-          حفظ الملف
+          {L("حفظ الملف", "Save the file")}
         </a>
       </div>
       <audio src={url} controls className="w-full" />
@@ -945,7 +964,7 @@ function SuraHead({ sura }: { sura: number }) {
   return (
     <span className="mb-1 block">
       <span className="sura-head block px-8 py-2 text-center text-white">
-        <span className="quran block !text-[22px] !leading-snug !text-center">سورة {suraName(sura)}</span>
+        <span className="quran block !text-[22px] !leading-snug !text-center">سورة {suraNameAr(sura)}</span>
       </span>
       {hasBasmalaHeader(sura) && <span className="quran mt-1 block !text-center !leading-normal text-brand-900/70">{Q().ayat[0]}</span>}
     </span>
@@ -967,11 +986,11 @@ function SendToSheikh({ sess }: { sess: Session }) {
     <>
       <button className="btn-soft w-full" onClick={() => (getMe() ? setOpen(true) : go("#/school"))} data-testid="send-sheikh">
         <Icon name="share" className="size-5 text-brand-700" />
-        أرسل التسميع إلى شيخي
+        {L("أرسل التسميع إلى شيخي", "Send to my teacher")}
       </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title="إرسال إلى الشيخ">
-        <p className="mb-3 text-sm text-stone-500">يصل التسجيل مع الأخطاء التي اكتشفها التطبيق، فيسمعه شيخك ويعلّم على أخطاء الحفظ والتجويد.</p>
-        <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="ملاحظة لشيخك (اختياري)" className="mb-3 w-full rounded-2xl bg-stone-50 px-4 py-3 ring-1 ring-stone-200" />
+      <Sheet open={open} onClose={() => setOpen(false)} title={L("إرسال إلى الشيخ", "Send to the teacher")}>
+        <p className="mb-3 text-sm text-stone-500">{L("يصل التسجيل مع الأخطاء التي اكتشفها التطبيق، فيسمعه شيخك ويعلّم على أخطاء الحفظ والتجويد.", "The recording goes with the mistakes the app found; your teacher listens and marks memorization and tajweed mistakes.")}</p>
+        <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder={L("ملاحظة لشيخك (اختياري)", "A note to your teacher (optional)")} className="mb-3 w-full rounded-2xl bg-stone-50 px-4 py-3 ring-1 ring-stone-200" />
         <button
           className="btn-primary w-full"
           disabled={busy}
@@ -979,9 +998,9 @@ function SendToSheikh({ sess }: { sess: Session }) {
             setBusy(true);
             try {
               const b = await getRecording(sess.id);
-              if (!b) throw new Error("لم يُعثر على التسجيل");
+              if (!b) throw new Error(L("لم يُعثر على التسجيل", "Recording not found"));
               await sendFromSession(sess, b, note);
-              toast("أُرسل التسميع إلى شيخك");
+              toast(L("أُرسل التسميع إلى شيخك", "Sent to your teacher"));
               setOpen(false);
             } catch (e) {
               toast((e as Error).message);
@@ -989,7 +1008,7 @@ function SendToSheikh({ sess }: { sess: Session }) {
             setBusy(false);
           }}
         >
-          {busy ? "جارٍ الإرسال…" : "أرسل"}
+          {busy ? L("جارٍ الإرسال…", "Sending…") : L("أرسل", "Send")}
         </button>
       </Sheet>
     </>

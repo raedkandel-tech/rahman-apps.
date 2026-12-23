@@ -3,6 +3,9 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { prepareEngine } from "./asr/engine";
 import "./index.css";
+import { applyLang } from "./i18n";
+
+applyLang();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -2,6 +2,7 @@
 // from a pool of ayat; at the end a summary of all answers.
 import { ayahNo, suraLen, suraOf } from "./quran";
 import type { Session } from "./store";
+import { EN, L, LOCALE } from "./i18n";
 
 type Series = { n: number; ids: string[]; pool: number[]; count: number; used: number[]; label: string };
 const KEY = "rafiq:series";
@@ -40,7 +41,7 @@ export function seriesActive(): string {
   const s = read();
   if (!s) return "";
   const ar = (x: number) => String(x).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]);
-  return `السؤال ${ar(s.ids.length + 1)} من ${ar(s.n)} · ${s.label}`;
+  return L(`السؤال ${ar(s.ids.length + 1)} من ${ar(s.n)} · ${s.label}`, `Question ${s.ids.length + 1} of ${s.n} · ${s.label}`);
 }
 /** after a question: the next one, or the summary */
 export function nextInSeries(sess: Session): string {

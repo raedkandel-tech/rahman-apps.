@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ar } from "./quran";
+import { EN, L, LOCALE } from "./i18n";
 
 export const go = (h: string) => {
   location.hash = h;
@@ -54,9 +55,19 @@ export function Icon({ name, className = "size-6" }: { name: string; className?:
         <path d="m20 20-3.5-3.5" />
       </>
     ),
-    back: <path d="m9 18 6-6-6-6" />,
-    next: <path d="m15 18-6-6 6-6" />,
+    // back/next follow the reading direction; chev-r/chev-l are fixed
+    back: EN ? <path d="m15 18-6-6 6-6" /> : <path d="m9 18 6-6-6-6" />,
+    next: EN ? <path d="m9 18 6-6-6-6" /> : <path d="m15 18-6-6 6-6" />,
+    "chev-r": <path d="m9 18 6-6-6-6" />,
+    "chev-l": <path d="m15 18-6-6 6-6" />,
     close: <path d="M6 6l12 12M18 6 6 18" />,
+    globe: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" />
+      </>
+    ),
+    undo: <path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />,
     bookmark: <path d="M6 3h12v18l-6-4-6 4z" />,
     play: <path d="M7 4v16l13-8z" />,
     stop: <rect x="6" y="6" width="12" height="12" rx="2" />,
@@ -120,7 +131,7 @@ export function TopBar({ title, sub, onBack, right }: { title: ReactNode; sub?: 
     <header className="sticky top-0 z-20 bg-[var(--page-bg)]/90 px-4 pt-[max(env(safe-area-inset-top),12px)] pb-2 backdrop-blur">
       <div className="flex items-center gap-2">
         {onBack && (
-          <button onClick={onBack} className="grid size-10 place-items-center rounded-full bg-white text-stone-600 ring-1 ring-stone-200" aria-label="رجوع">
+          <button onClick={onBack} className="grid size-10 place-items-center rounded-full bg-white text-stone-600 ring-1 ring-stone-200" aria-label={L("رجوع", "Back")}>
             <Icon name="back" className="size-5" />
           </button>
         )}
@@ -134,22 +145,65 @@ export function TopBar({ title, sub, onBack, right }: { title: ReactNode; sub?: 
   );
 }
 
-export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: ReactNode; title?: ReactNode }) {
+export function Sheet({ open, onClose, children, title, head }: { open: boolean; onClose: () => void; children: ReactNode; title?: ReactNode; head?: ReactNode }) {
   useEffect(() => {
     if (!open) return;
     const h = () => onClose();
     addEventListener("hashchange", h);
     return () => removeEventListener("hashchange", h);
   }, [open, onClose]);
+  // pull the sheet down by its handle (or its title) to close it
+  const panel = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
+  const move = (dy: number, anim: boolean) => {
+    const el = panel.current;
+    if (!el) return;
+    el.style.transition = anim ? "transform 200ms cubic-bezier(.2,.7,.3,1)" : "none";
+    el.style.transform = dy > 0 ? `translate3d(0,${dy}px,0)` : "";
+  };
+  const grab = {
+    onPointerDown: (e: React.PointerEvent) => {
+      drag.current = { y: e.clientY, t: Date.now(), dy: 0 };
+      (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const d = drag.current;
+      if (!d) return;
+      d.dy = Math.max(0, e.clientY - d.y);
+      move(d.dy, false);
+    },
+    onPointerUp: () => {
+      const d = drag.current;
+      drag.current = null;
+      if (!d) return;
+      const h = panel.current?.offsetHeight || 400;
+      const fast = d.dy / Math.max(1, Date.now() - d.t) > 0.5;
+      if (d.dy > Math.min(140, h * 0.3) || (fast && d.dy > 30)) {
+        move(h, true);
+        setTimeout(onClose, 180);
+      } else move(0, true);
+    },
+    onPointerCancel: () => {
+      drag.current = null;
+      move(0, true);
+    },
+  };
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
       <div
-        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-2xl"
+        ref={panel}
+        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white px-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
+        data-testid="sheet"
       >
-        <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-stone-200" />
-        {title && <h3 className="mb-3 text-center text-lg font-bold text-brand-900">{title}</h3>}
+        <div className="sticky top-0 z-10 -mx-5 bg-white px-5">
+          <div className="cursor-grab touch-none pt-3 pb-1" {...grab} data-testid="sheet-grab">
+            <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-stone-300" />
+            {title && <h3 className="mb-2 text-center text-lg font-bold text-brand-900">{title}</h3>}
+          </div>
+          {head}
+        </div>
         {children}
       </div>
     </div>
@@ -210,4 +264,4 @@ export function Ring({ pct, size = 64, stroke = 7, children }: { pct: number; si
 }
 
 export const fmtDate = (t: number) => new Date(t).toLocaleDateString("ar-SY-u-nu-arab", { day: "numeric", month: "long" });
-export const fmtMins = (secs: number) => (secs < 60 ? `${ar(secs)} ث` : `${ar(Math.round(secs / 60))} د`);
+export const fmtMins = (secs: number) => (secs < 60 ? `${ar(secs)} ${L("ث", "s")}` : `${ar(Math.round(secs / 60))} ${L("د", "min")}`);

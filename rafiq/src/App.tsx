@@ -11,6 +11,7 @@ import { SchoolPage, useDailySync } from "./school";
 import { ayahIndex } from "./quran";
 import { FONT_SIZES, SettingsPage } from "./settings";
 import { Icon, ToastHost, go } from "./ui";
+import { EN, L, LOCALE } from "./i18n";
 
 function useHash() {
   const [h, setH] = useState(location.hash || "#/");
@@ -65,9 +66,9 @@ export default function App() {
     return (
       <div className="grid min-h-dvh place-items-center p-8 text-center">
         <div>
-          <p className="mb-4">تعذّر تحميل نص المصحف. أعد فتح التطبيق.</p>
+          <p className="mb-4">{L("تعذّر تحميل نص المصحف. أعد فتح التطبيق.", "Could not load the Quran text. Open the app again.")}</p>
           <button className="btn-primary" onClick={() => location.reload()}>
-            إعادة المحاولة
+            {L("إعادة المحاولة", "Try again")}
           </button>
         </div>
       </div>
@@ -76,8 +77,8 @@ export default function App() {
     return (
       <div className="pattern-bg grid min-h-dvh place-items-center text-white">
         <div className="text-center">
-          <div className="text-3xl font-bold">رفيق الحفظ</div>
-          <div className="mt-2 text-sm text-gold-100/80">جارٍ التحميل…</div>
+          <div className="text-3xl font-bold">{L("رفيق الحفظ", "Rafiq al-Hifz")}</div>
+          <div className="mt-2 text-sm text-gold-100/80">{L("جارٍ التحميل…", "Loading…")}</div>
         </div>
       </div>
     );
@@ -186,11 +187,11 @@ export default function App() {
 
 function Nav({ tab }: { tab: string }) {
   const items = [
-    ["home", "#/", "home", "الرئيسية"],
-    ["index", "#/index", "book", "المصحف"],
-    ["setup", "#/setup", "mic", "تسميع"],
-    ["hifz", "#/hifz", "star", "حفظي"],
-    ["settings", "#/settings", "gear", "الإعدادات"],
+    ["home", "#/", "home", L("الرئيسية", "Home")],
+    ["index", "#/index", "book", L("المصحف", "Mushaf")],
+    ["setup", "#/setup", "mic", L("تسميع", "Recite")],
+    ["hifz", "#/hifz", "star", L("حفظي", "My hifz")],
+    ["settings", "#/settings", "gear", L("الإعدادات", "Settings")],
   ];
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-lg border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">

@@ -1,12 +1,13 @@
 // Recitation audio, verse by verse, streamed from everyayah.com (needs internet).
 import { suraOf, ayahNo } from "./quran";
+import { EN, L, LOCALE } from "./i18n";
 
 export const RECITERS: { id: string; name: string }[] = [
-  { id: "Husary_128kbps", name: "محمود خليل الحصري" },
-  { id: "Husary_Muallim_128kbps", name: "الحصري (المصحف المعلّم)" },
-  { id: "Minshawy_Murattal_128kbps", name: "محمد صديق المنشاوي" },
-  { id: "Alafasy_128kbps", name: "مشاري راشد العفاسي" },
-  { id: "Abdul_Basit_Murattal_192kbps", name: "عبد الباسط عبد الصمد" },
+  { id: "Husary_128kbps", name: L("محمود خليل الحصري", "Mahmoud Khalil Al-Husary") },
+  { id: "Husary_Muallim_128kbps", name: L("الحصري (المصحف المعلّم)", "Al-Husary (teaching)") },
+  { id: "Minshawy_Murattal_128kbps", name: L("محمد صديق المنشاوي", "Muhammad Siddiq Al-Minshawi") },
+  { id: "Alafasy_128kbps", name: L("مشاري راشد العفاسي", "Mishary Rashid Alafasy") },
+  { id: "Abdul_Basit_Murattal_192kbps", name: L("عبد الباسط عبد الصمد", "Abdul Basit Abdus Samad") },
 ];
 const pad = (n: number) => String(n).padStart(3, "0");
 export const ayahUrl = (reciter: string, ayah: number) => `https://everyayah.com/data/${reciter}/${pad(suraOf(ayah) + 1)}${pad(ayahNo(ayah))}.mp3`;
