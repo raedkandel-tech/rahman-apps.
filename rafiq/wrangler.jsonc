@@ -1,6 +1,6 @@
 // Cloudflare: publish the built app (dist) as static files
 {
-  "name": "rafiq-alhifz",
+  "name": "rahman-apps",
   "compatibility_date": "2026-01-01",
   "assets": { "directory": "./dist" }
 }
