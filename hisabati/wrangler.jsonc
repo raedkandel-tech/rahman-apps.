@@ -1,0 +1,10 @@
+// Cloudflare: the built app (out/) plus the sync storage (worker/index.js)
+{
+  "name": "rahman-hisabati",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-01-01",
+  "assets": { "directory": "./out", "binding": "ASSETS", "not_found_handling": "404-page" },
+  "durable_objects": { "bindings": [{ "name": "SYNC", "class_name": "SyncSpace" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyncSpace"] }],
+  "vars": { "OLD": "https://stalwart-sunflower-9e1833.netlify.app" }
+}
