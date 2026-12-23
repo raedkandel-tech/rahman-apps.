@@ -2,12 +2,10 @@
 // line layout from public/layout.json (built and checked word by word by scripts/build_layout.py).
 // The page is fitted into its box: every line keeps its place, so hidden words leave their gap (recitation).
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Q, ayahNo } from "./quran";
-import { RULES, ayahTajweed, pieces } from "./tajweed";
 
 /** a word: [glyphs, ayah, first word, last word] (word indexes in quran.json's ayah); an ayah mark: [glyph, ayah] */
 export type LWord = [string, number, number, number] | [string, number];
-export type LLine = ["h", number] | ["b"] | LWord[];
+export type LLine = ["h", number] | ["b", string] | LWord[];
 type Layout = { pages: LLine[][] };
 
 let layout: Layout | null = null;
@@ -72,62 +70,50 @@ function loadFont(family: string, url: string) {
   }
   return p;
 }
-/** the King Fahd Complex Unicode Hafs font (same encoding as quran.json): letters can be coloured for tajweed */
-export const hafsFont = () => loadFont("qpc-hafs", "./qpc/hafs.woff2");
-const ARD = "٠١٢٣٤٥٦٧٨٩";
-const tajCache = new Map<number, { text: string; lab: ReturnType<typeof ayahTajweed>; at: number[] }>();
-// quran.json writes the open tanween with the Unicode code points; the Hafs font has them at the King Fahd ones
-const toHafs = (t: string) => t.replace(/\u08F0/g, "\u0657").replace(/\u08F1/g, "\u065E").replace(/\u08F2/g, "\u0656");
-/** words k0..k1 of an ayah, coloured by their tajweed rule */
-function TajWords({ a, k0, k1 }: { a: number; k0: number; k1: number }) {
-  let c = tajCache.get(a);
-  if (!c) {
-    const text = Q().ayat[a];
-    const at: number[] = [];
-    let o = 0;
-    for (const w of text.split(" ")) {
-      at.push(o);
-      o += w.length + 1;
-    }
-    c = { text, lab: ayahTajweed(a, text), at };
-    tajCache.set(a, c);
-  }
-  const end = k1 + 1 < c.at.length ? c.at[k1 + 1] - 1 : c.text.length;
-  const piece = c.text.slice(c.at[k0], end);
-  return (
-    <>
-      {pieces(piece, c.at[k0], c.lab).map((p, j) =>
-        p.r ? (
-          <span key={j} style={{ color: RULES[p.r].color }}>
-            {toHafs(p.t)}
-          </span>
-        ) : (
-          toHafs(p.t)
-        ),
-      )}
-    </>
-  );
+// a page font: QPC V4 (King Fahd Complex). Its colour palettes: 0 tajweed, 1 tajweed on dark,
+// 3 plain black, 4 plain white. Named palettes are declared once per page font.
+const palettes = new Set<number>();
+function pageFont(page: number, _taj = false) {
+  return loadFont(`qpc${page}`, `./qpc/p${page}.woff2`).then(() => {
+    if (palettes.has(page)) return;
+    palettes.add(page);
+    const st = document.createElement("style");
+    // one-colour palettes for the states of a word in a recitation (CSS colour does not reach colour fonts)
+    const one = (c: string) => `base-palette:3;override-colors:${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15].map((i) => `${i} ${c}`).join(",")}`;
+    const tones: [string, string, string][] = [
+      ["w-err", "#dc2626", "#f87171"],
+      ["w-skip", "#c2410c", "#fb923c"],
+      ["w-hint", "#2563eb", "#60a5fa"],
+      ["qpc-bm", "#047857", "#34d399"],
+      ["qpc-grey", "#a8a29e", "#78716c"],
+    ];
+    st.textContent = [0, 1, 3, 4].map((n) => `@font-palette-values --q${n}p${page}{font-family:qpc${page};base-palette:${n}}`).join("") +
+      tones.map(([k, l, d]) => `@font-palette-values --${k}${page}{font-family:qpc${page};${one(l)}}@font-palette-values --${k}d${page}{font-family:qpc${page};${one(d)}}` +
+        `.qpc-p${page} .${k}{font-palette:--${k}${page}}html.dark .qpc-p${page} .${k}{font-palette:--${k}d${page}}`).join("") +
+      `.qpc-p${page}{font-palette:--q3p${page}}html.dark .qpc-p${page}{font-palette:--q4p${page}}` +
+      `.qpc-p${page}.qpc-taj{font-palette:--q0p${page}}html.dark .qpc-p${page}.qpc-taj{font-palette:--q1p${page}}`;
+    document.head.appendChild(st);
+  });
 }
-const pageFont = (page: number) => loadFont(`qpc${page}`, `./qpc/p${page}.woff2`);
 /** everything a page needs: the layout, its font, the basmala and sura-name fonts */
-export function preparePage(page: number) {
-  return Promise.all([loadLayout(), pageFont(page), loadFont("qpc-bsml", "./qpc/bsml.ttf"), loadNames()]).then(() => undefined);
+export function preparePage(page: number, taj = false) {
+  return Promise.all([loadLayout(), pageFont(page, taj), loadFont("qpc-bsml", "./qpc/bsml.ttf"), loadNames()]).then(() => undefined);
 }
 
 /** is the page ready to draw (or did it fail, e.g. offline the first time)? */
-export function usePageReady(pages: number[]) {
-  const key = pages.join(",");
+export function usePageReady(pages: number[], taj = false) {
+  const key = pages.join(",") + (taj ? "t" : "");
   const [state, setState] = useState<"wait" | "ok" | "fail">(() => (layout && pages.every((p) => fonts.has(`qpc${p}`)) ? "wait" : "wait"));
   useEffect(() => {
     let live = true;
     setState("wait");
-    Promise.all(pages.map(preparePage)).then(
+    Promise.all(pages.map((p) => preparePage(p, taj))).then(
       () => live && setState("ok"),
       () => live && setState("fail"),
     );
     // the pages around it, for a quick turn
-    const ps = key.split(",").map(Number);
-    const t = setTimeout(() => [ps[0] - 1, ps[ps.length - 1] + 1].forEach((p) => p >= 1 && p <= 604 && pageFont(p).catch(() => {})), 400);
+    const ps = pages;
+    const t = setTimeout(() => [ps[0] - 1, ps[ps.length - 1] + 1].forEach((p) => p >= 1 && p <= 604 && pageFont(p, taj).catch(() => {})), 400);
     return () => {
       live = false;
       clearTimeout(t);
@@ -148,7 +134,7 @@ export function MushafPage({
   tajweed = false,
   className = "",
 }: {
-  /** the same lines in the Unicode Hafs font, with the tajweed colours */
+  /** the King Fahd tajweed font (QPC V4): the colours are part of the glyphs */
   tajweed?: boolean;
   page: number;
   /** how to show a word (recitation): hidden words keep their place */
@@ -178,7 +164,7 @@ export function MushafPage({
   useLayoutEffect(() => {
     setNat(null);
   }, [page, tajweed]);
-  const fam = tajweed ? "qpc-hafs" : `qpc${page}`;
+  const fam = `qpc${page}`;
   useLayoutEffect(() => {
     if (nat || !meas.current) return;
     const rows = [...meas.current.children] as HTMLElement[];
@@ -191,17 +177,17 @@ export function MushafPage({
   let lineH = dim.h / n;
   // the widest line fills the width, unless the height is the limit
   // the glyphs are measured without the gaps between words, so a page with many words is not drawn smaller
-  // the King Fahd fonts give every full line nearly the same width (14.3em ±4%): one size for all pages
-  let fs = nat && dim.w ? Math.min((dim.w * 0.975) / Math.max(text, tajweed ? text : 14.3), lineH / 1.45) : 0;
+  // in this print every full line has the same width: the widest line fills the page
+  let fs = nat && dim.w ? Math.min((dim.w * 0.985) / text, lineH / 1.4) : 0;
   if (special && fs) {
     // al-Fatiha and the first page of al-Baqara: larger, evenly spaced lines in the middle of the page
     fs = Math.min((dim.w * 0.74) / text, dim.h / (L.length * 2.05));
     lineH = fs * 2.05;
   }
-  const width = special ? dim.w : Math.min(dim.w, Math.max(text, tajweed ? text : 14.3) * fs * 1.015);
+  const width = special ? dim.w : Math.min(dim.w, text * fs * 1.01);
 
-  const gap = tajweed ? "0.1em" : "0px";
-  const mgap = tajweed ? "0.12em" : "0px";
+  const gap = "0px";
+  const mgap = "0px";
   const renderLine = (line: LLine, i: number, measure: boolean) => {
     if (line[0] === "h")
       return (
@@ -211,18 +197,19 @@ export function MushafPage({
       );
     if (line[0] === "b")
       return (
-        <div key={i} dir="ltr" className="qpc-line justify-center" style={measure ? { fontFamily: "qpc-bsml" } : { height: lineH, fontFamily: "qpc-bsml" }}>
-          {'#"!'}
+        <div key={i} className="qpc-line justify-center" style={measure ? { fontFamily: "qpc-bsml" } : { height: lineH, fontFamily: "qpc-bsml" }}>
+          {(line as ["b", string])[1]}
         </div>
       );
     const ws = line as LWord[];
     // a line is full unless a sura ends on it (the next line is a sura title) or it ends the Quran
-    const full = !special && nat && (tajweed ? L[i + 1]?.[0] !== "h" && !(page === 604 && i === L.length - 1) : nat[i] > text * 0.8);
+    // every line is full, except where a sura ends (the next line is a sura title) and the end of the Quran
+    const full = !special && nat && L[i + 1]?.[0] !== "h" && !(page === 604 && i === L.length - 1) && nat[i] > text * 0.6;
     return (
       <div
         key={i}
         className={`qpc-line ${ruled && !measure ? "qpc-ruled" : ""}`}
-        style={measure ? { gap: mgap } : { height: lineH, justifyContent: full ? "space-between" : "center", gap: full ? gap : tajweed ? "0.3em" : "0.1em" }}
+        style={measure ? { gap: mgap } : { height: lineH, justifyContent: full ? "space-between" : "center", gap: full ? gap : "0.04em" }}
       >
         {ws.map((w, j) => {
           const a = w[1];
@@ -231,14 +218,14 @@ export function MushafPage({
             const m = mark?.(a) ?? {};
             return (
               <span key={j} data-a={a} data-mark className={`qpc-w ${ac} ${m.className ?? ""}`} style={m.hidden ? { visibility: "hidden" } : undefined}>
-                {tajweed ? [...String(ayahNo(a))].map((d) => ARD[+d]).join("") : w[0]}
+                {w[0]}
               </span>
             );
           }
           const look = (!measure && word?.(a, w[2], w[3])) || {};
           return (
             <span key={j} data-a={a} data-k={w[2]} onClick={look.onClick} className={`qpc-w relative ${ac} ${look.className ?? ""} ${look.cursor ? "qpc-cursor" : ""}`}>
-              <span style={look.hidden ? { visibility: "hidden" } : undefined}>{tajweed ? <TajWords a={a} k0={w[2]} k1={w[3]} /> : w[0]}</span>
+              <span style={look.hidden ? { visibility: "hidden" } : undefined}>{w[0]}</span>
               {look.overlay && <span className="absolute inset-0 grid place-items-center font-sans text-[.45em] text-stone-400">{look.overlay}</span>}
             </span>
           );
@@ -260,7 +247,7 @@ export function MushafPage({
       )}
       {nat && fs > 0 && (
         <div
-          className="qpc-page mx-auto flex h-full flex-col"
+          className={`qpc-page qpc-p${page} ${tajweed ? "qpc-taj" : ""} mx-auto flex h-full flex-col`}
           style={{ fontFamily: fam, fontSize: fs, width, justifyContent: special ? "center" : "flex-start" }}
           dir="rtl"
         >

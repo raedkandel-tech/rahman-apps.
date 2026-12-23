@@ -6,7 +6,7 @@ import { getState, markRead, setSetting, setState, toggleBookmark, useStore } fr
 import { Icon, Sheet, back, go, replaceHash, toast } from "./ui";
 import { RULES, ayahTajweed, pieces, rulesIn } from "./tajweed";
 import { RECITERS, playAyat, stopAudio } from "./audio";
-import { MushafPage, hafsFont, usePageReady } from "./mushafpage";
+import { MushafPage, usePageReady } from "./mushafpage";
 
 /** the tafsirs and translations (public/tafsir/<id>, public/tr/<id>; built by scripts/build_library.py) */
 export const LIBRARY: { id: string; name: string; kind: "t" | "tr"; by: string; dir?: "ltr" }[] = [
@@ -71,13 +71,8 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
   const content = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(22);
   const [fitted, setFitted] = useState(false);
-  const qs = usePageReady([page]);
-  // tajweed: the same page lines in the King Fahd Complex Unicode font, coloured
-  const [hafs, setHafs] = useState<"wait" | "ok" | "fail">("wait");
-  useEffect(() => {
-    if (st.tajweed && hafs === "wait") hafsFont().then(() => setHafs("ok"), () => setHafs("fail"));
-  }, [st.tajweed, hafs]);
-  const qpc = qs === "ok" && (!st.tajweed || hafs === "ok");
+  const qs = usePageReady([page], st.tajweed);
+  const qpc = qs === "ok";
 
   // remember where the reader is; count the page as read after a while on it
   useEffect(() => {
@@ -203,13 +198,13 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
   return (
     <div className={`reader fixed inset-0 z-30 mx-auto flex max-w-lg flex-col bg-[var(--page-bg)] select-none ${desk && ui ? "pt-[64px] pb-[76px]" : "pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"}`} data-testid="reader">
       {/* the page's own margins: sura name and juz, like a printed mushaf */}
-      <div className="flex items-center justify-between px-5 pt-1.5 text-[13px] text-gold-700">
+      <div className="flex items-center justify-between px-4 pt-1.5 text-[13px] text-stone-500">
         <span className="font-quran">سورة {suraName(sura)}</span>
         <span>الجزء {ar(juz)}</span>
       </div>
-      <div className="min-h-0 flex-1 px-2 py-1.5">
+      <div className="min-h-0 flex-1 px-1 py-1">
         <article
-          className="mushaf flex h-full flex-col overflow-hidden px-3 py-2"
+          className="page-plain flex h-full flex-col overflow-hidden px-1 py-1"
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={onUp}
@@ -218,7 +213,7 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
           data-testid="page"
         >
           {qpc && (
-            <div className="relative min-h-0 flex-1 text-stone-900">
+            <div className="qpc-ink relative min-h-0 flex-1">
               <MushafPage
                 key={page}
                 page={page}
@@ -228,7 +223,7 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
             </div>
           )}
           <div ref={box} className={`relative min-h-0 flex-1 ${qpc ? "hidden" : ""}`}>
-            <div ref={content} className={`absolute inset-x-0 top-0 ${fitted && (qs === "fail" || (st.tajweed && hafs === "fail")) ? "" : "invisible"}`} style={{ fontSize: "var(--q-size)" }}>
+            <div ref={content} className={`absolute inset-x-0 top-0 ${fitted && qs === "fail" ? "" : "invisible"}`} style={{ fontSize: "var(--q-size)" }}>
               {blocks.map((b) => (
                 <section key={b.sura}>
                   {b.ayat[0] === Q().suras[b.sura][3] && <PageSuraHead sura={b.sura} />}

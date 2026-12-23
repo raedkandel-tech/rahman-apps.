@@ -220,7 +220,7 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
     for (let p = pageOf(a0); p <= pageOf(a1); p++) out.push(p);
     return out;
   }, [a0, a1]);
-  const qs = usePageReady(mPages);
+  const qs = usePageReady(mPages, settings.tajweed);
   const qpc = qs === "ok";
   const wIdx = useMemo(() => {
     const m = new Map<string, number>();
@@ -547,9 +547,9 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
     const last = ks[ks.length - 1];
     const marks = ks.map((k) => view[k]);
     if (marks.some((m) => !m)) {
-      if (variant === "follow" && last >= pos) return { className: ks.includes(pos) ? "bg-gold-100 text-stone-500" : "text-stone-400" };
+      if (variant === "follow" && last >= pos) return { className: ks.includes(pos) ? "bg-gold-100" : "qpc-grey" };
       if (settings.peek === "letter" && last >= pos && W[first].keys.length) return { hidden: true, overlay: firstLetter(W[first].text) + "…", cursor: ks.includes(pos) };
-      if (settings.firstWord && W[first].first && last >= pos) return { className: "text-stone-300", cursor: ks.includes(pos) };
+      if (settings.firstWord && W[first].first && last >= pos) return { className: "qpc-grey", cursor: ks.includes(pos) };
       return { hidden: true, cursor: ks.includes(pos) };
     }
     const bad = ks.find((k) => view[k]!.st === "err" || view[k]!.st === "skip");
@@ -604,8 +604,8 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
         <div className="flex-1 space-y-3 px-2 pt-2" style={{ paddingBottom: (ctrl.current?.offsetHeight ?? 220) + 12 }}>
           <div key={shake} className={`space-y-3 ${shake ? "shake" : ""}`} data-testid="recite">
             {mPages.map((pg) => (
-              <article key={pg} className="mushaf px-2 py-2 text-stone-900" style={{ height: pageH }} data-page={pg}>
-                <MushafPage page={pg} lines word={look} mark={(a) => ({ className: a < a0 || a > a1 ? "w-faint" : "text-gold-700" })} />
+              <article key={pg} className="recite-plain page-plain qpc-ink rounded-2xl px-1 py-1 ring-1 ring-stone-200" style={{ height: pageH }} data-page={pg}>
+                <MushafPage tajweed={settings.tajweed} page={pg} lines word={look} mark={(a) => ({ className: a < a0 || a > a1 ? "w-faint" : "" })} />
               </article>
             ))}
           </div>

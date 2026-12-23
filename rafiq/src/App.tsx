@@ -168,7 +168,7 @@ export default function App() {
       tab = "home";
       break;
     case "settings":
-      page = <SettingsPage />;
+      page = <SettingsPage key={hash} sub={args[0]} />;
       tab = "settings";
       break;
     default:
