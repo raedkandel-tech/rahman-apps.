@@ -1,7 +1,9 @@
 import { redirect } from "@/lib/nav";
-import { get, run, logActivity } from "@/lib/db";
+import { get, run, logActivity, diffText } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { num, optInt, optStr, str } from "@/lib/utils";
+import { curOf, num, optInt, optStr, str } from "@/lib/utils";
+
+const LABELS: Record<string, string> = { name: "الاسم", phone: "الهاتف", status: "الحالة", monthly_fee: "الرسوم", discount: "الخصم", currency: "العملة", teacher_id: "المعلم", circle_id: "الحلقة", program_id: "البرنامج", country: "الدولة" };
 
 function readStudent(fd: FormData) {
   const name = str(fd, "name");
@@ -26,6 +28,8 @@ function readStudent(fd: FormData) {
     optStr(fd, "progress"),
     optStr(fd, "notes"),
     optInt(fd, "circle_id"),
+    curOf(str(fd, "currency")),
+    optStr(fd, "timezone"),
   ] as const;
 }
 
@@ -34,23 +38,25 @@ export async function createStudent(fd: FormData) {
   const v = readStudent(fd);
   const r = run(
     `INSERT INTO students (name, gender, phone, guardian_name, country, birth_year, program_id, plan_id, teacher_id,
-       monthly_fee, discount, status, join_date, progress, notes, circle_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       monthly_fee, discount, status, join_date, progress, notes, circle_id, currency, timezone) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     ...v,
   );
-  logActivity(u.id, `إضافة طالب: ${v[0]}`);
+  logActivity(u.id, `إضافة طالب: ${v[0]}`, "students", Number(r.lastInsertRowid));
   redirect(`/students/view?id=${r.lastInsertRowid}&ok=${encodeURIComponent("تمت إضافة الطالب بنجاح")}`);
 }
 
 export async function updateStudent(id: number, fd: FormData) {
   const u = await requireUser("students_edit");
   const v = readStudent(fd);
+  const before = get<Record<string, unknown>>("SELECT * FROM students WHERE id = ?", id);
   run(
     `UPDATE students SET name=?, gender=?, phone=?, guardian_name=?, country=?, birth_year=?, program_id=?, plan_id=?, teacher_id=?,
-       monthly_fee=?, discount=?, status=?, join_date=?, progress=?, notes=?, circle_id=? WHERE id=?`,
+       monthly_fee=?, discount=?, status=?, join_date=?, progress=?, notes=?, circle_id=?, currency=?, timezone=? WHERE id=?`,
     ...v,
     id,
   );
-  logActivity(u.id, `تعديل بيانات طالب: ${v[0]}`);
+  const after = get<Record<string, unknown>>("SELECT * FROM students WHERE id = ?", id)!;
+  logActivity(u.id, `تعديل بيانات طالب: ${v[0]}`, "students", id, diffText(before, after, LABELS));
   redirect(`/students/view?id=${id}&ok=${encodeURIComponent("تم حفظ التعديلات")}`);
 }
 
@@ -58,6 +64,6 @@ export async function deleteStudent(id: number) {
   const u = await requireUser("students_edit");
   const s = get<{ name: string }>("SELECT name FROM students WHERE id = ?", id);
   run("DELETE FROM students WHERE id = ?", id);
-  logActivity(u.id, `حذف طالب: ${s?.name ?? id}`);
+  logActivity(u.id, `حذف طالب: ${s?.name ?? id}`, "students", id);
   redirect(`/students?ok=${encodeURIComponent("تم حذف الطالب وجميع سجلاته")}`);
 }

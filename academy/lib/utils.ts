@@ -67,6 +67,29 @@ export function money(n: number | null | undefined, symbol = "$"): string {
   return `\u2066${v < 0 ? "-" : ""}${symbol}${s}\u2069`;
 }
 
+/** The two currencies of the academy: every amount is stored with its own currency, never mixed in one sum. */
+export const CURRENCIES = { USD: { symbol: "$", label: "دولار أمريكي" }, SYP: { symbol: "ل.س ", label: "ليرة سورية" } } as const;
+export type Cur = keyof typeof CURRENCIES;
+export const CUR_LIST: Cur[] = ["USD", "SYP"];
+export const curOf = (c?: string | null): Cur => (c === "SYP" ? "SYP" : "USD");
+export const sym = (c?: string | null) => CURRENCIES[curOf(c)].symbol.trim();
+/** amount in its currency: $12.5 or ل.س 150,000 */
+export function moneyC(n: number | null | undefined, c?: string | null): string {
+  return money(curOf(c) === "SYP" ? Math.round(Number(n ?? 0)) : n, CURRENCIES[curOf(c)].symbol);
+}
+export type Totals = Record<Cur, number>;
+export const zeroTotals = (): Totals => ({ USD: 0, SYP: 0 });
+/** "$120 · ل.س 500,000" (a currency with nothing in it is left out) */
+export function moneyMulti(t: Partial<Totals>): string {
+  const parts = CUR_LIST.filter((c) => Math.abs(t[c] ?? 0) > 0.0001).map((c) => moneyC(t[c], c));
+  return parts.length ? parts.join(" · ") : moneyC(0, "USD");
+}
+export function sumByCur<T>(rows: T[], amount: (r: T) => number, cur: (r: T) => string | null | undefined): Totals {
+  const t = zeroTotals();
+  for (const r of rows) t[curOf(cur(r))] += Number(amount(r) ?? 0);
+  return t;
+}
+
 export function today(): string {
   const d = new Date();
   return toISODate(d);

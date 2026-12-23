@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "@/lib/nav";
 import { get, getSettings } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { dateLabel, money, monthLabel, waLink } from "@/lib/utils";
+import { moneyC, dateLabel, monthLabel, waLink } from "@/lib/utils";
 import { Flash } from "@/components/ui";
 import { ConfirmButton, PrintButton } from "@/components/client";
 import DocHeader from "@/components/DocHeader";
@@ -18,12 +18,11 @@ export default function Receipt() {
   const id = Number((params).id);
   const sp = searchParams;
   const s = getSettings();
-  const cur = s.currency_symbol;
-  const p = get<{ receipt_no: string; amount: number; method: string; reference: string | null; date: string; notes: string | null; student: string; phone: string | null; student_id: number; invoice_id: number | null; invoice_number: string | null; period: string | null; by: string | null }>(
+  const p = get<{ receipt_no: string; amount: number; currency: string; method: string; reference: string | null; date: string; notes: string | null; student: string; phone: string | null; student_id: number; invoice_id: number | null; invoice_number: string | null; period: string | null; by: string | null }>(
     `SELECT p.*, s.name AS student, s.phone, i.number AS invoice_number, i.period, u.name AS by FROM payments p JOIN students s ON s.id = p.student_id
        LEFT JOIN invoices i ON i.id = p.invoice_id LEFT JOIN users u ON u.id = p.created_by WHERE p.id = ?`, id);
   if (!p) notFound();
-  const msg = `السلام عليكم، تم استلام مبلغ ${money(p.amount, cur)} من الطالب/ة ${p.student}${p.period ? ` عن ${monthLabel(p.period)}` : ""}. رقم السند ${p.receipt_no}. جزاكم الله خيراً — ${s.academy_name}`;
+  const msg = `السلام عليكم، تم استلام مبلغ ${moneyC(p.amount, p.currency)} من الطالب/ة ${p.student}${p.period ? ` عن ${monthLabel(p.period)}` : ""}. رقم السند ${p.receipt_no}. جزاكم الله خيراً — ${s.academy_name}`;
   const wa = waLink(p.phone, msg);
   return (
     <div>
@@ -36,7 +35,7 @@ export default function Receipt() {
         <DocHeader s={s} title="سند قبض" number={p.receipt_no} />
         <div className="my-8 rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/50 p-6 text-center">
           <p className="text-sm text-stone-500">المبلغ المستلم</p>
-          <p className="mt-1 text-4xl font-bold text-brand-800 tabular-nums">{money(p.amount, cur)}</p>
+          <p className="mt-1 text-4xl font-bold text-brand-800 tabular-nums">{moneyC(p.amount, p.currency)}</p>
         </div>
         <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
           {([["استلمنا من", p.student], ["التاريخ", dateLabel(p.date)], ["طريقة الدفع", p.method], ["رقم العملية", p.reference ?? "—"],

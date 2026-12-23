@@ -1,5 +1,5 @@
 import { all, get, run, tx, nextNumber, getSettings } from "./db";
-import { addDays, today } from "./utils";
+import { addDays, curOf, today, zeroTotals, type Cur, type Totals } from "./utils";
 
 export type InvoiceRow = {
   id: number;
@@ -18,6 +18,7 @@ export type InvoiceRow = {
   due_date: string;
   status: string;
   overdue: number;
+  currency: string;
 };
 
 export const INVOICE_SELECT = `
@@ -46,8 +47,8 @@ export function generateMonthlyInvoices(period: string): number {
   const s = getSettings();
   const due = parseInt(s.invoice_due_days || "7", 10) || 7;
   const issue = today();
-  const students = all<{ id: number; monthly_fee: number; discount: number }>(
-    `SELECT id, monthly_fee, discount FROM students
+  const students = all<{ id: number; monthly_fee: number; discount: number; currency: string }>(
+    `SELECT id, monthly_fee, discount, currency FROM students
       WHERE status = 'active' AND monthly_fee > 0
         AND id NOT IN (SELECT student_id FROM invoices WHERE period = ? AND status != 'cancelled')`,
     period,
@@ -55,8 +56,8 @@ export function generateMonthlyInvoices(period: string): number {
   return tx(() => {
     for (const st of students) {
       run(
-        `INSERT INTO invoices (number, student_id, period, description, amount, discount, issue_date, due_date)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO invoices (number, student_id, period, description, amount, discount, issue_date, due_date, currency)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         nextNumber("invoices", "invoice_prefix"),
         st.id,
         period,
@@ -65,6 +66,7 @@ export function generateMonthlyInvoices(period: string): number {
         Math.min(st.discount, st.monthly_fee),
         issue,
         addDays(issue, due),
+        curOf(st.currency),
       );
     }
     return students.length;
@@ -76,6 +78,7 @@ export type PayrollRow = {
   name: string;
   pay_type: string;
   pay_rate: number;
+  pay_currency: string;
   sessions: number;
   students: number;
   due: number;
@@ -87,11 +90,11 @@ export type PayrollRow = {
 /** Payable sessions = student attended, or student absent without excuse. */
 export function payroll(period: string): PayrollRow[] {
   const rows = all<Omit<PayrollRow, "due" | "remaining">>(
-    `SELECT t.id AS teacher_id, t.name, t.pay_type, t.pay_rate, t.phone,
+    `SELECT t.id AS teacher_id, t.name, t.pay_type, t.pay_rate, t.pay_currency, t.phone,
             (SELECT COUNT(*) FROM session_reports r
               WHERE r.teacher_id = t.id AND substr(r.date,1,7) = ? AND r.attendance IN ('present','absent')) AS sessions,
             (SELECT COUNT(*) FROM students s WHERE s.teacher_id = t.id AND s.status = 'active') AS students,
-            COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.teacher_id = t.id AND e.period = ?), 0) AS paid
+            COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.teacher_id = t.id AND e.period = ? AND e.currency = t.pay_currency), 0) AS paid
        FROM teachers t
       WHERE t.status = 'active'
          OR EXISTS (SELECT 1 FROM expenses e WHERE e.teacher_id = t.id AND e.period = ?)
@@ -106,19 +109,33 @@ export function payroll(period: string): PayrollRow[] {
   });
 }
 
-export function monthTotals(period: string) {
-  const income = get<{ v: number }>("SELECT COALESCE(SUM(amount),0) AS v FROM payments WHERE substr(date,1,7) = ?", period)!.v;
-  const expenses = get<{ v: number }>("SELECT COALESCE(SUM(amount),0) AS v FROM expenses WHERE substr(date,1,7) = ?", period)!.v;
+/** Totals of one month in one currency (the two currencies are never added together). */
+export function monthTotals(period: string, cur: Cur = "USD") {
+  const income = get<{ v: number }>("SELECT COALESCE(SUM(amount),0) AS v FROM payments WHERE substr(date,1,7) = ? AND currency = ?", period, cur)!.v;
+  const expenses = get<{ v: number }>("SELECT COALESCE(SUM(amount),0) AS v FROM expenses WHERE substr(date,1,7) = ? AND currency = ?", period, cur)!.v;
   const billed = get<{ v: number }>(
-    "SELECT COALESCE(SUM(amount - discount),0) AS v FROM invoices WHERE period = ? AND status != 'cancelled'",
+    "SELECT COALESCE(SUM(amount - discount),0) AS v FROM invoices WHERE period = ? AND status != 'cancelled' AND currency = ?",
     period,
+    cur,
   )!.v;
   return { income, expenses, net: income - expenses, billed };
 }
 
+/** Unpaid amounts, per currency. */
 export function outstanding() {
-  return get<{ total: number; count: number; overdue: number }>(
-    `SELECT COALESCE(SUM(balance),0) AS total, COUNT(*) AS count, COALESCE(SUM(overdue),0) AS overdue
-       FROM (${INVOICE_SELECT} WHERE i.status IN ('unpaid','partial'))`,
-  )!;
+  const rows = all<{ currency: string; total: number; count: number; overdue: number }>(
+    `SELECT currency, COALESCE(SUM(balance),0) AS total, COUNT(*) AS count, COALESCE(SUM(overdue),0) AS overdue
+       FROM (${INVOICE_SELECT} WHERE i.status IN ('unpaid','partial')) GROUP BY currency`,
+  );
+  const total: Totals = zeroTotals();
+  let count = 0, overdue = 0;
+  for (const r of rows) { total[curOf(r.currency)] += r.total; count += r.count; overdue += r.overdue; }
+  return { total, count, overdue };
+}
+
+/** Which currencies have any money in them (to show only what is used). */
+export function usedCurrencies(): Cur[] {
+  const r = all<{ c: string }>("SELECT DISTINCT currency AS c FROM invoices UNION SELECT DISTINCT currency FROM payments UNION SELECT DISTINCT currency FROM expenses UNION SELECT DISTINCT currency FROM students");
+  const set = new Set(r.map((x) => curOf(x.c)));
+  return (["USD", "SYP"] as Cur[]).filter((c) => c === "USD" || set.has(c));
 }

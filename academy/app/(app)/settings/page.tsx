@@ -7,6 +7,8 @@ import { BackupButton } from "@/components/FileButtons";
 import { storeSetting } from "@/lib/backupInfo";
 import { requireUser } from "@/lib/auth";
 import { Field, Flash, PageHeader, Section, TableWrap, Badge } from "@/components/ui";
+import { CurSelect } from "@/components/ui";
+import { TZ_LIST } from "@/lib/tz";
 import { ConfirmButton, SubmitButton } from "@/components/client";
 import { I } from "@/components/icons";
 import { ExcelBar, ExcelHub } from "@/components/ExcelTools";
@@ -28,7 +30,12 @@ export default function Settings() {
     <div>
       <PageHeader title="الإعدادات" />
       <Flash msg={sp.ok} />
-      <div className="mb-6 grid gap-4"><SyncPanel app="academy" /><InstallCard /></div>
+      <div className="mb-6 grid gap-4">
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="sync-warning">
+          ⚠️ رمز المزامنة لأجهزة الإدارة فقط، لأنه ينقل كل البيانات (المالية وهواتف الطلاب). للمعلم: افتح صفحة المعلم واضغط «إنشاء رمز للمعلم» فيرى حلقاته فقط.
+        </p>
+        <SyncPanel app="academy" /><InstallCard />
+      </div>
       <div className="mb-6 flex flex-wrap gap-1 rounded-2xl bg-stone-100 p-1">
         {TABS.map(([k, l]) => <Link key={k} href={`/settings?tab=${k}`} className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === k ? "bg-white text-brand-800 shadow-sm" : "text-stone-500 hover:text-stone-800"}`}>{l}</Link>)}
       </div>
@@ -47,8 +54,10 @@ export default function Settings() {
           </Section>
           <Section title="المالية والترقيم">
             <div className="grid gap-4 p-5 sm:grid-cols-3">
-              <Field label="العملة"><input name="currency" defaultValue={s.currency} className="input" dir="ltr" /></Field>
-              <Field label="رمز العملة"><input name="currency_symbol" defaultValue={s.currency_symbol} className="input" /></Field>
+              <Field label="العملة الافتراضية للطلاب الجدد"><CurSelect value={s.currency} /></Field>
+              <Field label="توقيت الأكاديمية (أوقات الحلقات مكتوبة به)">
+                <select name="timezone" defaultValue={s.timezone || "Asia/Damascus"} className="input">{TZ_LIST.map(([l, z]) => <option key={z} value={z}>{l}</option>)}</select>
+              </Field>
               <Field label="مهلة السداد (أيام)"><input name="invoice_due_days" type="number" min={0} defaultValue={s.invoice_due_days} className="input" /></Field>
               <Field label="بادئة الفواتير"><input name="invoice_prefix" defaultValue={s.invoice_prefix} className="input" dir="ltr" /></Field>
               <Field label="بادئة سندات القبض"><input name="receipt_prefix" defaultValue={s.receipt_prefix} className="input" dir="ltr" /></Field>
@@ -72,7 +81,7 @@ export default function Settings() {
             ))}</tbody></table></TableWrap>
             <form action={addProgram} className="flex gap-2 border-t border-stone-100 p-4"><input name="name" required placeholder="اسم برنامج جديد" className="input" /><SubmitButton className="btn-primary">إضافة</SubmitButton></form>
           </Section>
-          <Section title={`الباقات والرسوم الشهرية (${s.currency_symbol})`}>
+          <Section title="الباقات والرسوم الشهرية">
             <div className="divide-y divide-stone-100">{plans.map((p) => (
               <form key={p.id} action={updatePlan.bind(null, p.id)} className={`grid grid-cols-12 items-end gap-2 p-4 ${p.active ? "" : "opacity-50"}`}>
                 <Field label="الاسم" className="col-span-5"><input name="name" defaultValue={p.name} className="input py-1.5" /></Field>

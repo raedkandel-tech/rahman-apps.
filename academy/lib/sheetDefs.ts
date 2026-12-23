@@ -4,6 +4,7 @@ import { all, get, getSettings, nextNumber, run } from "./db";
 import { can, currentUser } from "./auth";
 import { refreshInvoiceStatus } from "./finance";
 import { addDays, ATTENDANCE, CIRCLE_GENDER, CIRCLE_STATUS, EXAM_STATUS, EXPENSE_CATEGORIES, INVOICE_STATUS, LEVELS, PAYMENT_METHODS, RATINGS, STUDENT_STATUS, today } from "./utils";
+import { SURAS, rangeAyat, suraName } from "./suras";
 import { names, norm, nz, refId, RowError, upsert, type Col, type Entity } from "./sheets";
 
 export const APP_NAME = "أكاديمية الرحمن";
@@ -16,6 +17,7 @@ export function allowed(e: Entity, mode: "import" | "export") {
 
 const label = (m: Record<string, { label: string }>) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.label]));
 const GENDER = { male: "ذكر", female: "أنثى" };
+const CURRENCY: Col = { key: "currency", label: "العملة", kind: "enum", options: { USD: "دولار", SYP: "ليرة سورية" }, hint: "دولار أو ليرة سورية" };
 const strip = (n: string) => n.replace(/^(الأستاذة?|المعلمة|المعلم|الشيخة?)\s+/, "").trim();
 
 /* ---- references by name ---- */
@@ -54,6 +56,7 @@ const students: Col[] = [
   { key: "plan", label: "الباقة", hint: "اسم من ورقة «الباقات»" },
   { key: "monthly_fee", label: "الرسوم الشهرية", kind: "number", hint: "إن تُركت فارغة تُؤخذ من الباقة" },
   { key: "discount", label: "الخصم الشهري", kind: "number" },
+  { ...CURRENCY, hint: "عملة الرسوم: دولار أو ليرة سورية (الافتراضي دولار)" },
   { key: "status", label: "الحالة", kind: "enum", options: label(STUDENT_STATUS) },
   { key: "join_date", label: "تاريخ الالتحاق", kind: "date" },
   { key: "progress", label: "التقدم الحالي", width: 20 },
@@ -167,7 +170,7 @@ export const ENTITIES: Entity[] = [
         program_id: program, plan_id: plan,
         circle_id: v.circle === undefined ? undefined : circleId(v.circle, program),
         teacher_id: v.teacher === undefined ? undefined : teacherId(v.teacher, true),
-        monthly_fee: fee, discount: nz(v.discount, 0), status: nz(v.status, "active"), join_date: v.join_date === null ? today() : v.join_date,
+        monthly_fee: fee, discount: nz(v.discount, 0), currency: nz(v.currency, "USD"), status: nz(v.status, "active"), join_date: v.join_date === null ? today() : v.join_date,
         progress: v.progress, notes: v.notes,
       }, () => v.phone ? get<{ id: number }>("SELECT id FROM students WHERE name = ? AND phone = ?", v.name, v.phone)?.id : undefined).res;
     },
@@ -187,6 +190,7 @@ export const ENTITIES: Entity[] = [
       { key: "description", label: "البيان", width: 22 },
       { key: "amount", label: "المبلغ", kind: "number", required: true },
       { key: "discount", label: "الخصم", kind: "number" },
+      { ...CURRENCY, hint: "إن تُركت فارغة تُؤخذ عملة الطالب" },
       { key: "issue_date", label: "تاريخ الإصدار", kind: "date" },
       { key: "due_date", label: "تاريخ الاستحقاق", kind: "date" },
       { key: "status", label: "الحالة", kind: "enum", options: label(INVOICE_STATUS), hint: "اكتب «ملغاة» لإلغاء الفاتورة، وغيرها يُحسب تلقائياً" },
@@ -206,6 +210,7 @@ export const ENTITIES: Entity[] = [
       const r = upsert("invoices", v, {
         number: v.number ?? (existing ? undefined : nextNumber("invoices", "invoice_prefix")),
         student_id: studentId(v), period: v.period, description: v.description, amount: v.amount, discount: nz(v.discount, 0),
+        currency: v.currency ?? (existing ? undefined : get<{ c: string }>("SELECT currency AS c FROM students WHERE id = ?", studentId(v))?.c ?? "USD"),
         issue_date: issue,
         due_date: v.due_date ?? (existing ? undefined : addDays(issue!, parseInt(getSettings().invoice_due_days || "7", 10))),
         status, notes: v.notes,
@@ -223,6 +228,7 @@ export const ENTITIES: Entity[] = [
       { key: "student", label: "الطالب", required: true, width: 22 }, STUDENT_NO,
       { key: "invoice", label: "رقم الفاتورة", width: 16 },
       { key: "amount", label: "المبلغ", kind: "number", required: true },
+      { ...CURRENCY, hint: "إن تُركت فارغة: عملة الفاتورة أو الطالب" },
       { key: "method", label: "طريقة الدفع", hint: PAYMENT_METHODS.join("، ") },
       { key: "reference", label: "رقم الحوالة / المرجع" },
       { key: "date", label: "التاريخ", kind: "date" },
@@ -247,7 +253,9 @@ export const ENTITIES: Entity[] = [
       if (v.amount <= 0) throw new RowError("المبلغ يجب أن يكون أكبر من صفر");
       const r = upsert("payments", v, {
         receipt_no: v.receipt_no ?? (existing ? undefined : nextNumber("payments", "receipt_prefix")),
-        student_id: sid, invoice_id: inv, amount: v.amount, method: nz(v.method, PAYMENT_METHODS[0]), reference: v.reference,
+        student_id: sid, invoice_id: inv, amount: v.amount,
+        currency: v.currency ?? (existing ? undefined : (inv ? get<{ c: string }>("SELECT currency AS c FROM invoices WHERE id = ?", inv)?.c : undefined) ?? get<{ c: string }>("SELECT currency AS c FROM students WHERE id = ?", sid)?.c ?? "USD"),
+        method: nz(v.method, PAYMENT_METHODS[0]), reference: v.reference,
         date: v.date ?? (existing ? undefined : today()), notes: v.notes,
         created_by: existing ? undefined : currentUser()?.id ?? null,
       }, () => existing?.id);
@@ -265,13 +273,14 @@ export const ENTITIES: Entity[] = [
       { key: "category", label: "البند", required: true, hint: EXPENSE_CATEGORIES.join("، "), width: 22 },
       { key: "description", label: "البيان", width: 24 },
       { key: "amount", label: "المبلغ", kind: "number", required: true },
+      { ...CURRENCY, hint: "دولار أو ليرة سورية (الافتراضي دولار)" },
       { key: "method", label: "طريقة الدفع" },
       { key: "teacher", label: "المعلم", hint: "لرواتب المعلمين فقط" },
       { key: "period", label: "عن شهر", kind: "month", hint: "لرواتب المعلمين" },
     ],
     rows: () => all("SELECT e.*, t.name AS teacher FROM expenses e LEFT JOIN teachers t ON t.id = e.teacher_id ORDER BY e.date DESC, e.id DESC"),
     save: (v) => upsert("expenses", v, {
-      date: v.date, category: v.category, description: v.description, amount: v.amount, method: v.method,
+      date: v.date, category: v.category, description: v.description, amount: v.amount, currency: nz(v.currency, "USD"), method: v.method,
       teacher_id: v.teacher === undefined ? undefined : teacherId(v.teacher), period: v.period,
       created_by: v.id ? undefined : currentUser()?.id ?? null,
     }).res,
@@ -285,20 +294,42 @@ export const ENTITIES: Entity[] = [
       { key: "teacher", label: "المعلم", hint: "إن تُرك فارغاً يُؤخذ معلم الطالب", width: 18 },
       { key: "attendance", label: "الحضور", kind: "enum", options: label(ATTENDANCE) },
       { key: "lesson", label: "الدرس", width: 20 },
-      { key: "memorization", label: "الحفظ", width: 20 },
-      { key: "revision", label: "المراجعة", width: 20 },
+      { key: "mem_sura", label: "سورة الحفظ", hint: "اسم السورة أو رقمها (1–114)", width: 14 },
+      { key: "mem_from", label: "الحفظ من آية", kind: "int" },
+      { key: "mem_to", label: "الحفظ إلى آية", kind: "int" },
+      { key: "rev_sura", label: "سورة المراجعة", hint: "اسم السورة أو رقمها", width: 14 },
+      { key: "rev_from", label: "المراجعة من آية", kind: "int" },
+      { key: "rev_to", label: "المراجعة إلى آية", kind: "int" },
+      { key: "memorization", label: "ملاحظة الحفظ", width: 20 },
+      { key: "revision", label: "ملاحظة المراجعة", width: 20 },
       { key: "rating", label: "التقييم", hint: RATINGS.join("، ") },
       { key: "homework", label: "الواجب", width: 20 },
       { key: "notes", label: "ملاحظات", width: 22 },
     ],
-    rows: () => all(`SELECT r.*, s.name AS student, s.id AS student_no, t.name AS teacher FROM session_reports r JOIN students s ON s.id = r.student_id
-      LEFT JOIN teachers t ON t.id = r.teacher_id ORDER BY r.date DESC, r.id DESC`),
+    rows: () => all<Record<string, unknown>>(`SELECT r.*, s.name AS student, s.id AS student_no, t.name AS teacher FROM session_reports r JOIN students s ON s.id = r.student_id
+      LEFT JOIN teachers t ON t.id = r.teacher_id ORDER BY r.date DESC, r.id DESC`)
+      .map((r) => ({ ...r, mem_sura: suraName(r.mem_sura as number) || null, rev_sura: suraName(r.rev_sura as number) || null })),
     save: (v) => {
       const sid = studentId(v);
+      const sura = (x: unknown, what: string): number | null | undefined => {
+        if (x === undefined) return undefined;
+        if (x === null || norm(x) === "") return null;
+        const n = Number(String(x).replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))));
+        if (Number.isInteger(n) && n >= 1 && n <= 114) return n;
+        const k = norm(x).replace(/^سورة\s+/, "").replace(/[أإآ]/g, "ا").replace(/ة$/, "ه");
+        const i = SURAS.findIndex(([name]) => name.replace(/[أإآ]/g, "ا").replace(/ة$/, "ه") === k);
+        if (i < 0) throw new RowError(`«${what}»: السورة «${norm(x)}» غير معروفة`);
+        return i + 1;
+      };
+      const ms = sura(v.mem_sura, "سورة الحفظ"), rs = sura(v.rev_sura, "سورة المراجعة");
+      const ayat = (s: number | null | undefined, f: unknown, t: unknown) => (s === undefined ? undefined : rangeAyat(s, f as number, t as number) || null);
       const t = v.teacher ? teacherId(v.teacher) : v.teacher === null || !v.id ? get<{ t: number | null }>("SELECT teacher_id AS t FROM students WHERE id = ?", sid)?.t ?? null : undefined;
       return upsert("session_reports", v, {
         date: v.date, student_id: sid, teacher_id: t, attendance: nz(v.attendance, "present"), lesson: v.lesson, memorization: v.memorization,
         revision: v.revision, rating: v.rating, homework: v.homework, notes: v.notes,
+        mem_sura: ms, mem_from: v.mem_from, mem_to: v.mem_to, mem_ayat: ayat(ms, v.mem_from, v.mem_to),
+        rev_sura: rs, rev_from: v.rev_from, rev_to: v.rev_to, rev_ayat: ayat(rs, v.rev_from, v.rev_to),
+        uid: v.id ? undefined : crypto.randomUUID(),
       }).res;
     },
     lists: () => ({ "التقييم": RATINGS }),

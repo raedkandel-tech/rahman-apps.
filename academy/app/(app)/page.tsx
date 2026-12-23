@@ -5,17 +5,19 @@ import Link from "next/link";
 import { all, get, getSettings } from "@/lib/db";
 import { can, requireUser } from "@/lib/auth";
 import { INVOICE_SELECT, monthTotals, outstanding, type InvoiceRow } from "@/lib/finance";
-import { ATTENDANCE, dateLabel, money, monthLabel, shiftMonth, thisMonth, today } from "@/lib/utils";
-import { Badge, Empty, Flash, PageHeader, Section, Stat, StatusBadge, TableWrap } from "@/components/ui";
+import { ATTENDANCE, curOf, dateLabel, money, moneyC, moneyMulti, monthLabel, shiftMonth, sym, thisMonth, today } from "@/lib/utils";
+import { alerts } from "@/lib/alerts";
+import { Badge, CurTabs, Empty, Flash, PageHeader, Section, Stat, StatusBadge, TableWrap } from "@/components/ui";
 import { I } from "@/components/icons";
 import { ExcelHub } from "@/components/ExcelTools";
 
 export default function Dashboard() {
-  const searchParams = useSP() as { denied?: string; ok?: string };
+  const searchParams = useSP() as { denied?: string; ok?: string; cur?: string };
   const user = requireUser("dashboard");
   const sp = searchParams;
   const s = getSettings();
-  const cur = s.currency_symbol;
+  const C = curOf(searchParams.cur);
+  const cur = sym(C);
   const period = thisMonth();
   const isFinance = can(user, "finance");
   const tf = user.role === "teacher" && user.teacher_id ? user.teacher_id : null;
@@ -31,12 +33,12 @@ export default function Dashboard() {
     ...(tf ? [tf] : []),
   )!.c;
 
-  const totals = monthTotals(period);
+  const totals = monthTotals(period, C);
   const out = outstanding();
   const collectionRate = totals.billed > 0 ? Math.min(100, Math.round((totals.income / totals.billed) * 100)) : 0;
 
   const months = Array.from({ length: 6 }, (_, i) => shiftMonth(period, i - 5));
-  const series = months.map((m) => ({ m, ...monthTotals(m) }));
+  const series = months.map((m) => ({ m, ...monthTotals(m, C) }));
   const maxBar = Math.max(1, ...series.map((x) => Math.max(x.income, x.expenses)));
 
   const overdue = isFinance
@@ -60,6 +62,7 @@ export default function Dashboard() {
   );
   const progMax = Math.max(1, ...byProgram.map((p) => p.c));
   const hour = new Date().getHours();
+  const warn = alerts({ teacherId: tf, finance: isFinance });
 
   return (
     <div>
@@ -88,13 +91,30 @@ export default function Dashboard() {
       />
       <Flash msg={sp.ok} />
 
+      {warn.length > 0 && (
+        <Section title={`تنبيهات (${warn.length})`} className="mb-6">
+          <ul className="divide-y divide-stone-100" data-testid="alerts">
+            {warn.map((a) => (
+              <li key={a.key}>
+                <Link href={a.href} className="flex items-center gap-3 px-5 py-3 text-sm hover:bg-stone-50">
+                  <i className={`h-2.5 w-2.5 shrink-0 rounded-full ${a.tone === "red" ? "bg-red-500" : a.tone === "amber" ? "bg-amber-400" : "bg-sky-500"}`} />
+                  <span>{a.text}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      {isFinance && <div className="mb-3 flex justify-end"><CurTabs value={C} href={(c) => `/?cur=${c}`} /></div>}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="الطلاب النشطون" value={studentCounts.active ?? 0} hint={`${studentCounts.trial ?? 0} تجريبي · ${studentCounts.total} إجمالي`} icon={I.students} href="/students" />
         {isFinance ? (
           <>
-            <Stat label={`المقبوضات — ${monthLabel(period)}`} value={money(totals.income, cur)} hint={`نسبة التحصيل ${collectionRate}% من ${money(totals.billed, cur)}`} tone="gold" icon={I.payment} href="/payments" />
-            <Stat label="صافي الربح هذا الشهر" value={money(totals.net, cur)} hint={`المصروفات ${money(totals.expenses, cur)}`} tone={totals.net >= 0 ? "blue" : "red"} icon={I.chart} href="/finance" />
-            <Stat label="مستحقات غير محصّلة" value={money(out.total, cur)} hint={`${out.count} فاتورة · ${out.overdue} متأخرة`} tone="red" icon={I.alert} href="/invoices?status=open" />
+            <Stat label={`المقبوضات — ${monthLabel(period)}`} value={moneyC(totals.income, C)} hint={`نسبة التحصيل ${collectionRate}% من ${moneyC(totals.billed, C)}`} tone="gold" icon={I.payment} href="/payments" />
+            <Stat label="صافي الربح هذا الشهر" value={moneyC(totals.net, C)} hint={`المصروفات ${moneyC(totals.expenses, C)}`} tone={totals.net >= 0 ? "blue" : "red"} icon={I.chart} href="/finance" />
+            <Stat label="مستحقات غير محصّلة" value={moneyMulti(out.total)} hint={`${out.count} فاتورة · ${out.overdue} متأخرة`} tone="red" icon={I.alert} href="/invoices?status=open" />
           </>
         ) : (
           <>
@@ -119,8 +139,8 @@ export default function Dashboard() {
                 {series.map((x) => (
                   <div key={x.m} className="flex flex-1 flex-col items-center gap-2">
                     <div className="flex h-44 w-full items-end justify-center gap-1">
-                      <div title={`المقبوضات ${money(x.income, cur)}`} className="w-1/2 max-w-7 rounded-t-md bg-brand-600" style={{ height: `${(x.income / maxBar) * 100}%`, minHeight: x.income ? 3 : 0 }} />
-                      <div title={`المصروفات ${money(x.expenses, cur)}`} className="w-1/2 max-w-7 rounded-t-md bg-gold-400" style={{ height: `${(x.expenses / maxBar) * 100}%`, minHeight: x.expenses ? 3 : 0 }} />
+                      <div title={`المقبوضات ${moneyC(x.income, C)}`} className="w-1/2 max-w-7 rounded-t-md bg-brand-600" style={{ height: `${(x.income / maxBar) * 100}%`, minHeight: x.income ? 3 : 0 }} />
+                      <div title={`المصروفات ${moneyC(x.expenses, C)}`} className="w-1/2 max-w-7 rounded-t-md bg-gold-400" style={{ height: `${(x.expenses / maxBar) * 100}%`, minHeight: x.expenses ? 3 : 0 }} />
                     </div>
                     <span className="text-[11px] whitespace-nowrap text-stone-500">{monthLabel(x.m).replace(/ \d{4}$/, "")}</span>
                   </div>
@@ -152,7 +172,7 @@ export default function Dashboard() {
                     {overdue.map((i) => (
                       <tr key={i.id}>
                         <td><Link href={`/students/view?id=${i.student_id}`} className="link">{i.student_name}</Link><div className="text-xs text-stone-400">{monthLabel(i.period)}</div></td>
-                        <td className="tabular-nums font-semibold">{money(i.balance, cur)}</td>
+                        <td className="tabular-nums font-semibold">{moneyC(i.balance, i.currency)}</td>
                         <td>{i.overdue ? <Badge tone="red">متأخرة منذ {dateLabel(i.due_date)}</Badge> : <Badge tone="amber">تستحق {dateLabel(i.due_date)}</Badge>}</td>
                         <td className="text-left"><Link href={`/payments?new=1&invoice=${i.id}`} className="btn-ghost btn-sm">تسديد</Link></td>
                       </tr>

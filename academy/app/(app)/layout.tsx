@@ -20,6 +20,7 @@ const NAV: (NavItem & { perm: string })[] = [
   { href: "/finance", label: "التقارير المالية", icon: "chart", group: "المالية", perm: "finance" },
   { href: "/messages", label: "رسائل واتساب", icon: "whatsapp", group: "التواصل", perm: "messages" },
   { href: "/accounts", label: "حسابات المدرسة", icon: "users", group: "النظام", perm: "users" },
+  { href: "/log", label: "سجل العمليات", icon: "report", group: "النظام", perm: "users" },
   { href: "/settings", label: "الإعدادات", icon: "settings", group: "النظام", perm: "settings" },
 ];
 

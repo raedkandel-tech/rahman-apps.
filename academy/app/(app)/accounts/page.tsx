@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { requireUser, hashPassword } from "@/lib/auth";
-import { get, run, logActivity } from "@/lib/db";
+import { all, get, run, logActivity } from "@/lib/db";
 import {
   CLOUD_ROLE_LABELS, SECTION_LABELS, cloudError, cloudMe, cloudSignIn, createAccount, deleteAccount, isCloudHash,
   loadAccounts, makeCloudHash, setAccountActive, setAccountPassword, updateAccount,
@@ -108,6 +108,11 @@ export default function AccountsPage() {
     return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
   };
   const centerName = (id: number) => centers.find((c) => c.id === id)?.name ?? "؟";
+  // the academy record each account belongs to (one person = one account)
+  const linkedTo = new Map<string, string>([
+    ...all<{ c: string; n: string }>("SELECT cloud_id AS c, name AS n FROM students WHERE cloud_id IS NOT NULL").map((r) => [r.c, `الطالب: ${r.n}`] as [string, string]),
+    ...all<{ c: string; n: string }>("SELECT cloud_id AS c, name AS n FROM teachers WHERE cloud_id IS NOT NULL").map((r) => [r.c, `المعلم: ${r.n}`] as [string, string]),
+  ]);
 
   if (state === "loading") return <p className="p-6 text-stone-500">جارٍ تحميل حسابات المدرسة…</p>;
 
@@ -127,6 +132,7 @@ export default function AccountsPage() {
   return (
     <div>
       <PageHeader title="حسابات المدرسة" subtitle="أنت وحدك تنشئ الحسابات وتعطّلها وتحذفها. كل موظف يرى مركزه وقسمه فقط." />
+      <p className="mb-4 rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-800">لطالب أو معلم موجود في الأكاديمية: افتح ملفه واضغط «إنشاء حساب له» في بطاقة «رفيق الحفظ» — يُسجَّل مرة واحدة ويُربط بملفه تلقائياً.</p>
       {msg.ok && <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">✓ {msg.ok}</div>}
       {msg.err && <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{msg.err}</div>}
       {sent && (
@@ -181,7 +187,7 @@ export default function AccountsPage() {
               <thead><tr><th>الاسم</th><th>الأدوار</th><th>المركز والقسم</th><th>الحالة</th><th></th></tr></thead>
               <tbody>{accounts.map((a) => (
                 <tr key={a.id}>
-                  <td><b>{a.full_name || "—"}</b><div className="text-xs text-stone-400" dir="ltr" style={{ textAlign: "right" }}>{a.username ?? (a.is_founder ? "المؤسس" : "")}</div></td>
+                  <td><b>{a.full_name || "—"}</b><div className="text-xs text-stone-400" dir="ltr" style={{ textAlign: "right" }}>{a.username ?? (a.is_founder ? "المؤسس" : "")}</div>{linkedTo.get(a.id) && <div className="text-xs text-emerald-700">مرتبط بـ {linkedTo.get(a.id)}</div>}</td>
                   <td className="text-xs">{a.is_founder ? <Badge tone="gold">المؤسس</Badge> : a.roles.map((r) => CLOUD_ROLE_LABELS[r]).join("، ")}</td>
                   <td className="text-xs">{a.roles.includes("manager") || a.is_founder ? "كل المراكز" : a.scopes.map((s) => `${centerName(s.center_id)} (${SECTION_LABELS[s.section]})`).join("، ") || "—"}</td>
                   <td>{a.active ? <Badge tone="green">فعّال</Badge> : <Badge tone="red">معطّل</Badge>}</td>

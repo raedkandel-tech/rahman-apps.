@@ -4,21 +4,21 @@ import { ExcelBar } from "@/components/ExcelTools";
 import Link from "next/link";
 import { all, getSettings } from "@/lib/db";
 import { can, requireUser } from "@/lib/auth";
-import { money, STUDENT_STATUS, waLink } from "@/lib/utils";
+import { moneyC, STUDENT_STATUS, waLink } from "@/lib/utils";
 import { Empty, Flash, PageHeader, StatusBadge, TableWrap } from "@/components/ui";
 import { AutoSubmitSelect } from "@/components/client";
 import { I } from "@/components/icons";
 
 type Row = {
   id: number; name: string; phone: string | null; country: string | null; status: string; monthly_fee: number; discount: number;
-  program: string | null; circle: string | null; circle_id: number | null; teacher: string | null; progress: string | null; balance: number;
+  program: string | null; circle: string | null; circle_id: number | null; teacher: string | null; progress: string | null; balance: number; currency: string;
 };
 
 export default function Students() {
   const searchParams = useSP() as Record<string, string | undefined>;
   const user = requireUser("students");
   const sp = searchParams;
-  const cur = getSettings().currency_symbol;
+  void getSettings;
   const where: string[] = [];
   const params: (string | number)[] = [];
   if (user.role === "teacher") { where.push("(s.teacher_id = ? OR s.circle_id IN (SELECT circle_id FROM circle_teachers WHERE teacher_id = ?))"); params.push(user.teacher_id ?? -1, user.teacher_id ?? -1); }
@@ -28,7 +28,7 @@ export default function Students() {
   if (sp.circle) { if (sp.circle === "none") where.push("s.circle_id IS NULL"); else { where.push("s.circle_id = ?"); params.push(Number(sp.circle)); } }
   if (sp.teacher) { where.push("s.teacher_id = ?"); params.push(Number(sp.teacher)); }
   const rows = all<Row>(
-    `SELECT s.id, s.name, s.phone, s.country, s.status, s.monthly_fee, s.discount, s.progress,
+    `SELECT s.id, s.name, s.phone, s.country, s.status, s.monthly_fee, s.discount, s.progress, s.currency,
             p.name AS program, t.name AS teacher, c.name AS circle, s.circle_id,
             COALESCE((SELECT SUM((i.amount - i.discount) - COALESCE((SELECT SUM(x.amount) FROM payments x WHERE x.invoice_id = i.id),0))
                         FROM invoices i WHERE i.student_id = s.id AND i.status IN ('unpaid','partial')),0) AS balance
@@ -93,8 +93,8 @@ export default function Students() {
                       <td>{r.program ?? "—"}{r.circle && <div className="text-xs"><Link href={`/circles/view?id=${r.circle_id}`} className="text-brand-700">{r.circle}</Link></div>}</td>
                       <td>{r.teacher ?? <span className="text-amber-600">غير محدد</span>}</td>
                       <td className="max-w-44 truncate text-stone-600">{r.progress ?? "—"}</td>
-                      {showMoney && <td className="tabular-nums">{money(r.monthly_fee - r.discount, cur)}</td>}
-                      {showMoney && <td className={`tabular-nums font-semibold ${r.balance > 0 ? "text-red-600" : "text-stone-400"}`}>{money(r.balance, cur)}</td>}
+                      {showMoney && <td className="tabular-nums">{moneyC(r.monthly_fee - r.discount, r.currency)}</td>}
+                      {showMoney && <td className={`tabular-nums font-semibold ${r.balance > 0 ? "text-red-600" : "text-stone-400"}`}>{moneyC(r.balance, r.currency)}</td>}
                       <td><StatusBadge map={STUDENT_STATUS} value={r.status} /></td>
                       <td className="text-left">{wa && <a href={wa} target="_blank" className="btn-ghost btn-sm text-emerald-700" title="واتساب">{I.whatsapp}</a>}</td>
                     </tr>

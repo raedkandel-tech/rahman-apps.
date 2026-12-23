@@ -5,7 +5,7 @@ import { notFound } from "@/lib/nav";
 import { all, get, getSettings } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { INVOICE_SELECT, type InvoiceRow } from "@/lib/finance";
-import { dateLabel, INVOICE_STATUS, money, monthLabel, waLink, fillTemplate } from "@/lib/utils";
+import { moneyC, dateLabel, INVOICE_STATUS, monthLabel, waLink, fillTemplate } from "@/lib/utils";
 import { Badge, Flash, StatusBadge } from "@/components/ui";
 import { ConfirmButton, PrintButton } from "@/components/client";
 import DocHeader from "@/components/DocHeader";
@@ -19,14 +19,13 @@ export default function InvoicePage() {
   const id = Number((params).id);
   const sp = searchParams;
   const s = getSettings();
-  const cur = s.currency_symbol;
   const inv = get<InvoiceRow & { notes: string | null }>(`${INVOICE_SELECT} WHERE i.id = ?`, id);
   if (!inv) notFound();
   const st = get<{ guardian_name: string | null; country: string | null; program: string | null; teacher: string | null }>(
     "SELECT s.guardian_name, s.country, p.name AS program, t.name AS teacher FROM students s LEFT JOIN programs p ON p.id = s.program_id LEFT JOIN teachers t ON t.id = s.teacher_id WHERE s.id = ?", inv.student_id)!;
   const pays = all<{ id: number; receipt_no: string; amount: number; method: string; date: string }>("SELECT * FROM payments WHERE invoice_id = ? ORDER BY date", id);
   const open = inv.status === "unpaid" || inv.status === "partial";
-  const wa = open ? waLink(inv.student_phone, fillTemplate(s.wa_reminder, { الطالب: inv.student_name, الشهر: monthLabel(inv.period), المبلغ: money(inv.balance, cur) })) : null;
+  const wa = open ? waLink(inv.student_phone, fillTemplate(s.wa_reminder, { الطالب: inv.student_name, الشهر: monthLabel(inv.period), المبلغ: moneyC(inv.balance, inv.currency) })) : null;
 
   return (
     <div>
@@ -64,15 +63,15 @@ export default function InvoicePage() {
             <tr className="border-b border-stone-200">
               <td className="px-4 py-3">{inv.description ?? "رسوم"}{st.teacher && <div className="text-xs text-stone-500">مع {st.teacher}</div>}</td>
               <td className="px-4 py-3">{st.program ?? "—"}</td>
-              <td className="px-4 py-3 text-left tabular-nums">{money(inv.amount, cur)}</td>
+              <td className="px-4 py-3 text-left tabular-nums">{moneyC(inv.amount, inv.currency)}</td>
             </tr>
           </tbody>
         </table>
         <div className="mt-4 mr-auto w-full max-w-xs space-y-2 text-sm">
-          {inv.discount > 0 && <div className="flex justify-between"><span className="text-stone-500">الخصم</span><span className="tabular-nums">− {money(inv.discount, cur)}</span></div>}
-          <div className="flex justify-between border-t border-stone-200 pt-2 font-bold"><span>الإجمالي</span><span className="tabular-nums">{money(inv.net, cur)}</span></div>
-          <div className="flex justify-between text-brand-700"><span>المدفوع</span><span className="tabular-nums">{money(inv.paid, cur)}</span></div>
-          <div className="flex justify-between rounded-lg bg-brand-50 px-3 py-2 text-base font-bold text-brand-900"><span>المتبقي</span><span className="tabular-nums">{money(inv.status === "cancelled" ? 0 : inv.balance, cur)}</span></div>
+          {inv.discount > 0 && <div className="flex justify-between"><span className="text-stone-500">الخصم</span><span className="tabular-nums">− {moneyC(inv.discount, inv.currency)}</span></div>}
+          <div className="flex justify-between border-t border-stone-200 pt-2 font-bold"><span>الإجمالي</span><span className="tabular-nums">{moneyC(inv.net, inv.currency)}</span></div>
+          <div className="flex justify-between text-brand-700"><span>المدفوع</span><span className="tabular-nums">{moneyC(inv.paid, inv.currency)}</span></div>
+          <div className="flex justify-between rounded-lg bg-brand-50 px-3 py-2 text-base font-bold text-brand-900"><span>المتبقي</span><span className="tabular-nums">{moneyC(inv.status === "cancelled" ? 0 : inv.balance, inv.currency)}</span></div>
         </div>
 
         {pays.length > 0 && (
@@ -83,7 +82,7 @@ export default function InvoicePage() {
                 <tr key={p.id} className="border-b border-stone-100">
                   <td className="py-2"><Link href={`/payments/view?id=${p.id}`} className="hover:underline" dir="ltr">{p.receipt_no}</Link></td>
                   <td className="py-2">{dateLabel(p.date)}</td><td className="py-2">{p.method}</td>
-                  <td className="py-2 text-left tabular-nums">{money(p.amount, cur)}</td>
+                  <td className="py-2 text-left tabular-nums">{moneyC(p.amount, inv.currency)}</td>
                 </tr>))}</tbody>
             </table>
           </div>

@@ -132,3 +132,26 @@ export function Flash({ msg }: { msg?: string }) {
 export function TableWrap({ children }: { children: React.ReactNode }) {
   return <div className="overflow-x-auto">{children}</div>;
 }
+
+/** Switch between the two currencies (dollar / Syrian pound) on a report page. */
+export function CurTabs({ value, href }: { value: string; href: (c: string) => string }) {
+  const opts = [["USD", "دولار $"], ["SYP", "ليرة سورية ل.س"]];
+  return (
+    <div className="inline-flex rounded-xl bg-stone-100 p-1 text-sm" data-testid="cur-tabs">
+      {opts.map(([c, l]) => (
+        <Link key={c} href={href(c)} data-testid={`cur-${c}`}
+          className={`rounded-lg px-3 py-1.5 font-semibold ${value === c ? "bg-white text-brand-800 shadow-sm" : "text-stone-500"}`}>{l}</Link>
+      ))}
+    </div>
+  );
+}
+
+/** Currency picker for forms. */
+export function CurSelect({ name = "currency", value }: { name?: string; value?: string | null }) {
+  return (
+    <select name={name} defaultValue={value === "SYP" ? "SYP" : "USD"} className="input" data-testid={`select-${name}`}>
+      <option value="USD">دولار أمريكي ($)</option>
+      <option value="SYP">ليرة سورية (ل.س)</option>
+    </select>
+  );
+}

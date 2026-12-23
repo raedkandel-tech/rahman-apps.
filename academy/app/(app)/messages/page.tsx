@@ -3,7 +3,7 @@ import { useSP } from "@/lib/page";
 import { all, getSettings } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { INVOICE_SELECT, type InvoiceRow } from "@/lib/finance";
-import { fillTemplate, money, monthLabel, thisMonth, waLink } from "@/lib/utils";
+import { curOf, fillTemplate, moneyMulti, monthLabel, thisMonth, waLink, zeroTotals, type Totals } from "@/lib/utils";
 import { Empty, PageHeader, Section } from "@/components/ui";
 import { AutoSubmitSelect } from "@/components/client";
 import { I } from "@/components/icons";
@@ -29,12 +29,12 @@ export default function Messages() {
   let recipients: R[] = [];
   if (audience === "debtors") {
     const inv = all<InvoiceRow>(`${INVOICE_SELECT} WHERE i.status IN ('unpaid','partial') ORDER BY s.name`);
-    const by = new Map<number, R & { total: number; months: string[] }>();
+    const by = new Map<number, R & { total: Totals; months: string[] }>();
     for (const i of inv) {
-      const r = by.get(i.student_id) ?? { id: i.student_id, name: i.student_name, phone: i.student_phone, vars: {}, total: 0, months: [] };
-      r.total += i.balance; r.months.push(monthLabel(i.period)); by.set(i.student_id, r);
+      const r = by.get(i.student_id) ?? { id: i.student_id, name: i.student_name, phone: i.student_phone, vars: {}, total: zeroTotals(), months: [] };
+      r.total[curOf(i.currency)] += i.balance; r.months.push(monthLabel(i.period)); by.set(i.student_id, r);
     }
-    recipients = [...by.values()].map((r) => ({ ...r, vars: { الطالب: r.name, المبلغ: money(r.total, s.currency_symbol), الشهر: r.months.join(" و "), الأكاديمية: s.academy_name } }));
+    recipients = [...by.values()].map((r) => ({ ...r, vars: { الطالب: r.name, المبلغ: moneyMulti(r.total), الشهر: r.months.join(" و "), الأكاديمية: s.academy_name } }));
   } else if (audience.startsWith("teacher")) {
     recipients = all<{ id: number; name: string; phone: string | null }>("SELECT id, name, phone FROM teachers WHERE status='active' ORDER BY name")
       .map((t) => ({ ...t, vars: { الطالب: t.name, الأكاديمية: s.academy_name, الشهر: monthLabel(thisMonth()), المبلغ: "" } }));

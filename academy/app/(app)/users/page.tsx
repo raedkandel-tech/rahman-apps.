@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useSP } from "@/lib/page";
 import { all } from "@/lib/db";
 import { requireUser, ROLE_LABELS, PERMISSIONS, type Role } from "@/lib/auth";
@@ -61,7 +62,7 @@ export default function Users() {
             </table></TableWrap>
             <p className="px-5 pb-4 text-xs text-stone-500">المعلم يرى طلابه فقط، ويكتب تقارير حصصهم، ولا يرى أي أرقام مالية.</p>
           </Section>
-          <Section title="سجل النشاط (آخر 25)">
+          <Section title="سجل النشاط (آخر 25)" actions={<Link href="/log" className="link text-xs" data-testid="open-log">السجل الكامل مع التفاصيل</Link>}>
             <ul className="divide-y divide-stone-100 text-sm">{log.map((l, i) => (
               <li key={i} className="flex justify-between gap-3 px-5 py-2"><span>{l.action}</span><span className="text-xs whitespace-nowrap text-stone-400">{l.name ?? ""} · {l.created_at.slice(0, 16).replace("T", " ")}</span></li>
             ))}</ul>

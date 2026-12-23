@@ -12,7 +12,7 @@ export default function NewStudent() {
   return (
     <div className="max-w-5xl">
       <PageHeader title="إضافة طالب جديد" subtitle="أدخل بيانات الطالب وبرنامجه واشتراكه الشهري" />
-      <StudentForm action={createStudent} cancelHref="/students" currency={getSettings().currency_symbol} />
+      <StudentForm action={createStudent} cancelHref="/students" currency={getSettings().currency_symbol} values={{ currency: getSettings().currency === "SYP" ? "SYP" : "USD" }} />
     </div>
   );
 }

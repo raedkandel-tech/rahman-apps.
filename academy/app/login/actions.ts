@@ -80,6 +80,15 @@ export async function setupAction(_: LoginState, fd: FormData): Promise<LoginSta
 }
 
 export async function logoutAction() {
+  // a teacher's phone: leaving removes the academy's data from it (after sending what is left)
+  const share = await import("@/lib/share");
+  if (share.teacherMode()) {
+    if (!confirm("الخروج من جهاز المعلم؟ ستُحذف بيانات الحلقات من هذا الجوال، ويمكنك الدخول لاحقاً بالرمز نفسه.")) return;
+    await share.teacherRound();
+    await share.leaveTeacherMode();
+    window.location.replace("/teacher/");
+    return;
+  }
   await destroySession();
   await cloudSignOut();
   redirect("/login");

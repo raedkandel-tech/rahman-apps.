@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { all } from "@/lib/db";
 import { COUNTRIES, STUDENT_STATUS, today } from "@/lib/utils";
-import { Field } from "@/components/ui";
+import { CurSelect, Field } from "@/components/ui";
+import { TZ_LIST } from "@/lib/tz";
 import { SubmitButton } from "@/components/client";
 
 export type StudentValues = Partial<{
   name: string; gender: string; phone: string | null; guardian_name: string | null; country: string | null;
   birth_year: number | null; program_id: number | null; plan_id: number | null; teacher_id: number | null;
-  monthly_fee: number; discount: number; status: string; join_date: string | null; progress: string | null; notes: string | null; circle_id: number | null;
+  monthly_fee: number; discount: number; status: string; join_date: string | null; progress: string | null; notes: string | null; circle_id: number | null; currency?: string | null; timezone?: string | null;
 }>;
 
 export default function StudentForm({
@@ -66,12 +67,18 @@ export default function StudentForm({
             <select name="teacher_id" defaultValue={v.teacher_id ?? ""} className="input"><option value="">— غير محدد —</option>{teachers.map((t) => <option key={t.id} value={t.id}>{t.gender === "female" ? "المعلمة " : "الأستاذ "}{t.name}</option>)}</select>
           </Field>
           <Field label="الباقة (عدد الحصص)">
-            <select name="plan_id" defaultValue={v.plan_id ?? ""} className="input"><option value="">— مخصصة —</option>{plans.map((p) => <option key={p.id} value={p.id}>{p.name} — {currency}{p.monthly_fee}</option>)}</select>
+            <select name="plan_id" defaultValue={v.plan_id ?? ""} className="input"><option value="">— مخصصة —</option>{plans.map((p) => <option key={p.id} value={p.id}>{p.name} — {p.monthly_fee}</option>)}</select>
           </Field>
-          <Field label={`الرسوم الشهرية (${currency})`}>
+          <Field label="عملة الرسوم">
+            <CurSelect value={v.currency} />
+          </Field>
+          <Field label="الرسوم الشهرية">
             <input name="monthly_fee" type="number" step="0.01" min={0} defaultValue={v.monthly_fee ?? ""} className="input" placeholder="تُؤخذ من الباقة إن تُركت فارغة" />
           </Field>
-          <Field label={`خصم شهري (${currency})`}><input name="discount" type="number" step="0.01" min={0} defaultValue={v.discount ?? 0} className="input" /></Field>
+          <Field label="خصم شهري"><input name="discount" type="number" step="0.01" min={0} defaultValue={v.discount ?? 0} className="input" /></Field>
+          <Field label="المنطقة الزمنية (لمعرفة موعد الحلقة عنده)">
+            <select name="timezone" defaultValue={v.timezone ?? ""} className="input"><option value="">حسب الدولة</option>{TZ_LIST.map(([l, z]) => <option key={z} value={z}>{l}</option>)}</select>
+          </Field>
           <Field label="التقدم الحالي"><input name="progress" defaultValue={v.progress ?? ""} className="input" placeholder="مثال: الجزء 25 — سورة الملك" /></Field>
           <Field label="ملاحظات" className="sm:col-span-2 lg:col-span-3"><textarea name="notes" rows={3} defaultValue={v.notes ?? ""} className="input" /></Field>
         </div>

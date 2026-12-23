@@ -5,16 +5,22 @@ import { notFound } from "@/lib/nav";
 import { all, get, getSettings } from "@/lib/db";
 import { can, requireUser } from "@/lib/auth";
 import { INVOICE_SELECT, type InvoiceRow } from "@/lib/finance";
-import { ATTENDANCE, dateLabel, EXAM_STATUS, INVOICE_STATUS, money, monthLabel, STUDENT_STATUS, waLink } from "@/lib/utils";
+import { ATTENDANCE, dateLabel, EXAM_STATUS, INVOICE_STATUS, moneyC, moneyMulti, sumByCur, monthLabel, STUDENT_STATUS, waLink } from "@/lib/utils";
 import { Badge, Empty, Flash, PageHeader, Section, StatusBadge, TableWrap } from "@/components/ui";
 import { ConfirmButton } from "@/components/client";
 import { I } from "@/components/icons";
 import { deleteStudent } from "../actions";
+import { studentProgress } from "@/lib/progress";
+import { ProgressCard } from "@/components/Progress";
+import { ShareCard } from "@/components/ShareCard";
+import { RafiqCard } from "@/components/RafiqCard";
+import { studentTz, timeAt, tzLabel } from "@/lib/tz";
 
 type S = {
   id: number; name: string; gender: string; phone: string | null; guardian_name: string | null; country: string | null; birth_year: number | null;
   status: string; monthly_fee: number; discount: number; join_date: string | null; progress: string | null; notes: string | null;
   program: string | null; plan: string | null; teacher: string | null; teacher_id: number | null; circle: string | null; circle_id: number | null;
+  currency: string; timezone: string | null; cloud_id: string | null; circle_time: string | null; circle_days: string | null;
 };
 
 export default function StudentPage() {
@@ -23,17 +29,16 @@ export default function StudentPage() {
   const user = requireUser("students");
   const id = Number((params).id);
   const sp = searchParams;
-  const cur = getSettings().currency_symbol;
   const s = get<S>(
-    `SELECT s.*, p.name AS program, pl.name AS plan, t.name AS teacher, c.name AS circle FROM students s LEFT JOIN circles c ON c.id = s.circle_id
+    `SELECT s.*, p.name AS program, pl.name AS plan, t.name AS teacher, c.name AS circle, c.time AS circle_time, c.days AS circle_days FROM students s LEFT JOIN circles c ON c.id = s.circle_id
        LEFT JOIN programs p ON p.id = s.program_id LEFT JOIN plans pl ON pl.id = s.plan_id LEFT JOIN teachers t ON t.id = s.teacher_id
       WHERE s.id = ?`, id);
   if (!s) notFound();
   if (user.role === "teacher" && s.teacher_id !== user.teacher_id && !get("SELECT 1 FROM circle_teachers WHERE circle_id = ? AND teacher_id = ?", s.circle_id ?? -1, user.teacher_id ?? -1)) notFound();
   const fin = can(user, "finance");
   const invoices = fin ? all<InvoiceRow>(`${INVOICE_SELECT} WHERE i.student_id = ? ORDER BY i.period DESC`, id) : [];
-  const payments = fin ? all<{ id: number; receipt_no: string; amount: number; method: string; date: string; invoice_number: string | null }>(
-    `SELECT p.id, p.receipt_no, p.amount, p.method, p.date, i.number AS invoice_number FROM payments p LEFT JOIN invoices i ON i.id = p.invoice_id WHERE p.student_id = ? ORDER BY p.date DESC`, id) : [];
+  const payments = fin ? all<{ id: number; receipt_no: string; amount: number; currency: string; method: string; date: string; invoice_number: string | null }>(
+    `SELECT p.id, p.receipt_no, p.amount, p.currency, p.method, p.date, i.number AS invoice_number FROM payments p LEFT JOIN invoices i ON i.id = p.invoice_id WHERE p.student_id = ? ORDER BY p.date DESC`, id) : [];
   const reports = all<{ id: number; date: string; attendance: string; lesson: string | null; memorization: string | null; rating: string | null; notes: string | null; teacher: string | null }>(
     `SELECT r.*, t.name AS teacher FROM session_reports r LEFT JOIN teachers t ON t.id = r.teacher_id WHERE r.student_id = ? ORDER BY r.date DESC LIMIT 30`, id);
   const exams = all<{ id: number; title: string; date: string; status: string; grade: string | null; score: number | null }>("SELECT * FROM exams WHERE student_id = ? ORDER BY date DESC", id);
@@ -41,9 +46,13 @@ export default function StudentPage() {
   const att = get<{ present: number; total: number }>(
     "SELECT SUM(attendance='present') AS present, SUM(attendance IN ('present','absent','excused')) AS total FROM session_reports WHERE student_id = ?", id)!;
   const attRate = att.total ? Math.round(((att.present ?? 0) / att.total) * 100) : null;
-  const balance = invoices.filter((i) => i.status === "unpaid" || i.status === "partial").reduce((a, i) => a + i.balance, 0);
-  const totalPaid = payments.reduce((a, p) => a + p.amount, 0);
+  const balanceT = sumByCur(invoices.filter((i) => i.status === "unpaid" || i.status === "partial"), (i) => i.balance, (i) => i.currency);
+  const balance = balanceT.USD + balanceT.SYP;
+  const totalPaid = sumByCur(payments, (p) => p.amount, (p) => p.currency);
   const wa = waLink(s.phone);
+  const stz = studentTz(s);
+  const tzNote = timeAt(s.circle_time, getSettings().timezone || "Asia/Damascus", stz);
+  const prog = studentProgress(id);
 
   const info: [string, React.ReactNode][] = [
     ["الهاتف / واتساب", s.phone ? <span dir="ltr">{s.phone}</span> : "—"],
@@ -52,12 +61,14 @@ export default function StudentPage() {
     ["سنة الميلاد", s.birth_year ?? "—"],
     ["البرنامج", s.program ?? "—"],
     ["الحلقة", s.circle ?? "—"],
+    ...(s.circle_time || s.circle_days ? [["موعد الحلقة", <span key="t">{[s.circle_days, s.circle_time].filter(Boolean).join(" — ")}{tzNote ? <span className="block text-xs text-sky-700" data-testid="local-time">{tzNote}</span> : null}</span>] as [string, React.ReactNode]] : []),
+    ...(stz ? [["المنطقة الزمنية", tzLabel(stz)] as [string, React.ReactNode]] : []),
     ["المعلم/ة", s.teacher ?? "—"],
     ["الباقة", s.plan ?? "مخصصة"],
     ["تاريخ الالتحاق", dateLabel(s.join_date)],
     ["التقدم الحالي", s.progress ?? "—"],
   ];
-  if (fin) info.push(["الرسوم الشهرية", `${money(s.monthly_fee, cur)}${s.discount ? ` − خصم ${money(s.discount, cur)}` : ""}`]);
+  if (fin) info.push(["الرسوم الشهرية", `${moneyC(s.monthly_fee, s.currency)}${s.discount ? ` − خصم ${moneyC(s.discount, s.currency)}` : ""}`]);
 
   return (
     <div>
@@ -90,11 +101,13 @@ export default function StudentPage() {
           <div className="grid grid-cols-2 gap-3">
             <div className="card p-4 text-center"><p className="text-xs text-stone-500">نسبة الحضور</p><p className="mt-1 text-2xl font-bold text-brand-700">{attRate === null ? "—" : `${attRate}%`}</p></div>
             {fin ? (
-              <div className="card p-4 text-center"><p className="text-xs text-stone-500">المستحق عليه</p><p className={`mt-1 text-2xl font-bold ${balance > 0 ? "text-red-600" : "text-brand-700"}`}>{money(balance, cur)}</p></div>
+              <div className="card p-4 text-center"><p className="text-xs text-stone-500">المستحق عليه</p><p className={`mt-1 text-2xl font-bold ${balance > 0 ? "text-red-600" : "text-brand-700"}`}>{moneyMulti(balanceT)}</p></div>
             ) : (
               <div className="card p-4 text-center"><p className="text-xs text-stone-500">الحصص المسجلة</p><p className="mt-1 text-2xl font-bold text-brand-700">{att.total ?? 0}</p></div>
             )}
           </div>
+          {can(user, "students_edit") && <ShareCard kind="parent" refId={s.id} name={s.name} phone={s.phone} />}
+          {can(user, "students_edit") && <RafiqCard kind="student" refId={s.id} name={s.name} cloudId={s.cloud_id} phone={s.phone} gender={s.gender} />}
           {can(user, "students_edit") && (
             <form action={deleteStudent.bind(null, s.id)}>
               <ConfirmButton message="سيتم حذف الطالب مع فواتيره ودفعاته وتقاريره نهائياً. هل أنت متأكد؟">حذف الطالب</ConfirmButton>
@@ -104,7 +117,7 @@ export default function StudentPage() {
 
         <div className="space-y-6 lg:col-span-2">
           {fin && (
-            <Section title="الفواتير" actions={<span className="text-xs text-stone-500">إجمالي المدفوع: <b className="text-brand-700">{money(totalPaid, cur)}</b></span>}>
+            <Section title="الفواتير" actions={<span className="text-xs text-stone-500">إجمالي المدفوع: <b className="text-brand-700">{moneyMulti(totalPaid)}</b></span>}>
               {invoices.length === 0 ? <Empty>لا توجد فواتير</Empty> : (
                 <TableWrap><table className="table">
                   <thead><tr><th>رقم</th><th>الشهر</th><th>الصافي</th><th>المدفوع</th><th>الحالة</th><th></th></tr></thead>
@@ -112,8 +125,8 @@ export default function StudentPage() {
                     <tr key={i.id}>
                       <td><Link href={`/invoices/view?id=${i.id}`} className="link" dir="ltr">{i.number}</Link></td>
                       <td>{monthLabel(i.period)}</td>
-                      <td className="tabular-nums">{money(i.net, cur)}</td>
-                      <td className="tabular-nums">{money(i.paid, cur)}</td>
+                      <td className="tabular-nums">{moneyC(i.net, i.currency)}</td>
+                      <td className="tabular-nums">{moneyC(i.paid, i.currency)}</td>
                       <td>{i.overdue ? <Badge tone="red">متأخرة</Badge> : <StatusBadge map={INVOICE_STATUS} value={i.status} />}</td>
                       <td className="text-left">{(i.status === "unpaid" || i.status === "partial") && <Link href={`/payments?new=1&invoice=${i.id}`} className="btn-ghost btn-sm">تسديد</Link>}</td>
                     </tr>))}</tbody>
@@ -121,6 +134,10 @@ export default function StudentPage() {
               )}
             </Section>
           )}
+
+          <Section title="التقدم في الحفظ" actions={<Link href={`/students/report?id=${s.id}`} className="btn-ghost btn-sm" data-testid="monthly-report">التقرير الشهري (PDF)</Link>}>
+            <ProgressCard p={prog} />
+          </Section>
 
           <Section title="سجل الحصص (آخر 30)">
             {reports.length === 0 ? <Empty>لا توجد تقارير</Empty> : (

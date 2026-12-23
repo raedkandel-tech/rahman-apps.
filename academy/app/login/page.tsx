@@ -2,7 +2,8 @@
 import { useSP } from "@/lib/page";
 import { redirect } from "@/lib/nav";
 import { get, getSettings } from "@/lib/db";
-import { currentUser } from "@/lib/auth";
+import { createSession, currentUser } from "@/lib/auth";
+import { teacherMode } from "@/lib/share";
 import LoginForm from "./LoginForm";
 import { SubmitButton } from "@/components/client";
 import { restoreFirstRun } from "./actions";
@@ -12,6 +13,12 @@ import Logo from "@/components/Logo";
 export default function LoginPage() {
   const searchParams = useSP() as Record<string, string | undefined>;
   if (currentUser()) redirect("/");
+  // a teacher's phone opens with its code, not a password
+  if (teacherMode()) {
+    const t = get<{ id: number }>("SELECT id FROM users WHERE username = 'teacher'");
+    if (t) void createSession(t.id).then(() => location.replace("/"));
+    return null;
+  }
   const firstRun = get<{ c: number }>("SELECT COUNT(*) AS c FROM users")!.c === 0;
   const s = getSettings();
   return (
@@ -41,6 +48,7 @@ export default function LoginPage() {
           {searchParams.ok && <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{searchParams.ok}</div>}
           {searchParams.err && <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{searchParams.err}</div>}
           <LoginForm firstRun={firstRun} />
+          <a href="/teacher/" className="mt-4 block text-center text-sm text-brand-700 underline" data-testid="teacher-link">أنا معلم ومعي رمز من المدير</a>
         </div>
         {firstRun && (
           <div className="card mt-4 p-5">

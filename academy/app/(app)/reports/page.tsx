@@ -9,6 +9,8 @@ import { AutoSubmitSelect, ConfirmButton, SubmitButton } from "@/components/clie
 import { I } from "@/components/icons";
 import { ExcelBar } from "@/components/ExcelTools";
 import { createReport, deleteReport } from "./actions";
+import { RangePicker } from "@/components/RangePicker";
+import { circleComparison } from "@/lib/progress";
 
 export default function Reports() {
   const searchParams = useSP() as Record<string, string | undefined>;
@@ -23,7 +25,7 @@ export default function Reports() {
   else if (sp.teacher) { where.push("r.teacher_id = ?"); params.push(Number(sp.teacher)); }
   if (sp.student) { where.push("r.student_id = ?"); params.push(Number(sp.student)); }
   if (sp.attendance) { where.push("r.attendance = ?"); params.push(sp.attendance); }
-  const rows = all<{ id: number; date: string; attendance: string; lesson: string | null; memorization: string | null; revision: string | null; rating: string | null; homework: string | null; notes: string | null; student: string; student_id: number; teacher: string | null }>(
+  const rows = all<{ id: number; date: string; attendance: string; lesson: string | null; memorization: string | null; revision: string | null; mem_ayat: number | null; rev_ayat: number | null; rating: string | null; homework: string | null; notes: string | null; student: string; student_id: number; teacher: string | null }>(
     `SELECT r.*, s.name AS student, t.name AS teacher FROM session_reports r JOIN students s ON s.id = r.student_id LEFT JOIN teachers t ON t.id = r.teacher_id
       WHERE ${where.join(" AND ")} ORDER BY r.date DESC, r.id DESC LIMIT 500`, ...params);
   const students = all<{ id: number; name: string }>(
@@ -31,6 +33,8 @@ export default function Reports() {
   const teachers = isTeacher ? [] : all<{ id: number; name: string }>("SELECT id, name FROM teachers WHERE status='active' ORDER BY name");
   const counts = rows.reduce<Record<string, number>>((a, r) => ((a[r.attendance] = (a[r.attendance] ?? 0) + 1), a), {});
   const showForm = sp.new === "1";
+  const circles = circleComparison(from, to, isTeacher ? user.teacher_id ?? -1 : null);
+  const memTotal = rows.reduce((a, r) => a + (r.mem_ayat ?? 0), 0);
 
   return (
     <div>
@@ -48,8 +52,10 @@ export default function Reports() {
             <Field label="الحضور *"><select name="attendance" className="input">{Object.entries(ATTENDANCE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>
             {!isTeacher && <Field label="المعلم (يُؤخذ من ملف الطالب إن تُرك)" className="lg:col-span-2"><select name="teacher_id" className="input"><option value="">— تلقائي —</option>{teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>}
             <Field label="الدرس المُدرَّس" className="lg:col-span-2"><input name="lesson" className="input" placeholder="سورة البقرة — الآيات 1-10" /></Field>
-            <Field label="الحفظ الجديد"><input name="memorization" className="input" placeholder="صفحة 5" /></Field>
-            <Field label="المراجعة"><input name="revision" className="input" placeholder="الجزء 30" /></Field>
+            <div className="sm:col-span-2"><RangePicker prefix="mem" label="الحفظ الجديد" /></div>
+            <div className="sm:col-span-2"><RangePicker prefix="rev" label="المراجعة" /></div>
+            <Field label="ملاحظة على الحفظ (اختياري)"><input name="memorization" className="input" placeholder="تُكتب تلقائياً من السورة والآيات" /></Field>
+            <Field label="ملاحظة على المراجعة (اختياري)"><input name="revision" className="input" placeholder="مثال: الجزء 30 كاملاً" /></Field>
             <Field label="التقييم"><select name="rating" className="input"><option value="">—</option>{RATINGS.map((r) => <option key={r}>{r}</option>)}</select></Field>
             <Field label="الواجب للحصة القادمة"><input name="homework" className="input" /></Field>
             <Field label="تحديث التقدم الحالي للطالب" className="lg:col-span-2"><input name="progress" className="input" placeholder="اختياري — مثال: الجزء 26" /></Field>
@@ -69,6 +75,26 @@ export default function Reports() {
         <div className="mr-auto flex flex-wrap gap-2">{Object.entries(counts).map(([k, n]) => <span key={k} className="text-xs"><StatusBadge map={ATTENDANCE} value={k} /> <b>{n}</b></span>)}</div>
       </form>
 
+      {circles.length > 0 && (
+        <div className="card mb-4 overflow-hidden" data-testid="circle-compare">
+          <div className="flex items-center justify-between px-5 py-3"><h2 className="font-bold text-brand-900">مقارنة الحلقات في هذه الفترة</h2><span className="text-sm text-stone-500">مجموع الحفظ: <b className="text-brand-700">{memTotal}</b> آية</span></div>
+          <TableWrap><table className="table">
+            <thead><tr><th>الحلقة</th><th>الطلاب</th><th>الحصص</th><th>نسبة الحضور</th><th>آيات الحفظ</th><th>آيات المراجعة</th><th>متوسط الحفظ للطالب</th></tr></thead>
+            <tbody>{circles.map((c) => {
+              const rate = c.present + c.absent ? Math.round((c.present / (c.present + c.absent)) * 100) : null;
+              return (
+                <tr key={c.id ?? 0}>
+                  <td className="font-semibold">{c.id ? <Link href={`/circles/view?id=${c.id}`} className="link">{c.name}</Link> : c.name}</td>
+                  <td className="tabular-nums">{c.students}</td><td className="tabular-nums">{c.sessions}</td>
+                  <td className={`tabular-nums ${rate != null && rate < 70 ? "text-red-600" : ""}`}>{rate == null ? "—" : `${rate}%`}</td>
+                  <td className="tabular-nums font-bold text-brand-700">{c.mem}</td><td className="tabular-nums">{c.rev}</td>
+                  <td className="tabular-nums">{c.students ? Math.round(c.mem / c.students) : 0}</td>
+                </tr>);
+            })}</tbody>
+          </table></TableWrap>
+        </div>
+      )}
+
       <div className="card overflow-hidden">
         {rows.length === 0 ? <Empty>لا توجد تقارير في هذه الفترة</Empty> : (
           <TableWrap><table className="table">
@@ -80,7 +106,7 @@ export default function Reports() {
                 {!isTeacher && <td>{r.teacher ?? "—"}</td>}
                 <td><StatusBadge map={ATTENDANCE} value={r.attendance} /></td>
                 <td>{r.lesson ?? "—"}</td>
-                <td className="text-xs">{[r.memorization, r.revision].filter(Boolean).join(" / ") || "—"}</td>
+                <td className="text-xs">{r.memorization ? <span>{r.memorization}{r.mem_ayat ? <b className="text-brand-700"> ({r.mem_ayat} آية)</b> : null}</span> : null}{r.memorization && r.revision ? " / " : ""}{r.revision ? <span className="text-stone-500">{r.revision}{r.rev_ayat ? ` (${r.rev_ayat})` : ""}</span> : null}{!r.memorization && !r.revision ? "—" : null}</td>
                 <td>{r.rating ?? "—"}</td>
                 <td className="max-w-48 truncate text-xs text-stone-500" title={r.notes ?? ""}>{r.notes ?? ""}{r.homework ? ` · واجب: ${r.homework}` : ""}</td>
                 <td className="text-left"><form action={deleteReport.bind(null, r.id)}><ConfirmButton message="حذف التقرير؟">✕</ConfirmButton></form></td>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { all, getSettings } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { INVOICE_SELECT, type InvoiceRow } from "@/lib/finance";
-import { dateLabel, INVOICE_STATUS, money, monthLabel, shiftMonth, thisMonth, today } from "@/lib/utils";
+import { dateLabel, INVOICE_STATUS, moneyC, moneyMulti, monthLabel, shiftMonth, sumByCur, thisMonth, today } from "@/lib/utils";
 import { Badge, Empty, Field, Flash, PageHeader, StatusBadge, TableWrap } from "@/components/ui";
 import { AutoSubmitSelect, SubmitButton } from "@/components/client";
 import { I } from "@/components/icons";
@@ -15,7 +15,7 @@ export default function Invoices() {
   const searchParams = useSP() as Record<string, string | undefined>;
   requireUser("finance");
   const sp = searchParams;
-  const cur = getSettings().currency_symbol;
+  void getSettings;
   const period = sp.period ?? (sp.status === "open" ? "" : thisMonth());
   const where: string[] = [];
   const params: string[] = [];
@@ -26,7 +26,7 @@ export default function Invoices() {
   if (sp.q) { where.push("(s.name LIKE ? OR i.number LIKE ?)"); params.push(`%${sp.q}%`, `%${sp.q}%`); }
   const rows = all<InvoiceRow>(`${INVOICE_SELECT} ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY i.period DESC, s.name`, ...params);
   const live = rows.filter((r) => r.status !== "cancelled");
-  const sum = (k: "net" | "paid" | "balance") => live.reduce((a, r) => a + r[k], 0);
+  const sum = (k: "net" | "paid" | "balance") => sumByCur(live, (r) => r[k], (r) => r.currency);
   const months = Array.from({ length: 13 }, (_, i) => shiftMonth(thisMonth(), 1 - i));
   const students = all<{ id: number; name: string }>("SELECT id, name FROM students WHERE status != 'left' ORDER BY name");
 
@@ -51,8 +51,9 @@ export default function Invoices() {
             <Field label="الطالب *" className="sm:col-span-2"><select name="student_id" required className="input"><option value="">— اختر —</option>{students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
             <Field label="البيان"><input name="description" className="input" placeholder="رسوم تسجيل" /></Field>
             <Field label="الشهر"><input name="period" type="month" defaultValue={thisMonth()} className="input" /></Field>
-            <Field label={`المبلغ (${cur}) *`}><input name="amount" type="number" step="0.01" min={0.01} required className="input" /></Field>
-            <Field label={`خصم (${cur})`}><input name="discount" type="number" step="0.01" min={0} defaultValue={0} className="input" /></Field>
+            <Field label="المبلغ *"><input name="amount" type="number" step="0.01" min={0.01} required className="input" /></Field>
+            <Field label="العملة"><select name="currency" defaultValue="" className="input"><option value="">حسب عملة الطالب</option><option value="USD">دولار ($)</option><option value="SYP">ليرة سورية (ل.س)</option></select></Field>
+            <Field label="خصم"><input name="discount" type="number" step="0.01" min={0} defaultValue={0} className="input" /></Field>
             <Field label="تاريخ الإصدار"><input name="issue_date" type="date" defaultValue={today()} className="input" /></Field>
             <Field label="تاريخ الاستحقاق"><input name="due_date" type="date" className="input" /></Field>
             <div className="sm:col-span-2"><SubmitButton>إنشاء الفاتورة</SubmitButton></div>
@@ -73,8 +74,8 @@ export default function Invoices() {
       </form>
 
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
-        {[["إجمالي المطلوب", sum("net"), "text-stone-900"], ["المحصّل", sum("paid"), "text-brand-700"], ["المتبقي", sum("balance"), "text-red-600"]].map(([l, v, c]) => (
-          <div key={l as string} className="card px-4 py-3"><p className="text-xs text-stone-500">{l}</p><p className={`text-xl font-bold tabular-nums ${c}`}>{money(v as number, cur)}</p></div>
+        {([["إجمالي المطلوب", sum("net"), "text-stone-900"], ["المحصّل", sum("paid"), "text-brand-700"], ["المتبقي", sum("balance"), "text-red-600"]] as const).map(([l, v, c]) => (
+          <div key={l} className="card px-4 py-3"><p className="text-xs text-stone-500">{l}</p><p className={`text-xl font-bold tabular-nums ${c}`}>{moneyMulti(v)}</p></div>
         ))}
       </div>
 
@@ -87,9 +88,9 @@ export default function Invoices() {
                 <td><Link href={`/invoices/view?id=${i.id}`} className="link" dir="ltr">{i.number}</Link></td>
                 <td><Link href={`/students/view?id=${i.student_id}`} className="hover:underline">{i.student_name}</Link></td>
                 <td className="whitespace-nowrap">{monthLabel(i.period)}</td>
-                <td className="tabular-nums">{money(i.net, cur)}</td>
-                <td className="tabular-nums text-brand-700">{money(i.paid, cur)}</td>
-                <td className="tabular-nums font-semibold">{i.status === "cancelled" ? "—" : money(i.balance, cur)}</td>
+                <td className="tabular-nums">{moneyC(i.net, i.currency)}</td>
+                <td className="tabular-nums text-brand-700">{moneyC(i.paid, i.currency)}</td>
+                <td className="tabular-nums font-semibold">{i.status === "cancelled" ? "—" : moneyC(i.balance, i.currency)}</td>
                 <td className="whitespace-nowrap">{dateLabel(i.due_date)}</td>
                 <td>{i.overdue ? <Badge tone="red">متأخرة</Badge> : <StatusBadge map={INVOICE_STATUS} value={i.status} />}</td>
                 <td className="text-left whitespace-nowrap">{(i.status === "unpaid" || i.status === "partial") && <Link href={`/payments?new=1&invoice=${i.id}`} className="btn-ghost btn-sm">تسديد</Link>}</td>

@@ -1,7 +1,9 @@
 "use client";
-import { Suspense, useEffect, useState } from "react";
+import { Fragment, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { openAppDb } from "@/lib/db";
+import { onDbEvent } from "@/lib/sqlite";
 import { startSync } from "@/lib/sync";
+import { startShareBridge, startTeacher, subscribeTeacher, teacherChanged, teacherMode, teacherReopened, teacherStatus } from "@/lib/share";
 import { LiveRefresh, SyncBadge } from "./Sync";
 import Logo from "./Logo";
 
@@ -15,15 +17,46 @@ function Splash({ text = "جارٍ التحميل..." }: { text?: string }) {
 }
 
 /** Opens the on-device database before showing any page, and turns on offline mode. */
+/** teacher's phone: redraw when a newer copy of his circles arrives */
+function TeacherRefresh({ children }: { children: React.ReactNode }) {
+  const v = useSyncExternalStore(subscribeTeacher, () => teacherStatus.version, () => 0);
+  return <Fragment key={v}>{children}</Fragment>;
+}
+function TeacherBadge() {
+  const st = useSyncExternalStore(subscribeTeacher, () => teacherStatus.state + "|" + teacherStatus.pending, () => "");
+  const [state, pending] = st.split("|");
+  const look = state === "ok" ? ["bg-emerald-600", Number(pending) ? `${pending} بانتظار الإرسال` : "جهاز المعلم · متصل"]
+    : state === "syncing" ? ["bg-sky-600 animate-pulse", "جارٍ التحديث…"] : state === "offline" ? ["bg-amber-500", "بلا إنترنت — يُرسل لاحقاً"] : ["bg-red-600", "تعذّر الاتصال"];
+  return (
+    <span className="fixed bottom-3 left-3 z-40 flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 text-xs font-medium text-stone-700 shadow ring-1 ring-stone-200 print:hidden" data-testid="teacher-badge">
+      <span className={`size-2.5 rounded-full ${look[0]}`} />{look[1]}
+    </span>
+  );
+}
+
 export default function DbGate({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<"loading" | "ready" | string>("loading");
+  const [state, setState] = useState<"loading" | "ready" | "nodb" | string>("loading");
+  const [teacher, setTeacher] = useState(false);
   useEffect(() => {
-    openAppDb().then(() => { startSync("academy"); setState("ready"); }).catch((e) => setState(String(e?.message ?? e)));
+    // the parents' page needs no data on this device
+    if (location.pathname.startsWith("/parent")) { setState("nodb"); return; }
+    openAppDb().then(() => {
+      if (teacherMode()) {
+        setTeacher(true);
+        startTeacher();
+        onDbEvent((ev) => (ev === "changed" ? teacherChanged() : teacherReopened()));
+      } else {
+        startSync("academy");
+        startShareBridge();
+      }
+      setState("ready");
+    }).catch((e) => setState(String(e?.message ?? e)));
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
   }, []);
   if (state === "loading") return <Splash />;
+  if (state === "nodb") return <>{children}</>;
   if (state !== "ready")
     return (
       <div className="flex min-h-screen items-center justify-center p-6">
@@ -36,8 +69,7 @@ export default function DbGate({ children }: { children: React.ReactNode }) {
     );
   return (
     <Suspense fallback={<Splash />}>
-      <LiveRefresh>{children}</LiveRefresh>
-      <SyncBadge />
+      {teacher ? <><TeacherRefresh>{children}</TeacherRefresh><TeacherBadge /></> : <><LiveRefresh>{children}</LiveRefresh><SyncBadge /></>}
     </Suspense>
   );
 }

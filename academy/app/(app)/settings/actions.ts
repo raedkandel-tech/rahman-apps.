@@ -8,7 +8,7 @@ import { num, str } from "@/lib/utils";
 
 const back = (m: string, tab = ""): never => redirect(`/settings${tab ? `?tab=${tab}&` : "?"}ok=${encodeURIComponent(m)}`);
 
-const KEYS = ["academy_name", "academy_slogan", "director", "phone", "email", "whatsapp_group", "currency", "currency_symbol",
+const KEYS = ["academy_name", "academy_slogan", "director", "phone", "email", "whatsapp_group", "currency", "timezone",
   "invoice_prefix", "receipt_prefix", "certificate_prefix", "invoice_due_days", "invoice_footer", "wa_reminder"];
 
 export async function saveSettings(fd: FormData) {
