@@ -691,7 +691,7 @@ export function QuickSearch({ q, onDone }: { q: string; onDone: () => void }) {
           </button>
         ))}
         {q.trim() && !num && !suras.length && !hits.length && <p className="py-6 text-center text-sm text-stone-500">{L("لا نتائج — جرّب كلمة أخرى بدون تشكيل", "No results — try another word")}</p>}
-        {!q.trim() && <p className="py-4 text-center text-xs text-stone-400">{L("مثال: ٢٥٠ · الكهف · الجزء ١٥ · الحمد لله رب", "e.g. 250 · Kahf · 15 · الحمد لله رب")}</p>}
+        {!q.trim() && <p className="py-4 text-center text-xs text-stone-400">{L("مثال: 250 · الكهف · الجزء 15 · الحمد لله رب", "e.g. 250 · Kahf · 15 · الحمد لله رب")}</p>}
       </div>
     </div>
   );
@@ -772,7 +772,7 @@ function GotoForm({ page, onDone }: { page: number; onDone: () => void }) {
   return (
     <div className="space-y-4" data-testid="goto-form">
       <div>
-        <div className="mb-1 text-sm font-bold text-stone-600">{L("رقم الصفحة (١–٦٠٤)", "Page number (1–604)")}</div>
+        <div className="mb-1 text-sm font-bold text-stone-600">{L("رقم الصفحة (1–604)", "Page number (1–604)")}</div>
         <div className="flex gap-2">
           <input type="number" inputMode="numeric" min={1} max={604} value={p} onChange={(e) => setP(e.target.value)} className="min-w-0 flex-1 rounded-2xl bg-stone-50 px-4 py-3 text-center text-lg ring-1 ring-stone-200 outline-none focus:ring-brand-500" data-testid="goto-page" />
           <button className="btn-primary" disabled={!(+p >= 1 && +p <= 604)} onClick={() => to(`#/read/${Math.round(+p)}`)}>

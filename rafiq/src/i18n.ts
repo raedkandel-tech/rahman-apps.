@@ -10,7 +10,7 @@ export const LANG: Lang = (() => {
 })();
 export const EN = LANG === "en";
 export const L = (a: string, e: string) => (EN ? e : a);
-export const LOCALE = EN ? "en-GB" : "ar-SY-u-nu-arab";
+export const LOCALE = EN ? "en-GB" : "ar-SY-u-nu-latn";
 export function setLang(l: Lang) {
   localStorage.setItem("rafiq:lang", l);
   location.reload();
@@ -21,4 +21,4 @@ export function applyLang() {
   document.documentElement.dir = EN ? "ltr" : "rtl";
   document.documentElement.classList.toggle("en", EN);
 }
-export const PCT = EN ? "%" : "٪";
+export const PCT = EN ? "%" : "%";

@@ -138,7 +138,7 @@ export function SearchPage() {
       <TopBar title={L("البحث في القرآن", "Search the Quran")} onBack={() => back("#/index")} />
       <div className="px-4">
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("اكتب كلمة أو أكثر (بدون تشكيل)", "Type Arabic words (no diacritics needed)")} className="mb-2 w-full rounded-2xl bg-white px-4 py-3 ring-1 ring-stone-200 outline-none focus:ring-brand-500" />
-        {q && <p className="mb-3 text-xs text-stone-500">{res.length >= 150 ? L("أكثر من ١٥٠ نتيجة — أضف كلمة أخرى", "More than 150 results — add a word") : L(`${ar(res.length)} نتيجة`, `${res.length} results`)}</p>}
+        {q && <p className="mb-3 text-xs text-stone-500">{res.length >= 150 ? L("أكثر من 150 نتيجة — أضف كلمة أخرى", "More than 150 results — add a word") : L(`${ar(res.length)} نتيجة`, `${res.length} results`)}</p>}
         <div className="space-y-3">
           {res.map((a) => (
             <button key={a} onClick={() => go(`#/read/${pageOf(a)}/${a}`)} className="card block w-full p-4 text-start">

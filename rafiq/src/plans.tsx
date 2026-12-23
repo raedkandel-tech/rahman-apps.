@@ -280,7 +280,7 @@ function PlanView({ plan }: { plan: HifzPlan }) {
             ))}
           </div>
           <div className="space-y-2 p-4 pt-0">
-            <p className="text-xs leading-6 text-stone-500">{L("١. استمع إليها مكرَّرة حتى تألفها. ٢. اقرأها نظراً. ٣. سمِّعها غيباً، فإذا نجحت بنسبة ٨٠٪ فأكثر انتقلت الخطة إلى ما بعدها.", "1. Listen to it repeated until it is familiar. 2. Read it from the page. 3. Recite it from memory; at 80% or more the plan moves on.")}</p>
+            <p className="text-xs leading-6 text-stone-500">{L("1. استمع إليها مكرَّرة حتى تألفها. 2. اقرأها نظراً. 3. سمِّعها غيباً، فإذا نجحت بنسبة 80% فأكثر انتقلت الخطة إلى ما بعدها.", "1. Listen to it repeated until it is familiar. 2. Read it from the page. 3. Recite it from memory; at 80% or more the plan moves on.")}</p>
             <div className="grid grid-cols-2 gap-2">
               {playing >= 0 ? (
                 <button

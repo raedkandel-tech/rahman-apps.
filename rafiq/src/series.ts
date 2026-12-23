@@ -40,7 +40,7 @@ export function startSeries(pool: number[], n: number, count: number, label: str
 export function seriesActive(): string {
   const s = read();
   if (!s) return "";
-  const ar = (x: number) => String(x).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]);
+  const ar = (x: number) => String(x).replace(/\d/g, (d) => "0123456789"[+d]);
   return L(`السؤال ${ar(s.ids.length + 1)} من ${ar(s.n)} · ${s.label}`, `Question ${s.ids.length + 1} of ${s.n} · ${s.label}`);
 }
 /** after a question: the next one, or the summary */

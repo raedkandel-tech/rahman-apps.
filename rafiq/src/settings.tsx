@@ -80,7 +80,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
         </button>
         <button onClick={() => go("#/read/1")} className="relative w-[82%] shrink-0 snap-start overflow-hidden rounded-3xl bg-gradient-to-l from-sky-50 to-sky-100 p-5 text-start ring-1 ring-sky-100">
           <div className="text-lg font-bold text-stone-900">{L("التفاسير والتراجم", "Tafsir & translations")}</div>
-          <p className="mt-1 text-sm leading-6 text-stone-600">{L("اضغط مطوّلاً على أي آية في المصحف: ٩ تفاسير و١٢ ترجمة.", "Press and hold any ayah in the mushaf: 9 tafsirs and 12 translations.")}</p>
+          <p className="mt-1 text-sm leading-6 text-stone-600">{L("اضغط مطوّلاً على أي آية في المصحف: 9 تفاسير و12 ترجمة.", "Press and hold any ayah in the mushaf: 9 tafsirs and 12 translations.")}</p>
           <span className="mt-3 inline-block rounded-full bg-white px-5 py-2 text-sm font-bold text-sky-800">{L("افتح المصحف", "Open the mushaf")}</span>
           <Icon name="book" className="absolute -bottom-3 -left-3 size-24 text-sky-300/70" />
         </button>
@@ -140,7 +140,7 @@ function SubPage({ sub }: { sub: Sub }) {
       <>
         <div className="divide-y divide-stone-100 rounded-3xl bg-white px-4 ring-1 ring-stone-200/70">
           <Toggle on={s.sound} onChange={(v) => setSetting("sound", v)} label={L("الجرس والتنبيهات الصوتية", "Bell and sounds")} sub={L("جرس عند بدء القراءة، وصوت عند الخطأ", "A bell when you start, a sound on a mistake")} />
-          <Toggle on={s.record} onChange={(v) => setSetting("record", v)} label={L("تسجيل تلاوتي", "Record my recitation")} sub={L("تسمعها بعد التسميع (آخر ١٥ تلاوة، على جهازك فقط)", "Listen to it afterwards (last 15, on this device only)")} />
+          <Toggle on={s.record} onChange={(v) => setSetting("record", v)} label={L("تسجيل تلاوتي", "Record my recitation")} sub={L("تسمعها بعد التسميع (آخر 15 تلاوة، على جهازك فقط)", "Listen to it afterwards (last 15, on this device only)")} />
           <Toggle on={s.vibrate} onChange={(v) => setSetting("vibrate", v)} label={L("الاهتزاز عند الخطأ", "Vibrate on a mistake")} sub={L("على الأندرويد", "On Android")} />
           <Toggle on={s.stopOnError} onChange={(v) => setSetting("stopOnError", v)} label={L("التوقف عند كل خطأ", "Stop at every mistake")} />
           <Toggle on={s.firstWord} onChange={(v) => setSetting("firstWord", v)} label={L("إظهار أول كلمة من كل آية", "Show the first word of each ayah")} />
@@ -276,7 +276,7 @@ function SubPage({ sub }: { sub: Sub }) {
     <div className="space-y-2 rounded-3xl bg-white p-4 text-xs leading-6 text-stone-600 ring-1 ring-stone-200/70">
       <p>
         {L(
-          "نص المصحف: الرسم العثماني برواية حفص عن عاصم من مجمع الملك فهد لطباعة المصحف الشريف، وقد طوبق حرفاً حرفاً مع نسخة المجمع في جميع الآيات (٦٢٣٦ آية).",
+          "نص المصحف: الرسم العثماني برواية حفص عن عاصم من مجمع الملك فهد لطباعة المصحف الشريف، وقد طوبق حرفاً حرفاً مع نسخة المجمع في جميع الآيات (6236 آية).",
           "Quran text: the Uthmani script, Hafs from Asim, from the King Fahd Complex for the Printing of the Holy Quran, checked letter by letter against the Complex's copy in all 6236 ayat.",
         )}
       </p>
@@ -290,7 +290,7 @@ function SubPage({ sub }: { sub: Sub }) {
       <p className="!mt-4 rounded-2xl bg-brand-50 p-3 text-center text-sm leading-7 font-bold text-brand-800" data-testid="author">
         {L("صُمِّم هذا التطبيق وأُنشئ بواسطة رائد قنديل، خدمةً لكتاب الله وأهله. نسأل الله أن يتقبّله وينفع به.", "Designed and made by Raed Kandel, in service of the Book of Allah and its people. May Allah accept it and make it beneficial.")}
       </p>
-      <p className="text-stone-400">{L("رفيق الحفظ — الإصدار ٢٫٢", "Rafiq al-Hifz — version 2.2")} · {ar(Q().ayat.length)} {L("آية", "ayat")}</p>
+      <p className="text-stone-400">{L("رفيق الحفظ — الإصدار 2.2", "Rafiq al-Hifz — version 2.2")} · {ar(Q().ayat.length)} {L("آية", "ayat")}</p>
     </div>
   );
 }

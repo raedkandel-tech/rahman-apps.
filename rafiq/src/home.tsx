@@ -44,7 +44,7 @@ export function HomePage() {
   const por = st.plan ? planPortion(st.plan) : null;
   const planDoneToday = !!st.plan && st.sessions.some((s) => s.at >= today && s.variant === "hide" && st.plan && planIndex(st.plan, s.to) >= 0 && planIndex(st.plan, s.to) < st.plan.done);
   const da = dailyAyah();
-  const hijri = new Date().toLocaleDateString(EN ? "en-GB-u-ca-islamic-umalqura" : "ar-SY-u-ca-islamic-umalqura-nu-arab", { day: "numeric", month: "long", year: "numeric" });
+  const hijri = new Date().toLocaleDateString(EN ? "en-GB-u-ca-islamic-umalqura" : "ar-SY-u-ca-islamic-umalqura-nu-latn", { day: "numeric", month: "long", year: "numeric" });
   const greg = new Date().toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" });
 
   // today's three tasks, like a teacher's daily plan
@@ -321,7 +321,7 @@ export function HifzPage({ juz: j0 }: { juz?: number }) {
     <div className="pb-28">
       <TopBar
         title={L("حفظي ومراجعتي", "My hifz and review")}
-        sub={L(`${ar(mem.length)} صفحة محفوظة من ٦٠٤`, `${mem.length} of 604 pages memorized`)}
+        sub={L(`${ar(mem.length)} صفحة محفوظة من 604`, `${mem.length} of 604 pages memorized`)}
         right={
           <button onClick={() => setPick(true)} className="chip bg-brand-700 text-white ring-brand-700" data-testid="add-hifz">
             {L("+ سور", "+ Suras")}
@@ -352,7 +352,7 @@ export function HifzPage({ juz: j0 }: { juz?: number }) {
             <div className="h-full rounded-full bg-gradient-to-l from-brand-600 to-gold-500" style={{ width: `${(mem.length / 604) * 100}%` }} />
           </div>
           <p className="mt-3 text-xs leading-6 text-stone-500">
-            {L(`لكل صفحة موعد مراجعة خاص بها: كلما سمّعتها متقنة (٩٠٪ فأكثر) تباعد موعدها (يوم، ثم ٣ أيام، ثم أسبوع فأكثر)، وإذا ضعفت (أقل من ٧٥٪) عادت في اليوم التالي. لا يزيد ما يُعرض عليك على ${ar(perDay)} صفحات جديدة في اليوم.`, `Each page has its own review date: recited well (90%+) it moves further (1 day, 3 days, a week and more); weak (under 75%) it comes back tomorrow. At most ${perDay} new pages a day.`)}
+            {L(`لكل صفحة موعد مراجعة خاص بها: كلما سمّعتها متقنة (90% فأكثر) تباعد موعدها (يوم، ثم 3 أيام، ثم أسبوع فأكثر)، وإذا ضعفت (أقل من 75%) عادت في اليوم التالي. لا يزيد ما يُعرض عليك على ${ar(perDay)} صفحات جديدة في اليوم.`, `Each page has its own review date: recited well (90%+) it moves further (1 day, 3 days, a week and more); weak (under 75%) it comes back tomorrow. At most ${perDay} new pages a day.`)}
           </p>
           <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-stone-500">
             <Legend c="bg-brand-600" t={L("متقنة", "Strong")} />
@@ -402,7 +402,7 @@ export function HifzPage({ juz: j0 }: { juz?: number }) {
           <div className="space-y-3">
             {r?.mem && (
               <div className="rounded-2xl bg-stone-50 p-3 text-sm text-stone-600">
-                {r.last ? L(`آخر تسميع ${fmtDate(r.last)} بنتيجة ${ar(r.score)}٪ · `, `Last recited ${fmtDate(r.last)} at ${r.score}% · `) : L("لم تُسمَّع بعد · ", "Not recited yet · ")}
+                {r.last ? L(`آخر تسميع ${fmtDate(r.last)} بنتيجة ${ar(r.score)}% · `, `Last recited ${fmtDate(r.last)} at ${r.score}% · `) : L("لم تُسمَّع بعد · ", "Not recited yet · ")}
                 {L("المراجعة", "Review")} {isPageDue(r) ? L("اليوم", "today") : fmtDate(r.due)}
               </div>
             )}

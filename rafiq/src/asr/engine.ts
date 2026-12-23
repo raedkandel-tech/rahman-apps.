@@ -5,8 +5,8 @@ import type { ListenError, ListenState } from "../listen";
 
 export type ModelId = "rafiq-quran-asr-tiny" | "rafiq-quran-asr";
 export const MODELS: { id: ModelId; name: string; size: string; note: string }[] = [
-  { id: "rafiq-quran-asr-tiny", name: "سريع", size: "٦٤ م.ب", note: "أسرع استجابة، ويناسب أغلب الهواتف" },
-  { id: "rafiq-quran-asr", name: "دقيق", size: "١٠٦ م.ب", note: "أدقّ في السماع، ويحتاج هاتفاً حديثاً" },
+  { id: "rafiq-quran-asr-tiny", name: "سريع", size: "64 م.ب", note: "أسرع استجابة، ويناسب أغلب الهواتف" },
+  { id: "rafiq-quran-asr", name: "دقيق", size: "106 م.ب", note: "أدقّ في السماع، ويحتاج هاتفاً حديثاً" },
 ];
 
 /** the one listening engine of the app (chosen for the best accuracy that still answers quickly on a phone) */

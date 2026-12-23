@@ -37,18 +37,18 @@ const memPages = (st: State) => Object.entries(st.pages).filter(([, r]) => r.mem
 type Badge = { id: string; name: string; desc: string; icon: string; test: (st: State) => boolean };
 export const BADGES: Badge[] = [
   { id: "first", name: L("البداية المباركة", "A blessed start"), desc: L("أول تسميع", "First recitation"), icon: "mic", test: (s) => s.sessions.length >= 1 },
-  { id: "perfect", name: L("تسميع متقن", "Flawless"), desc: L("تسميع ٢٠ كلمة فأكثر بلا خطأ ولا تلميح", "20+ words with no mistake or hint"), icon: "check", test: (s) => s.sessions.some((x) => x.total >= 20 && x.ok === x.total) },
-  { id: "streak3", name: L("ثلاثة أيام", "Three days"), desc: L("تسميع ٣ أيام متتالية", "Recite 3 days in a row"), icon: "flame", test: (s) => longestStreak(s.sessions) >= 3 },
-  { id: "streak7", name: L("أسبوع كامل", "A full week"), desc: L("تسميع ٧ أيام متتالية", "Recite 7 days in a row"), icon: "flame", test: (s) => longestStreak(s.sessions) >= 7 },
-  { id: "streak30", name: L("شهر من المواظبة", "A steady month"), desc: L("تسميع ٣٠ يوماً متتالية", "Recite 30 days in a row"), icon: "flame", test: (s) => longestStreak(s.sessions) >= 30 },
-  { id: "pages10", name: L("عشر صفحات", "Ten pages"), desc: L("١٠ صفحات محفوظة", "10 pages memorized"), icon: "book", test: (s) => memPages(s).length >= 10 },
+  { id: "perfect", name: L("تسميع متقن", "Flawless"), desc: L("تسميع 20 كلمة فأكثر بلا خطأ ولا تلميح", "20+ words with no mistake or hint"), icon: "check", test: (s) => s.sessions.some((x) => x.total >= 20 && x.ok === x.total) },
+  { id: "streak3", name: L("ثلاثة أيام", "Three days"), desc: L("تسميع 3 أيام متتالية", "Recite 3 days in a row"), icon: "flame", test: (s) => longestStreak(s.sessions) >= 3 },
+  { id: "streak7", name: L("أسبوع كامل", "A full week"), desc: L("تسميع 7 أيام متتالية", "Recite 7 days in a row"), icon: "flame", test: (s) => longestStreak(s.sessions) >= 7 },
+  { id: "streak30", name: L("شهر من المواظبة", "A steady month"), desc: L("تسميع 30 يوماً متتالية", "Recite 30 days in a row"), icon: "flame", test: (s) => longestStreak(s.sessions) >= 30 },
+  { id: "pages10", name: L("عشر صفحات", "Ten pages"), desc: L("10 صفحات محفوظة", "10 pages memorized"), icon: "book", test: (s) => memPages(s).length >= 10 },
   { id: "juz", name: L("جزء كامل", "A whole juz"), desc: L("حفظ جزء كامل", "Memorize a whole juz"), icon: "star", test: (s) => Array.from({ length: 30 }, (_, j) => j + 1).some((j) => juzPages(j).every((p) => s.pages[p]?.mem)) },
-  { id: "pages100", name: L("مئة صفحة", "A hundred pages"), desc: L("١٠٠ صفحة محفوظة", "100 pages memorized"), icon: "book", test: (s) => memPages(s).length >= 100 },
-  { id: "half", name: L("نصف القرآن", "Half the Quran"), desc: L("٣٠٢ صفحة محفوظة", "302 pages memorized"), icon: "star", test: (s) => memPages(s).length >= 302 },
-  { id: "khatm", name: L("خاتم القرآن", "The whole Quran"), desc: L("حفظ المصحف كاملاً ٦٠٤ صفحات", "All 604 pages memorized"), icon: "star", test: (s) => memPages(s).length >= 604 },
-  { id: "test10", name: L("مختبَر", "Tested"), desc: L("١٠ أسئلة في «اختبرني»", "10 questions in «Test me»"), icon: "bulb", test: (s) => s.sessions.filter((x) => x.variant === "test").length >= 10 },
-  { id: "s100", name: L("مئة تسميع", "A hundred recitations"), desc: L("١٠٠ جلسة تسميع", "100 recitation sessions"), icon: "repeat", test: (s) => s.sessions.length >= 100 },
-  { id: "hours10", name: L("عشر ساعات", "Ten hours"), desc: L("١٠ ساعات من التسميع", "10 hours of recitation"), icon: "clock", test: (s) => s.sessions.reduce((n, x) => n + x.secs, 0) >= 36000 },
+  { id: "pages100", name: L("مئة صفحة", "A hundred pages"), desc: L("100 صفحة محفوظة", "100 pages memorized"), icon: "book", test: (s) => memPages(s).length >= 100 },
+  { id: "half", name: L("نصف القرآن", "Half the Quran"), desc: L("302 صفحة محفوظة", "302 pages memorized"), icon: "star", test: (s) => memPages(s).length >= 302 },
+  { id: "khatm", name: L("خاتم القرآن", "The whole Quran"), desc: L("حفظ المصحف كاملاً 604 صفحات", "All 604 pages memorized"), icon: "star", test: (s) => memPages(s).length >= 604 },
+  { id: "test10", name: L("مختبَر", "Tested"), desc: L("10 أسئلة في «اختبرني»", "10 questions in «Test me»"), icon: "bulb", test: (s) => s.sessions.filter((x) => x.variant === "test").length >= 10 },
+  { id: "s100", name: L("مئة تسميع", "A hundred recitations"), desc: L("100 جلسة تسميع", "100 recitation sessions"), icon: "repeat", test: (s) => s.sessions.length >= 100 },
+  { id: "hours10", name: L("عشر ساعات", "Ten hours"), desc: L("10 ساعات من التسميع", "10 hours of recitation"), icon: "clock", test: (s) => s.sessions.reduce((n, x) => n + x.secs, 0) >= 36000 },
 ];
 
 /** award new achievements (call after each change of sessions or pages) */
@@ -130,10 +130,10 @@ export function StatsPage() {
           <Box label={L("جلسات التسميع", "Sessions")} value={ar(ss.length)} />
           <Box label={L("وقت التسميع", "Time reciting")} value={secs >= 3600 ? L(`${ar((secs / 3600).toFixed(1))} ساعة`, `${(secs / 3600).toFixed(1)} h`) : fmtMins(secs)} />
           <Box label={L("آيات سمّعتها", "Ayat recited")} value={ar(ayat)} />
-          <Box label={L("دقة التسميع", "Accuracy")} value={`${ar(acc)}٪`} />
+          <Box label={L("دقة التسميع", "Accuracy")} value={`${ar(acc)}%`} />
         </div>
         <div className="card p-4">
-          <div className="mb-3 font-bold text-brand-900">{L("آخر ٧ أيام (آيات)", "Last 7 days (ayat)")}</div>
+          <div className="mb-3 font-bold text-brand-900">{L("آخر 7 أيام (آيات)", "Last 7 days (ayat)")}</div>
           <div className="flex h-32 items-end gap-2">
             {week.map((w) => (
               <div key={w.d} className="flex flex-1 flex-col items-center gap-1">

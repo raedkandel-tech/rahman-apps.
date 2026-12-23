@@ -35,8 +35,8 @@ export function loadQuran(): Promise<QuranData> {
 export const Q = () => data!;
 
 const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
-/** a number for the interface: Arabic-Indic digits in Arabic, Western digits in English */
-export const ar = (n: number | string) => (EN ? String(n) : String(n).replace(/\d/g, (d) => AR_DIGITS[+d]));
+/** a number for the interface: always Western (Arabic) digits 0–9 */
+export const ar = (n: number | string) => String(n);
 /** a number in Arabic-Indic digits (ayah marks inside the Quran text) */
 export const arQ = (n: number | string) => String(n).replace(/\d/g, (d) => AR_DIGITS[+d]);
 

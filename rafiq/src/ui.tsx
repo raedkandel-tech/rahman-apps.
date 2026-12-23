@@ -270,5 +270,5 @@ export function Ring({ pct, size = 64, stroke = 7, children }: { pct: number; si
   );
 }
 
-export const fmtDate = (t: number) => new Date(t).toLocaleDateString("ar-SY-u-nu-arab", { day: "numeric", month: "long" });
+export const fmtDate = (t: number) => new Date(t).toLocaleDateString("ar-SY-u-nu-latn", { day: "numeric", month: "long" });
 export const fmtMins = (secs: number) => (secs < 60 ? `${ar(secs)} ${L("ث", "s")}` : `${ar(Math.round(secs / 60))} ${L("د", "min")}`);
