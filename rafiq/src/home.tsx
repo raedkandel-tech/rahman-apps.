@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { Q, ar, ayahNo, juzPages, pageLabel, pageOf, pageRange, suraLen, suraName, suraOf } from "./quran";
-import { getState, setMemorized, setPagesMemorized, setState, startOfDay, useStore, type Session } from "./store";
+import { Q, ar, ayahIndex, ayahNo, juzPages, pageLabel, pageOf, pageRange, suraLen, suraName, suraOf } from "./quran";
+import { DAY, getState, khatmaToday, planIndex, planPortion, setMemorized, setPagesMemorized, setState, startOfDay, useStore, type Session } from "./store";
+import { TafsirSheet, shareAyah } from "./reader";
 import { duePages } from "./srs";
 import { startSeries } from "./series";
 import { streakOf } from "./progress";
 import { Icon, Ring, Sheet, TopBar, fmtDate, fmtMins, go } from "./ui";
 import { Empty } from "./mushaf";
 
-const DAY = 86400000;
 const pctOf = (s: Session) => (s.total ? Math.round((s.ok / s.total) * 100) : 0);
 const ayatOf = (s: Session) => s.to - s.from + 1;
 
@@ -16,8 +16,19 @@ export function reviewQueue() {
   return duePages(getState().pages);
 }
 
+/** well-known ayat for "ayah of the day" (sura, ayah) — the text itself comes from the verified mushaf data */
+const DAILY: [number, number][] = [
+  [2, 255], [2, 286], [3, 8], [3, 190], [13, 28], [2, 152], [2, 186], [39, 53], [94, 5], [65, 3], [20, 114], [17, 9], [29, 69], [2, 201], [3, 139],
+  [14, 7], [16, 97], [33, 41], [40, 60], [73, 4], [54, 17], [25, 74], [59, 21], [38, 29], [47, 24], [2, 45], [2, 153], [3, 200], [8, 2], [57, 16],
+];
+export const dailyAyah = (t = Date.now()) => {
+  const [s, n] = DAILY[Math.floor(startOfDay(t) / DAY) % DAILY.length];
+  return ayahIndex(s - 1, n);
+};
+
 export function HomePage() {
   const st = useStore((s) => s);
+  const [tafsir, setTafsir] = useState<number | null>(null);
   const today = startOfDay();
   const todayAyat = st.sessions.filter((s) => s.at >= today).reduce((n, s) => n + ayatOf(s), 0);
   const goal = st.settings.dailyGoal;
@@ -27,127 +38,172 @@ export function HomePage() {
   const last = st.sessions.find((s) => s.variant !== "test");
   const nextFrom = last && ayahNo(last.to) < suraLen(last.sura) ? ayahNo(last.to) + 1 : null;
   const hour = new Date().getHours();
-  const hello = hour < 12 ? "صباح الخير" : "مساء الخير";
-  const badges = Object.keys(st.badges).length;
+  const hello = hour < 5 ? "طابت ليلتك" : hour < 12 ? "صباح الخير" : hour < 18 ? "طاب يومك" : "مساء الخير";
+  const streak = streakOf(st.sessions);
+  const readToday = st.reads?.[today]?.length ?? 0;
+  const kt = st.khatma ? khatmaToday(st.khatma) : null;
+  const por = st.plan ? planPortion(st.plan) : null;
+  const planDoneToday = !!st.plan && st.sessions.some((s) => s.at >= today && s.variant === "hide" && st.plan && planIndex(st.plan, s.to) >= 0 && planIndex(st.plan, s.to) < st.plan.done);
+  const da = dailyAyah();
+  const hijri = new Date().toLocaleDateString("ar-SY-u-ca-islamic-umalqura-nu-arab", { day: "numeric", month: "long", year: "numeric" });
+  const greg = new Date().toLocaleDateString("ar-SY-u-nu-arab", { weekday: "long", day: "numeric", month: "long" });
+
+  // today's tasks, like a teacher's daily plan
+  const tasks: { icon: string; tone: string; title: string; sub: string; done: boolean; act: string; href: string; testid?: string }[] = [
+    due.length
+      ? { icon: "repeat", tone: "bg-gold-50 text-gold-700", title: "مراجعة المحفوظ", sub: `${ar(due.length)} ${due.length <= 10 && due.length > 2 ? "صفحات" : "صفحة"} مستحقة اليوم${doneToday ? ` · أنجزت ${ar(doneToday)}` : ""}`, done: false, act: "ابدأ", href: `#/rp/${due[0]}/voice`, testid: "start-review" }
+      : { icon: "repeat", tone: "bg-gold-50 text-gold-700", title: "مراجعة المحفوظ", sub: memCount ? (doneToday ? `أنجزت ${ar(doneToday)} صفحة اليوم` : "لا مراجعة مستحقة اليوم") : "علّم ما تحفظه ليذكّرك بمراجعته", done: memCount > 0, act: memCount ? "حفظي" : "أضف", href: "#/hifz" },
+    por
+      ? { icon: "target", tone: "bg-brand-50 text-brand-700", title: "حفظ جديد", sub: `سورة ${suraName(suraOf(por[0]))} ${ar(ayahNo(por[0]))}–${ar(ayahNo(por[1]))}`, done: planDoneToday, act: planDoneToday ? "المزيد" : "احفظ", href: "#/plan", testid: "go-plan" }
+      : { icon: "target", tone: "bg-brand-50 text-brand-700", title: "خطة حفظ", sub: st.plan ? `أتممت ${st.plan.label}` : "آيات جديدة كل يوم بالترتيب", done: !!st.plan, act: st.plan ? "عرض" : "أنشئ", href: "#/plan", testid: "go-plan" },
+    kt
+      ? { icon: "book", tone: "bg-sky-50 text-sky-700", title: "وِرد التلاوة", sub: kt.done ? "أتممت وِرد اليوم" : `ص ${ar(kt.from)}–${ar(kt.to)} · بقي ${ar(kt.left)} صفحة`, done: kt.done, act: kt.done ? "اقرأ" : "اقرأ", href: kt.done ? "#/khatma" : `#/read/${st.khatma!.pos}`, testid: "go-khatma" }
+      : { icon: "book", tone: "bg-sky-50 text-sky-700", title: "ختمة القراءة", sub: readToday ? `قرأت ${ar(readToday)} صفحة اليوم` : "اختم القرآن في مدة تختارها", done: false, act: "ابدأ", href: "#/khatma", testid: "go-khatma" },
+  ];
+  const doneN = tasks.filter((t) => t.done).length;
+
   return (
     <div className="pb-28">
-      <div className="pattern-bg rounded-b-[2rem] px-5 pt-[max(env(safe-area-inset-top),18px)] pb-6 text-white shadow-lg">
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-sm text-gold-100/80">
+      <div className="pattern-bg relative overflow-hidden rounded-b-[2.25rem] px-5 pt-[max(env(safe-area-inset-top),16px)] pb-14 text-white shadow-lg">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-[13px] text-gold-100/80">
               {hello}
               {st.settings.name ? `، ${st.settings.name}` : ""}
             </div>
-            <h1 className="mt-0.5 text-2xl font-bold">رفيق الحفظ</h1>
-            <div className="text-xs text-white/70">القرآن الكريم برواية حفص عن عاصم</div>
+            <h1 className="mt-0.5 text-[26px] font-bold leading-tight">رفيق الحفظ</h1>
+            <div className="mt-1 text-xs text-white/70">
+              {greg} · {hijri}
+            </div>
           </div>
-          <span className="text-gold-300">
-            <Ring pct={todayAyat / Math.max(1, goal)} size={74} stroke={7}>
-              <span className="text-center leading-tight">
-                <span className="block text-lg font-bold text-white">{ar(todayAyat)}</span>
-                <span className="block text-[10px] text-white/70">من {ar(goal)} آية</span>
-              </span>
-            </Ring>
-          </span>
-        </div>
-        <WeekDots sessions={st.sessions} />
-        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-          <Stat label="أيام متتالية" value={ar(streakOf(st.sessions))} icon="flame" />
-          <Stat label="صفحات محفوظة" value={ar(memCount)} icon="book" />
-          <Stat label="إنجازات" value={ar(badges)} icon="star" />
-        </div>
-      </div>
-
-      <div className="-mt-4 space-y-4 px-4">
-        {due.length > 0 ? (
-          <button onClick={() => go(`#/rp/${due[0]}/voice`)} className="btn-gold w-full !min-h-14 text-lg" data-testid="start-review">
-            <Icon name="repeat" />
-            ابدأ مراجعة اليوم ({ar(due.length)} {due.length === 1 ? "صفحة" : due.length === 2 ? "صفحتان" : due.length <= 10 ? "صفحات" : "صفحة"})
-          </button>
-        ) : (
-          <button onClick={() => go("#/setup")} className="btn-gold w-full !min-h-14 text-lg" data-testid="new-recite">
-            <Icon name="mic" />
-            تسميع جديد
-          </button>
-        )}
-        <div className="grid grid-cols-2 gap-3">
-          {due.length > 0 && <HomeTile onClick={() => go("#/setup")} icon="mic" tone="bg-brand-50 text-brand-700" label="تسميع جديد" testid="new-recite" />}
-          <HomeTile onClick={() => go("#/test")} icon="bulb" tone="bg-gold-50 text-gold-700" label="اختبرني" testid="go-test" />
-          <HomeTile onClick={() => go("#/weak")} icon="repeat" tone="bg-rose-50 text-rose-600" label="مواضع أخطائي" />
-          <HomeTile onClick={() => go("#/stats")} icon="list" tone="bg-sky-50 text-sky-700" label="إحصائياتي" />
-          <HomeTile onClick={() => go("#/badges")} icon="star" tone="bg-amber-50 text-amber-600" label="إنجازاتي" />
-          <HomeTile onClick={() => go("#/school")} icon="share" tone="bg-emerald-50 text-emerald-700" label="مع شيخي" testid="go-school" />
-        </div>
-
-        {last && nextFrom && (
-          <button onClick={() => go(`#/setup/${last.sura}/${nextFrom}`)} className="card flex w-full items-center gap-3 p-4 text-start">
-            <span className="grid size-11 place-items-center rounded-2xl bg-brand-50 text-brand-700">
-              <Icon name="repeat" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="font-bold">تابع الحفظ</div>
-              <div className="truncate text-sm text-stone-500">
-                سورة {suraName(last.sura)} من الآية {ar(nextFrom)}
-              </div>
-            </div>
-            <Icon name="next" className="size-5 text-stone-400" />
-          </button>
-        )}
-
-        {st.lastRead && (
-          <button onClick={() => go(`#/read/${st.lastRead!.page}/${st.lastRead!.ayah}`)} className="card flex w-full items-center gap-3 p-4 text-start">
-            <span className="grid size-11 place-items-center rounded-2xl bg-gold-50 text-gold-700">
-              <Icon name="book" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="font-bold">متابعة القراءة</div>
-              <div className="truncate text-sm text-stone-500">
-                سورة {suraName(suraOf(st.lastRead.ayah))} · الصفحة {ar(st.lastRead.page)}
-              </div>
-            </div>
-            <Icon name="next" className="size-5 text-stone-400" />
-          </button>
-        )}
-
-        <section>
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-bold text-brand-900">مراجعة اليوم {doneToday > 0 && <span className="text-sm font-normal text-brand-600">· أنجزت {ar(doneToday)}</span>}</h2>
-            <button onClick={() => go("#/hifz")} className="text-sm font-bold text-brand-700">
-              حفظي
+          <div className="flex shrink-0 items-center gap-2">
+            <button onClick={() => go("#/stats")} className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-sm font-bold ring-1 ring-white/15" aria-label="الأيام المتتالية">
+              <Icon name="flame" className="size-4 text-gold-300" />
+              {ar(streak)}
+            </button>
+            <button onClick={() => go("#/settings")} className="grid size-9 place-items-center rounded-full bg-white/10 ring-1 ring-white/15" aria-label="الإعدادات">
+              <Icon name="gear" className="size-5" />
             </button>
           </div>
-          {due.length ? (
-            <div className="card divide-y divide-stone-100" data-testid="due-list">
-              {due.slice(0, 8).map((p) => {
-                const r = st.pages[p];
-                return (
-                  <div key={p} className="flex items-center gap-3 px-4 py-3">
-                    <PageBadge p={p} score={r.score} />
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-bold">{pageLabel(p)}</div>
-                      <div className="text-xs text-stone-500">{r.last ? `آخر تسميع ${fmtDate(r.last)} · ${ar(r.score)}٪` : "لم تُسمَّع بعد"}</div>
-                    </div>
-                    <button onClick={() => go(`#/rp/${p}/voice`)} className="chip bg-brand-700 text-white ring-brand-700">
-                      سمِّع
-                    </button>
-                  </div>
-                );
-              })}
-              {due.length > 8 && <div className="px-4 py-2 text-center text-xs text-stone-500">و{ar(due.length - 8)} صفحات أخرى</div>}
+        </div>
+        <WeekDots sessions={st.sessions} />
+      </div>
+
+      <div className="relative z-10 -mt-10 space-y-5 px-4">
+        {/* today's goals */}
+        <section className="card overflow-hidden" data-testid="today">
+          <div className="flex items-center gap-4 border-b border-stone-100 p-4">
+            <span className="text-brand-600">
+              <Ring pct={todayAyat / Math.max(1, goal)} size={64} stroke={7}>
+                <span className="text-center leading-tight">
+                  <span className="block text-base font-bold text-stone-800">{ar(todayAyat)}</span>
+                  <span className="block text-[9px] text-stone-500">/{ar(goal)} آية</span>
+                </span>
+              </Ring>
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="font-bold text-brand-900">خطة اليوم</div>
+              <div className="text-sm text-stone-500">
+                {doneN === tasks.length ? "أتممت مهام اليوم، تقبّل الله منك 🌿" : `أنجزت ${ar(doneN)} من ${ar(tasks.length)} مهام`}
+              </div>
+              <div className="mt-2 flex gap-1">
+                {tasks.map((t, i) => (
+                  <span key={i} className={`h-1.5 flex-1 rounded-full ${t.done ? "bg-brand-600" : "bg-stone-200"}`} />
+                ))}
+              </div>
             </div>
-          ) : (
-            <div className="card p-4 text-sm text-stone-500">
-              {memCount ? "لا مراجعة مستحقة اليوم. أحسنت! 🌿" : "علّم الصفحات أو السور التي تحفظها من «حفظي» ليذكّرك التطبيق بمراجعة كل صفحة في وقتها."}
-            </div>
-          )}
+          </div>
+          <div className="divide-y divide-stone-100">
+            {tasks.map((t) => (
+              <button key={t.title} onClick={() => go(t.href)} className="flex w-full items-center gap-3 px-4 py-3 text-start" data-testid={t.testid}>
+                <span className={`relative grid size-11 shrink-0 place-items-center rounded-2xl ${t.tone}`}>
+                  <Icon name={t.icon} className="size-5" />
+                  {t.done && (
+                    <span className="absolute -end-1 -top-1 grid size-5 place-items-center rounded-full bg-brand-600 text-white ring-2 ring-white">
+                      <Icon name="check" className="size-3" />
+                    </span>
+                  )}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="font-bold">{t.title}</div>
+                  <div className="truncate text-xs text-stone-500">{t.sub}</div>
+                </div>
+                <span className={`chip shrink-0 ${t.done ? "bg-white text-brand-700 ring-stone-200" : "bg-brand-700 text-white ring-brand-700"}`}>{t.act}</span>
+              </button>
+            ))}
+          </div>
         </section>
 
+        {/* quick actions */}
+        <section className="grid grid-cols-4 gap-y-4" data-testid="quick">
+          <Quick icon="mic" label="تسميع" href="#/setup" tone="bg-brand-700 text-white" testid="new-recite" />
+          <Quick icon="bulb" label="اختبرني" href="#/test" tone="bg-gold-500 text-white" testid="go-test" />
+          <Quick icon="headphones" label="استماع" href={`#/read/${st.lastRead?.page ?? 1}`} tone="bg-sky-600 text-white" />
+          <Quick icon="users" label="مع شيخي" href="#/school" tone="bg-emerald-600 text-white" testid="go-school" />
+          <Quick icon="search" label="بحث" href="#/search" tone="bg-white text-brand-700 ring-1 ring-stone-200" />
+          <Quick icon="sparkle" label="التجويد" href="#/tajweed" tone="bg-white text-brand-700 ring-1 ring-stone-200" />
+          <Quick icon="chart" label="إحصائياتي" href="#/stats" tone="bg-white text-brand-700 ring-1 ring-stone-200" />
+          <Quick icon="star" label="إنجازاتي" href="#/badges" tone="bg-white text-brand-700 ring-1 ring-stone-200" />
+        </section>
+
+        {/* continue */}
+        {(st.lastRead || (last && nextFrom)) && (
+          <section className="grid grid-cols-2 gap-3">
+            {st.lastRead && (
+              <button onClick={() => go(`#/read/${st.lastRead!.page}/${st.lastRead!.ayah}`)} className="card p-4 text-start" data-testid="continue-read">
+                <div className="mb-2 flex items-center gap-2 text-xs font-bold text-gold-700">
+                  <Icon name="book" className="size-4" />
+                  متابعة القراءة
+                </div>
+                <div className="truncate font-bold">سورة {suraName(suraOf(st.lastRead.ayah))}</div>
+                <div className="text-xs text-stone-500">الصفحة {ar(st.lastRead.page)}</div>
+              </button>
+            )}
+            {last && nextFrom && (
+              <button onClick={() => go(`#/setup/${last.sura}/${nextFrom}`)} className="card p-4 text-start">
+                <div className="mb-2 flex items-center gap-2 text-xs font-bold text-brand-700">
+                  <Icon name="mic" className="size-4" />
+                  تابع التسميع
+                </div>
+                <div className="truncate font-bold">سورة {suraName(last.sura)}</div>
+                <div className="text-xs text-stone-500">من الآية {ar(nextFrom)}</div>
+              </button>
+            )}
+          </section>
+        )}
+
+        {/* ayah of the day */}
+        <section className="card overflow-hidden" data-testid="daily-ayah">
+          <div className="flex items-center justify-between bg-gold-50 px-4 py-2.5">
+            <span className="flex items-center gap-2 text-sm font-bold text-gold-700">
+              <Icon name="sparkle" className="size-4" />
+              آية اليوم
+            </span>
+            <span className="text-xs text-stone-500">
+              {suraName(suraOf(da))} · {ar(ayahNo(da))}
+            </span>
+          </div>
+          <div className="quran px-4 pt-3 !text-[22px] !leading-[2.1] text-stone-800">{Q().ayat[da]}</div>
+          <div className="flex gap-2 p-3 pt-1">
+            <button className="chip bg-white ring-stone-200" onClick={() => setTafsir(da)}>
+              التفسير
+            </button>
+            <button className="chip bg-white ring-stone-200" onClick={() => go(`#/read/${pageOf(da)}/${da}`)}>
+              في المصحف
+            </button>
+            <button className="chip ms-auto bg-white ring-stone-200" onClick={() => shareAyah(da)} aria-label="مشاركة">
+              <Icon name="share" className="size-4" />
+            </button>
+          </div>
+        </section>
+
+        {/* recent */}
         <section>
           <div className="mb-2 flex items-center justify-between">
             <h2 className="font-bold text-brand-900">آخر التسميعات</h2>
             {st.sessions.length > 0 && (
               <button onClick={() => go("#/history")} className="text-sm font-bold text-brand-700">
-                السجل
+                السجل كاملاً
               </button>
             )}
           </div>
@@ -166,17 +222,18 @@ export function HomePage() {
           )}
         </section>
       </div>
+      <TafsirSheet ayah={tafsir} onChange={setTafsir} />
     </div>
   );
 }
 
-function HomeTile({ onClick, icon, tone, label, testid }: { onClick: () => void; icon: string; tone: string; label: string; testid?: string }) {
+function Quick({ icon, label, href, tone, testid }: { icon: string; label: string; href: string; tone: string; testid?: string }) {
   return (
-    <button onClick={onClick} className="card flex items-center gap-2 p-3 text-start font-bold" data-testid={testid}>
-      <span className={`grid size-10 place-items-center rounded-2xl ${tone}`}>
-        <Icon name={icon} className="size-5" />
+    <button onClick={() => go(href)} className="flex flex-col items-center gap-1.5" data-testid={testid}>
+      <span className={`grid size-14 place-items-center rounded-[1.35rem] shadow-sm ${tone}`}>
+        <Icon name={icon} className="size-6" />
       </span>
-      {label}
+      <span className="text-xs font-bold text-stone-700">{label}</span>
     </button>
   );
 }
@@ -207,18 +264,6 @@ function WeekDots({ sessions }: { sessions: Session[] }) {
 export function PageBadge({ p, score, small }: { p: number; score: number; small?: boolean }) {
   const c = score < 0 ? "bg-stone-100 text-stone-500" : score >= 90 ? "bg-brand-600 text-white" : score >= 75 ? "bg-gold-500 text-white" : "bg-rose-500 text-white";
   return <span className={`grid shrink-0 place-items-center rounded-xl font-bold ${small ? "size-9 text-xs" : "size-10 text-sm"} ${c}`}>{ar(p)}</span>;
-}
-
-function Stat({ label, value, icon }: { label: string; value: string; icon: string }) {
-  return (
-    <div className="rounded-2xl bg-white/10 px-2 py-2">
-      <div className="flex items-center justify-center gap-1 text-lg font-bold">
-        <Icon name={icon} className="size-4 text-gold-300" />
-        {value}
-      </div>
-      <div className="text-[11px] text-white/70">{label}</div>
-    </div>
-  );
 }
 
 export function SessionRow({ s }: { s: Session }) {
@@ -275,6 +320,20 @@ export function HifzPage({ juz: j0 }: { juz?: number }) {
         }
       />
       <div className="space-y-4 px-4">
+        <div className="grid grid-cols-2 gap-3">
+          <button onClick={() => go("#/plan")} className="card flex items-center gap-2 p-3 text-start font-bold" data-testid="hifz-plan">
+            <span className="grid size-10 place-items-center rounded-2xl bg-brand-50 text-brand-700">
+              <Icon name="target" className="size-5" />
+            </span>
+            خطة الحفظ
+          </button>
+          <button onClick={() => go("#/weak")} className="card flex items-center gap-2 p-3 text-start font-bold">
+            <span className="grid size-10 place-items-center rounded-2xl bg-rose-50 text-rose-600">
+              <Icon name="repeat" className="size-5" />
+            </span>
+            مواضع أخطائي
+          </button>
+        </div>
         <div className="card p-4">
           <div className="mb-2 flex items-center justify-between text-sm">
             <span className="font-bold text-brand-900">نسبة المحفوظ من القرآن</span>

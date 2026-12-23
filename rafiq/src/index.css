@@ -171,3 +171,9 @@ html.dark .w-hint { color: #60a5fa; }
 html.dark input,
 html.dark select,
 html.dark textarea { color: #e7e5e4; }
+
+/* the fitted mushaf page */
+.quran.fit { line-height: 1.95; }
+.reader { -webkit-touch-callout: none; touch-action: pan-y; }
+.reader .mushaf { touch-action: none; }
+html.dark .border-stone-100 { border-color: #26312c; }

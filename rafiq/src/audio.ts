@@ -21,8 +21,10 @@ export function stopAudio() {
     el.load();
   }
 }
-/** play ayat [from..to] one after another; onAyah tells which one is playing (-1 at the end) */
-export function playAyat(reciter: string, from: number, to: number, onAyah: (a: number) => void, onError: () => void) {
+export type PlayOpts = { each?: number; all?: number; rate?: number };
+/** play ayat [from..to] one after another; onAyah tells which one is playing (-1 at the end).
+ *  each: times to repeat every ayah; all: times to repeat the whole range (0 = without end); rate: speed */
+export function playAyat(reciter: string, from: number, to: number, onAyah: (a: number) => void, onError: () => void, opts: PlayOpts = {}) {
   stopAudio();
   const my = ++token;
   if (!el) {
@@ -31,15 +33,27 @@ export function playAyat(reciter: string, from: number, to: number, onAyah: (a: 
   }
   (el as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
   const a = el;
+  const each = Math.max(1, opts.each ?? 1);
+  const all = opts.all ?? 1;
   let cur = from;
+  let rep = 1; // this ayah's play count
+  let round = 1;
   const next = () => {
     if (my !== token) return;
     if (cur > to) {
-      onAyah(-1);
-      return;
+      if (all === 0 || round < all) {
+        round++;
+        cur = from;
+        rep = 1;
+      } else {
+        onAyah(-1);
+        return;
+      }
     }
     onAyah(cur);
     a.src = ayahUrl(reciter, cur);
+    a.playbackRate = opts.rate ?? 1;
+    (a as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
     a.play().catch(() => {
       if (my === token) {
         onAyah(-1);
@@ -48,7 +62,11 @@ export function playAyat(reciter: string, from: number, to: number, onAyah: (a: 
     });
   };
   a.onended = () => {
-    cur++;
+    if (rep < each) rep++;
+    else {
+      rep = 1;
+      cur++;
+    }
     next();
   };
   a.onerror = () => {

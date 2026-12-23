@@ -6,6 +6,7 @@ import { IndexPage, ReaderPage, SearchPage } from "./mushaf";
 import { RecitePage, RecitePagePage, ResultPage, SetupPage } from "./recite";
 import { BadgesPage, StatsPage, TestSummaryPage, useBadgeWatcher } from "./progress";
 import { TajweedPage } from "./mushaf";
+import { KhatmaPage, PlanPage } from "./plans";
 import { SchoolPage, useDailySync } from "./school";
 import { ayahIndex } from "./quran";
 import { FONT_SIZES, SettingsPage } from "./settings";
@@ -92,7 +93,7 @@ export default function App() {
       break;
     case "read": {
       const p = clamp(+args[0], 1, 604);
-      page = <ReaderPage key={p} page={p} focus={args[1] !== undefined ? clamp(+args[1], 0, 6235) : undefined} />;
+      page = <ReaderPage page={p} focus={args[1] !== undefined ? clamp(+args[1], 0, 6235) : undefined} />;
       tab = "index";
       break;
     }
@@ -118,6 +119,14 @@ export default function App() {
       page = <RecitePagePage key={hash} page={pg} mode={args[1] === "self" ? "self" : "voice"} variant={args[2] === "follow" ? "follow" : "hide"} />;
       break;
     }
+    case "khatma":
+      page = <KhatmaPage />;
+      tab = "home";
+      break;
+    case "plan":
+      page = <PlanPage />;
+      tab = "hifz";
+      break;
     case "stats":
       page = <StatsPage />;
       tab = "home";
@@ -169,7 +178,7 @@ export default function App() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg">
       {page}
-      {route !== "recite" && route !== "rp" && <Nav tab={tab} />}
+      {route !== "recite" && route !== "rp" && route !== "read" && <Nav tab={tab} />}
       <ToastHost />
     </div>
   );
