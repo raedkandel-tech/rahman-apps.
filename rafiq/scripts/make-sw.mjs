@@ -11,6 +11,21 @@ import crypto from "node:crypto";
 const OUT = "dist";
 // the bundler copies onnxruntime's 27 MB WebGPU build; the app loads the CPU build from ort/ instead
 for (const f of fs.readdirSync(path.join(OUT, "assets"))) if (/\.(asyncify|jsep)-.*\.wasm$/.test(f)) fs.rmSync(path.join(OUT, "assets", f));
+// Cloudflare refuses files over 25 MiB: split big model files into parts (the speech worker joins them)
+const PART = 20 * 1024 * 1024;
+(function split(d) {
+  for (const f of fs.readdirSync(d)) {
+    const p = path.join(d, f);
+    if (fs.statSync(p).isDirectory()) split(p);
+    else if (fs.statSync(p).size > PART && f.endsWith(".onnx")) {
+      const buf = fs.readFileSync(p);
+      const n = Math.ceil(buf.length / PART);
+      for (let i = 0; i < n; i++) fs.writeFileSync(`${p}.part${i}`, buf.subarray(i * PART, (i + 1) * PART));
+      fs.writeFileSync(`${p}.parts`, JSON.stringify({ n, size: buf.length }));
+      fs.rmSync(p);
+    }
+  }
+})(path.join(OUT, "models"));
 const files = [];
 (function walk(d) {
   for (const f of fs.readdirSync(d)) {

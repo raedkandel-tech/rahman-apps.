@@ -18,10 +18,42 @@ env.fetch = async (u: RequestInfo | URL, init?: RequestInit) => {
   const k = String(u);
   const prev = open.get(k);
   if (prev && !prev.bodyUsed) prev.body?.cancel().catch(() => {});
-  const r = await fetch(u, { ...init, cache: "no-store" });
+  let r = await fetch(u, { ...init, cache: "no-store" });
+  // a big model file stored in parts (hosts that limit file size): join them as one response
+  if (r.status === 404 && /\.onnx$/.test(new URL(k, self.location.href).pathname)) {
+    const m = await fetch(k + ".parts", { cache: "no-store" });
+    if (m.ok) r = joined(k, (await m.json()) as { n: number; size: number });
+  }
   open.set(k, r);
   return r;
 };
+function joined(k: string, { n, size }: { n: number; size: number }) {
+  let i = 0;
+  let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+  const body = new ReadableStream<Uint8Array>({
+    async pull(ctl) {
+      for (;;) {
+        if (!reader) {
+          if (i >= n) return ctl.close();
+          const p = await fetch(`${k}.part${i++}`, { cache: "no-store" });
+          if (!p.ok || !p.body) return ctl.error(new Error("part " + (i - 1)));
+          reader = p.body.getReader();
+        }
+        const { done, value } = await reader.read();
+        if (done) {
+          reader = null;
+          continue;
+        }
+        ctl.enqueue(value);
+        return;
+      }
+    },
+    cancel() {
+      reader?.cancel().catch(() => {});
+    },
+  });
+  return new Response(body, { status: 200, headers: { "Content-Type": "application/octet-stream", "Content-Length": String(size) } });
+}
 if (env.backends.onnx.wasm) {
   env.backends.onnx.wasm.wasmPaths = new URL("ort/", base).href;
   env.backends.onnx.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1;
