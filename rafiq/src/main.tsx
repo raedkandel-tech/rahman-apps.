@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { prepareEngine } from "./asr/engine";
 import "./index.css";
 
 createRoot(document.getElementById("root")!).render(
@@ -13,3 +14,6 @@ createRoot(document.getElementById("root")!).render(
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
   addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 }
+
+// the listening engine: ready in the background as soon as the app is open (after the first screen is drawn)
+setTimeout(prepareEngine, 1200);

@@ -113,22 +113,6 @@ function SubPage({ sub }: { sub: Sub }) {
   if (sub === "recite")
     return (
       <>
-        <EngineCard />
-        <section>
-          <div className="mb-2 px-2 text-[15px] text-stone-500">دقة المتابعة</div>
-          <Choice
-            value={s.tolerance}
-            onChange={(v) => setSetting("tolerance", v)}
-            testid="tol"
-            options={
-              [
-                [2, "للحفظ فقط", "يتسامح في النطق والتجويد — الأنسب لأغلب الناس"],
-                [1, "متوسطة"],
-                [0, "دقيقة", "ينبّه على أي اختلاف في الكلمة"],
-              ] as const
-            }
-          />
-        </section>
         <div className="divide-y divide-stone-100 rounded-3xl bg-white px-4 ring-1 ring-stone-200/70">
           <Toggle on={s.sound} onChange={(v) => setSetting("sound", v)} label="الجرس والتنبيهات الصوتية" sub="جرس عند بدء القراءة، وصوت عند الخطأ" />
           <Toggle on={s.record} onChange={(v) => setSetting("record", v)} label="تسجيل تلاوتي" sub="تسمعها بعد التسميع (آخر ١٥ تلاوة، على جهازك فقط)" />
@@ -275,79 +259,3 @@ function SubPage({ sub }: { sub: Sub }) {
   );
 }
 
-function EngineCard() {
-  const s = useStore((x) => x.settings);
-  const ms = useModelState();
-  const [, refresh] = useState(0);
-  const ok = canRunModel();
-  const pct = ms.total ? Math.round((ms.loaded / ms.total) * 100) : 0;
-  return (
-    <div className="card space-y-3 p-4" data-testid="engine-card">
-      <div>
-        <div className="font-bold text-brand-900">محرّك السماع</div>
-        <p className="text-xs leading-6 text-stone-500">محرّك رفيق مدرَّب على تلاوة القرآن ويعمل داخل هاتفك بلا إنترنت بعد تنزيله مرة واحدة، فهو أسرع وأدقّ من خدمة الهاتف العامة.</p>
-      </div>
-      {[...MODELS.map((m) => ({ id: m.id, name: `محرّك رفيق — ${m.name}`, note: `${m.note} · ${m.size}` })), { id: "device" as const, name: "خدمة الهاتف", note: "التعرّف العام في الهاتف (يحتاج إنترنت، أبطأ وأقل دقة في القرآن)" }].map((m) => {
-        const sel = s.engine === m.id;
-        const isModel = m.id !== "device";
-        const have = isModel && modelDownloaded(m.id);
-        const loadingThis = isModel && ms.id === m.id && ms.status === "loading";
-        return (
-          <div key={m.id} className={`rounded-2xl p-3 ring-1 ${sel ? "bg-brand-50 ring-brand-600" : "bg-white ring-stone-200"}`}>
-            <button disabled={isModel && !ok} onClick={() => setSetting("engine", m.id)} className="flex w-full items-start gap-3 text-start disabled:opacity-50">
-              <span className={`mt-1 grid size-5 shrink-0 place-items-center rounded-full ring-2 ${sel ? "ring-brand-600" : "ring-stone-300"}`}>{sel && <span className="size-2.5 rounded-full bg-brand-600" />}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-bold">{m.name}</span>
-                <span className="block text-xs text-stone-500">{m.note}</span>
-              </span>
-            </button>
-            {isModel && ok && (
-              <div className="mt-2 flex items-center gap-2 ps-8 text-xs">
-                {loadingThis ? (
-                  <div className="flex-1">
-                    <div className="h-2 overflow-hidden rounded-full bg-stone-200">
-                      <div className="h-full bg-brand-600 transition-all" style={{ width: `${pct}%` }} />
-                    </div>
-                    <div className="mt-1 text-stone-500">جارٍ التنزيل والتجهيز… {ar(pct)}٪</div>
-                  </div>
-                ) : have ? (
-                  <>
-                    <span className="font-bold text-brand-700">✓ منزَّل على الجهاز</span>
-                    <button
-                      className="ms-auto text-rose-600 underline"
-                      onClick={async () => {
-                        await deleteModel(m.id as (typeof MODELS)[number]["id"]);
-                        refresh((x) => x + 1);
-                        toast("حُذف المحرّك من الجهاز");
-                      }}
-                    >
-                      حذف
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    className="chip bg-brand-700 text-white ring-brand-700"
-                    data-testid={`dl-${m.id}`}
-                    onClick={() =>
-                      loadModel(m.id as (typeof MODELS)[number]["id"])
-                        .then(() => {
-                          refresh((x) => x + 1);
-                          toast("المحرّك جاهز ✓");
-                        })
-                        .catch(() => toast("تعذّر التنزيل — تأكد من الإنترنت"))
-                    }
-                  >
-                    تنزيل الآن
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        );
-      })}
-      {ms.status === "error" && <p className="text-xs text-rose-600">خطأ: {ms.error}</p>}
-      {!ok && <p className="text-xs text-amber-700">هذا المتصفح لا يدعم محرّك رفيق؛ ستُستخدم خدمة الهاتف.</p>}
-      {s.engine === "device" && !canListen() && <p className="text-xs text-amber-700">خدمة الهاتف غير متاحة في هذا المتصفح.</p>}
-    </div>
-  );
-}

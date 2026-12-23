@@ -128,38 +128,62 @@ export function beep(kind: "err" | "done" = "err") {
     /* no audio */
   }
 }
-/** a clear bell (struck metal: a few inharmonic partials that ring out) — the signal to start reading */
-export function bell() {
+/** a clear bell (struck metal: a few inharmonic partials that ring out) — the signal to start reading.
+ *  Made once as a sound file and played by an audio element: on iPhone it is heard even with the phone on silent
+ *  (sounds made with Web Audio are muted then). */
+let bellUrl = "";
+let bellEl: HTMLAudioElement | null = null;
+function bellWav() {
+  if (bellUrl) return bellUrl;
+  const sr = 22050;
+  const n = Math.round(sr * 1.3);
+  const pcm = new Int16Array(n);
+  const f0 = 1046.5; // C6
+  const parts: [number, number, number][] = [
+    [1, 0.42, 1.1],
+    [2.0, 0.2, 0.8],
+    [2.76, 0.16, 0.6],
+    [5.4, 0.09, 0.35],
+    [0.5, 0.26, 1.25],
+  ];
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    let v = 0;
+    for (const [r, a, d] of parts) v += a * Math.exp((-t * 6.9) / d) * Math.sin(2 * Math.PI * f0 * r * t);
+    v *= Math.min(1, t / 0.004); // no click at the start
+    pcm[i] = Math.max(-32767, Math.min(32767, v * 32767 * 0.95));
+  }
+  const head = new DataView(new ArrayBuffer(44));
+  const w = (o: number, x: string) => [...x].forEach((c, k) => head.setUint8(o + k, c.charCodeAt(0)));
+  w(0, "RIFF");
+  head.setUint32(4, 36 + n * 2, true);
+  w(8, "WAVE");
+  w(12, "fmt ");
+  head.setUint32(16, 16, true);
+  head.setUint16(20, 1, true);
+  head.setUint16(22, 1, true);
+  head.setUint32(24, sr, true);
+  head.setUint32(28, sr * 2, true);
+  head.setUint16(32, 2, true);
+  head.setUint16(34, 16, true);
+  w(36, "data");
+  head.setUint32(40, n * 2, true);
+  bellUrl = URL.createObjectURL(new Blob([head.buffer, pcm.buffer], { type: "audio/wav" }));
+  return bellUrl;
+}
+/** ring the bell; resolves when it has rung (about half a second), so the microphone opens after it */
+export function bell(): Promise<void> {
+  buzz(60);
   try {
-    ctx = ctx || new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-    ctx.resume?.();
-    const t = ctx.currentTime;
-    const out = ctx.createGain();
-    out.gain.value = 0.9;
-    out.connect(ctx.destination);
-    const f0 = 1046.5; // C6
-    for (const [r, a, d] of [
-      [1, 0.5, 1.1],
-      [2.0, 0.25, 0.8],
-      [2.76, 0.2, 0.6],
-      [5.4, 0.12, 0.35],
-      [0.5, 0.3, 1.2],
-    ]) {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = "sine";
-      o.frequency.value = f0 * r;
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(a, t + 0.005);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-      o.connect(g).connect(out);
-      o.start(t);
-      o.stop(t + d + 0.05);
-    }
+    bellEl = bellEl || new Audio(bellWav());
+    bellEl.volume = 1;
+    bellEl.currentTime = 0;
+    const p = bellEl.play();
+    p?.catch(() => {});
   } catch {
     /* no audio */
   }
-  buzz(60);
+  return new Promise((r) => setTimeout(r, 600));
 }
 export function buzz(ms = 120) {
   try {

@@ -5,7 +5,7 @@ import { nextInSeries, seriesActive } from "./series";
 import { reviewQueue } from "./home";
 import { align, tokenize, type Mark, type Word } from "./match";
 import { Listener, beep, bell, buzz, canListen, type ListenError, type ListenState } from "./listen";
-import { QuranListener, canRunModel, loadModel, modelDownloaded, modelState, useModelState, MODELS, type ModelId } from "./asr/engine";
+import { ENGINE, QuranListener, canRunModel, loadModel, modelDownloaded, modelState, useModelState, type ModelId } from "./asr/engine";
 import { getRecording, saveRecording } from "./recordings";
 import { getState, recordSession, setSetting, startOfDay, useStore, type Mistake, type Session } from "./store";
 import { getMe, useMe } from "./cloud";
@@ -98,25 +98,6 @@ export function SetupPage({ sura: s0, from: f0 }: { sura?: number; from?: number
         <div className="card divide-y divide-stone-100 px-4">
           {mode === "voice" && <Toggle on={settings.stopOnError} onChange={(v) => setSetting("stopOnError", v)} label="التوقف عند كل خطأ" sub="يتوقف الاستماع ويعرض لك الصواب حتى تتابع" />}
           <Toggle on={settings.firstWord} onChange={(v) => setSetting("firstWord", v)} label="إظهار أول كلمة من كل آية" sub="عون للمبتدئ على تذكّر بدايات الآيات" />
-          {mode === "voice" && (
-            <div className="py-3">
-              <div className="mb-2 font-medium">دقة المتابعة</div>
-              <div className="flex gap-2">
-                {(
-                  [
-                    [0, "دقيقة"],
-                    [1, "متوسطة"],
-                    [2, "للحفظ فقط"],
-                  ] as const
-                ).map(([v, l]) => (
-                  <button key={v} onClick={() => setSetting("tolerance", v)} className={`chip flex-1 ${settings.tolerance === v ? "bg-brand-700 text-white ring-brand-700" : "bg-white text-stone-600 ring-stone-200"}`}>
-                    {l}
-                  </button>
-                ))}
-              </div>
-              <p className="mt-2 text-xs text-stone-500">«للحفظ فقط»: يتابع حفظك للكلمات ويتسامح في النطق والتجويد (الأنسب لأغلب الناس). «دقيقة»: ينبّه على أي اختلاف في الكلمة.</p>
-            </div>
-          )}
         </div>
         <button className="btn-primary w-full text-lg" onClick={() => go(`#/recite/${sura}/${from}/${fixedTo}/${mode}${mode === "voice" && variant === "follow" ? "/follow" : ""}`)} data-testid="start">
           <Icon name={mode === "voice" ? "mic" : "eye"} />
@@ -127,27 +108,15 @@ export function SetupPage({ sura: s0, from: f0 }: { sura?: number; from?: number
   );
 }
 
+/** only while the listening engine is being prepared (the first time the app is opened) */
 function EngineNote() {
-  const engine = useStore((s) => s.settings.engine);
-  const quran = engine !== "device" && canRunModel();
-  const m = MODELS.find((x) => x.id === engine);
+  const ms = useModelState();
+  if (!canRunModel() || ms.status === "ready" || ms.status === "none") return null;
+  const pct = ms.total ? Math.round((ms.loaded / ms.total) * 100) : 0;
   return (
-    <button onClick={() => go("#/settings")} className="flex w-full items-center gap-3 rounded-2xl bg-gold-50 px-4 py-3 text-start ring-1 ring-gold-100">
-      <Icon name="mic" className="size-5 shrink-0 text-gold-700" />
-      <span className="min-w-0 flex-1 text-xs leading-5 text-stone-700">
-        {quran ? (
-          <>
-            <b>محرّك القرآن ({m?.name})</b> — يعمل على هاتفك دون إنترنت، ودُرِّب على تلاوة القرآن.{" "}
-            {!localStorage.getItem("rafiq:model:" + engine) && <>يُحمَّل مرة واحدة ({m?.size}).</>}
-          </>
-        ) : (
-          <>
-            <b>خدمة الجهاز</b> — تحتاج إنترنت، وأقل دقة في التلاوة. يمكنك اختيار «محرّك القرآن» من الإعدادات.
-          </>
-        )}
-      </span>
-      <span className="text-xs font-bold text-brand-700">تغيير</span>
-    </button>
+    <div className="rounded-2xl bg-gold-50 px-4 py-3 text-xs text-stone-700 ring-1 ring-gold-100">
+      {ms.status === "error" ? "تعذّر تجهيز الاستماع — تأكد من الإنترنت ثم أعد فتح التطبيق." : <>جارٍ تجهيز الاستماع لأول مرة… {pct > 0 && pct < 100 ? `${ar(pct)}٪` : ""}</>}
+    </div>
   );
 }
 
@@ -178,7 +147,8 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
   const from = ayahNo(a0);
   const to = suraOf(a1) === sura ? ayahNo(a1) : suraLen(sura);
   const settings = useStore((s) => s.settings);
-  const engine = mode === "voice" ? (settings.engine !== "device" && canRunModel() ? settings.engine : canListen() ? "device" : settings.engine) : "device";
+  // one engine: the Quran engine on the phone; the phone's own service only where it cannot run
+  const engine = mode === "voice" ? (canRunModel() ? ENGINE : canListen() ? "device" : ENGINE) : "device";
   const ms = useModelState();
   const [modelBusy, setModelBusy] = useState(false);
   const W: DWord[] = useMemo(() => {
@@ -213,7 +183,8 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
   const errCount = useRef(0);
   const listener = useRef<Listener | QuranListener | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
-  const tol = settings.tolerance;
+  // listening follows the memorization only (the words), not the details of pronunciation and tajweed
+  const tol = 2 as const;
   // the printed mushaf pages this recitation covers: hidden words keep their place on the page
   const mPages = useMemo(() => {
     const out: number[] = [];
@@ -385,11 +356,23 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
       }
       sg.fin = fin;
       sg.mid = mid;
+      // a long recitation: fix the words well behind the reciter, so the alignment stays short and quick
+      const finToks = tokenize(fin).slice(sg.tokStart);
+      if (finToks.length > 45) {
+        const r = align(W, sg.from, finToks, false, tol, sg.from === 0 && !anyCommitted());
+        const keep = r.marks.length - 20;
+        if (keep > 10 && !r.lost) {
+          r.marks.slice(0, keep).forEach((m, k) => (committed.current[sg.from + k] = m));
+          sg.from += keep;
+          sg.tokStart += r.tokAt[keep - 1];
+        }
+      }
       const all = (fin + " " + mid).trim().split(/\s+/);
       setHeard(all.slice(-8).join(" "));
       refresh();
     },
-    [closeSegment, refresh],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [closeSegment, refresh, W, tol],
   );
   useEffect(() => {
     if (mode !== "voice") return;
@@ -421,7 +404,7 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
 
   // the engine is on the phone: load it into memory now, so it is ready when the reciter presses the microphone
   useEffect(() => {
-    if (mode === "voice" && engine !== "device" && modelDownloaded(engine as ModelId)) loadModel(engine as ModelId).catch(() => {});
+    if (mode === "voice" && engine !== "device") loadModel(engine as ModelId).catch(() => {});
   }, [mode, engine]);
 
   const startListening = async () => {
@@ -429,6 +412,9 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
     setPaused(null);
     stopAudio();
     setListenAyah(-1);
+    // the bell rings at the touch itself (a phone allows sound only then); the microphone opens once it has rung,
+    // because opening the microphone turns the phone's sound down
+    const rung = settings.sound ? bell() : Promise.resolve();
     if (engine !== "device" && modelState().status !== "ready") {
       setModelBusy(true);
       try {
@@ -440,12 +426,10 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
       }
       setModelBusy(false);
     }
-    // a clear bell: start reading now (the microphone does not count the bell itself)
-    if (settings.sound) {
-      bell();
-      if (listener.current instanceof QuranListener) listener.current.start(0.75);
-      else setTimeout(() => listener.current?.start(), 650);
-    } else listener.current?.start();
+    await rung;
+    const l = listener.current;
+    if (l instanceof QuranListener) l.start(settings.sound ? 0.12 : 0);
+    else l?.start();
   };
   const stopListening = () => {
     listener.current?.stop();
@@ -708,7 +692,7 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
         {mode === "voice" && lost && !lerr && <div className="mb-3 rounded-2xl bg-sky-50 p-3 text-sm text-sky-900 ring-1 ring-sky-200">لم أستطع متابعة قراءتك هنا. أعد القراءة من بداية الآية، أو استعن بزر «كلمة».</div>}
         {modelBusy && (
           <div className="mb-3 rounded-2xl bg-brand-50 p-3 text-sm text-brand-900 ring-1 ring-brand-200" data-testid="model-loading">
-            <div className="mb-1 font-bold">{modelDownloaded(engine as ModelId) ? "تجهيز محرّك القرآن من ذاكرة الهاتف… لحظات" : ms.total && ms.loaded < ms.total ? "تحميل محرّك القرآن (مرة واحدة فقط)…" : "تجهيز محرّك القرآن…"}</div>
+            <div className="mb-1 font-bold">{modelDownloaded(engine as ModelId) ? "تجهيز الاستماع… لحظات" : "تجهيز الاستماع لأول مرة…"}</div>
             <div className="h-2 overflow-hidden rounded-full bg-white">
               <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${ms.total ? Math.round((ms.loaded / ms.total) * 100) : 5}%` }} />
             </div>
@@ -748,7 +732,7 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
           <span>
             الآية الحالية: {ar(ayahNo(curAyah))}
           </span>
-          {mode === "voice" && <span className="text-stone-400">· {engine === "device" ? "خدمة الجهاز" : `محرّك القرآن (${MODELS.find((m) => m.id === engine)?.name})`}</span>}
+
           {revealed > 0 && !done && (
             <button className="font-bold text-brand-700 underline" onClick={() => finish(view.map((m, k) => m ?? (W[k].keys.length ? null : { st: "auto" })))}>
               إنهاء الآن

@@ -58,12 +58,15 @@ export function SuraName({ sura, className = "" }: { sura: number; className?: s
 }
 
 const fonts = new Map<string, Promise<void>>();
+const loaded = new Set<string>(); // fonts already in the document
+const natCache = new Map<number, number[]>(); // measured line widths (em) per page
 function loadFont(family: string, url: string) {
   let p = fonts.get(family);
   if (!p) {
     const f = new FontFace(family, `url(${url})`, { display: "block" });
     p = f.load().then((ff) => {
       document.fonts.add(ff);
+      loaded.add(family);
     });
     p.catch(() => fonts.delete(family));
     fonts.set(family, p);
@@ -73,7 +76,7 @@ function loadFont(family: string, url: string) {
 // a page font: QPC V4 (King Fahd Complex). Its colour palettes: 0 tajweed, 1 tajweed on dark,
 // 3 plain black, 4 plain white. Named palettes are declared once per page font.
 const palettes = new Set<number>();
-function pageFont(page: number, _taj = false) {
+export function pageFont(page: number, _taj = false) {
   return loadFont(`qpc${page}`, `./qpc/p${page}.woff2`).then(() => {
     if (palettes.has(page)) return;
     palettes.add(page);
@@ -103,17 +106,19 @@ export function preparePage(page: number, taj = false) {
 /** is the page ready to draw (or did it fail, e.g. offline the first time)? */
 export function usePageReady(pages: number[], taj = false) {
   const key = pages.join(",") + (taj ? "t" : "");
-  const [state, setState] = useState<"wait" | "ok" | "fail">(() => (layout && pages.every((p) => fonts.has(`qpc${p}`)) ? "wait" : "wait"));
+  const isReady = () => !!layout && !!names && loaded.has("qpc-bsml") && pages.every((p) => loaded.has(`qpc${p}`) && palettes.has(p));
+  const [state, setState] = useState<"wait" | "ok" | "fail">(() => (isReady() ? "ok" : "wait"));
   useEffect(() => {
     let live = true;
-    setState("wait");
+    // a page already loaded is drawn at once (no blank moment on a page turn)
+    setState(isReady() ? "ok" : "wait");
     Promise.all(pages.map((p) => preparePage(p, taj))).then(
       () => live && setState("ok"),
       () => live && setState("fail"),
     );
     // the pages around it, for a quick turn
     const ps = pages;
-    const t = setTimeout(() => [ps[0] - 1, ps[ps.length - 1] + 1].forEach((p) => p >= 1 && p <= 604 && pageFont(p, taj).catch(() => {})), 400);
+    const t = setTimeout(() => [ps[0] - 1, ps[ps.length - 1] + 1, ps[0] - 2, ps[ps.length - 1] + 2].forEach((p) => p >= 1 && p <= 604 && pageFont(p, taj).catch(() => {})), 150);
     return () => {
       live = false;
       clearTimeout(t);
@@ -147,7 +152,7 @@ export function MushafPage({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [dim, setDim] = useState({ w: 0, h: 0 });
-  const [nat, setNat] = useState<number[] | null>(null); // natural width of each line, in em
+  const [nat, setNat] = useState<number[] | null>(() => natCache.get(page) ?? null); // natural width of each line, in em
   const L = pageLines(page)!;
 
   useLayoutEffect(() => {
@@ -162,13 +167,15 @@ export function MushafPage({
   // measure the lines once per page (the glyphs scale with the font size, so em widths do not change)
   const meas = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    setNat(null);
-  }, [page, tajweed]);
+    setNat(natCache.get(page) ?? null);
+  }, [page]);
   const fam = `qpc${page}`;
   useLayoutEffect(() => {
     if (nat || !meas.current) return;
     const rows = [...meas.current.children] as HTMLElement[];
-    setNat(rows.map((r) => r.getBoundingClientRect().width / 40));
+    const v = rows.map((r) => r.getBoundingClientRect().width / 40);
+    natCache.set(page, v);
+    setNat(v);
   }, [nat, page]);
 
   const special = page <= 2; // al-Fatiha and the start of al-Baqara: short centred lines

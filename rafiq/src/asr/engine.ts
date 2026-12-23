@@ -8,6 +8,9 @@ export const MODELS: { id: ModelId; name: string; size: string; note: string }[]
   { id: "rafiq-quran-asr", name: "دقيق", size: "١٠٦ م.ب", note: "أدقّ في السماع، ويحتاج هاتفاً حديثاً" },
 ];
 
+/** the one listening engine of the app (chosen for the best accuracy that still answers quickly on a phone) */
+export const ENGINE: ModelId = "rafiq-quran-asr-tiny";
+
 type ModelState = { id: ModelId | null; status: "none" | "loading" | "ready" | "error"; loaded: number; total: number; error?: string; threads?: number };
 let state: ModelState = { id: null, status: "none", loaded: 0, total: 0 };
 const subs = new Set<() => void>();
@@ -88,6 +91,17 @@ export function loadModel(id: ModelId): Promise<void> {
     };
     subs.add(f);
   });
+}
+
+/** on opening the app: download the engine the first time, and load it into memory, so the microphone answers at once */
+export function prepareEngine() {
+  if (!canRunModel()) return;
+  loadModel(ENGINE).catch(() => {
+    // no internet the first time: try again when it is back
+    addEventListener("online", () => prepareEngine(), { once: true });
+  });
+  // an engine from an earlier version: free the space it takes
+  for (const m of MODELS) if (m.id !== ENGINE && modelDownloaded(m.id)) deleteModel(m.id);
 }
 
 /** remove a downloaded model from the phone */
@@ -190,6 +204,7 @@ export class QuranListener {
     this.partial = "";
     textHandler = (m) => {
       if (sid !== this.sid) return;
+      if (m.final && (self as unknown as { __asrDebug?: boolean }).__asrDebug) console.log("[asr] final", m.seg, m.text);
       if (m.final) {
         if (m.text) this.finals.push(m.text);
         this.partial = "";

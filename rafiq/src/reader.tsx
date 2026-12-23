@@ -50,6 +50,22 @@ export function libOf(id: string, sura: number) {
 }
 export const tafsirOf = (sura: number) => libOf("muyassar", sura);
 
+const GAP = 18; // between two pages while turning
+
+/** one page of the mushaf in the row of pages: -1 the next page (left), 0 this page, 1 the previous page (right) */
+function Pane({ page, pos, tajweed, ayahClass }: { page: number; pos: number; tajweed: boolean; ayahClass: (a: number) => string }) {
+  const ok = usePageReady([page], tajweed) === "ok";
+  return (
+    <div
+      className={`qpc-ink absolute inset-0 bg-[var(--page-bg)] ${pos ? "shadow-[0_0_14px_rgba(0,0,0,.18)]" : ""}`}
+      style={{ transform: pos ? `translate3d(calc(${pos * 100}% + ${pos * GAP}px),0,0)` : undefined }}
+      aria-hidden={pos ? true : undefined}
+    >
+      {ok && <MushafPage page={page} tajweed={tajweed} ayahClass={ayahClass} />}
+    </div>
+  );
+}
+
 const noNet = () => toast("تعذّر تشغيل التلاوة — تحتاج إلى اتصال بالإنترنت");
 const suraEnd = (a: number) => {
   const s = Q().suras[suraOf(a)];
@@ -106,15 +122,43 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
     [page],
   );
 
+  // the pages sit side by side (the next page on the left, as in a printed mushaf); the finger moves them
+  const track = useRef<HTMLDivElement>(null);
+  const sliding = useRef(false);
+  const setX = (x: number, anim = false) => {
+    const t = track.current;
+    if (!t) return;
+    t.style.transition = anim ? "transform 230ms cubic-bezier(.2,.7,.3,1)" : "none";
+    t.style.transform = x ? `translate3d(${x}px,0,0)` : "";
+  };
+  const slide = useCallback(
+    (d: number) => {
+      const p = page + d;
+      const t = track.current;
+      if (p < 1 || p > 604 || sliding.current) return setX(0, true);
+      if (!t) return turn(d);
+      sliding.current = true;
+      setX(d * (t.clientWidth + GAP), true);
+      setTimeout(() => turn(d), 230);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [page, turn],
+  );
+  // the new page is in the middle now: put the track back without a movement (before the screen is drawn)
+  useLayoutEffect(() => {
+    sliding.current = false;
+    setX(0);
+  }, [page]);
+
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft") turn(1);
-      else if (e.key === "ArrowRight") turn(-1);
+      if (e.key === "ArrowLeft") slide(1);
+      else if (e.key === "ArrowRight") slide(-1);
       else if (e.key === "Escape") back("#/");
     };
     addEventListener("keydown", k);
     return () => removeEventListener("keydown", k);
-  }, [turn]);
+  }, [slide]);
 
   const blocks = useMemo(() => {
     const out: { sura: number; ayat: number[] }[] = [];
@@ -147,18 +191,19 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
     setFitted(true);
   }, []);
   useLayoutEffect(() => {
-    fit();
-  }, [fit, page, st.tajweed, qpc]);
+    if (qs === "fail") fit();
+  }, [fit, page, st.tajweed, qs]);
   useEffect(() => {
-    const ro = new ResizeObserver(() => fit());
+    const ro = new ResizeObserver(() => box.current?.offsetParent && fit());
     if (box.current) ro.observe(box.current);
     document.fonts?.ready.then(fit);
     return () => ro.disconnect();
   }, [fit]);
 
   // touch: swipe = turn the page, tap = show/hide the controls, hold an ayah = its options
-  const touch = useRef<{ x: number; y: number; t: number; a: number | null; held: boolean; timer: number } | null>(null);
+  const touch = useRef<{ x: number; y: number; t: number; a: number | null; held: boolean; timer: number; drag?: boolean } | null>(null);
   const onDown = (e: React.PointerEvent) => {
+    if (sliding.current) return;
     const el = (e.target as HTMLElement).closest("[data-a]");
     const a = el ? +el.getAttribute("data-a")! : null;
     const t = { x: e.clientX, y: e.clientY, t: Date.now(), a, held: false, timer: 0 };
@@ -172,7 +217,19 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
   };
   const onMove = (e: React.PointerEvent) => {
     const t = touch.current;
-    if (t && Math.hypot(e.clientX - t.x, e.clientY - t.y) > 12) clearTimeout(t.timer);
+    if (!t) return;
+    const dx = e.clientX - t.x;
+    const dy = e.clientY - t.y;
+    if (Math.hypot(dx, dy) > 12) clearTimeout(t.timer);
+    if (!t.held && !t.drag && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+      t.drag = true;
+      (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    }
+    if (t.drag) {
+      // no page beyond the first and the last: the page resists
+      const edge = (dx > 0 && page >= 604) || (dx < 0 && page <= 1);
+      setX(edge ? dx / 4 : dx);
+    }
   };
   const onUp = (e: React.PointerEvent) => {
     const t = touch.current;
@@ -182,7 +239,13 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
     if (t.held) return;
     const dx = e.clientX - t.x;
     const dy = e.clientY - t.y;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) turn(dx > 0 ? 1 : -1); // Arabic book: swipe right = next page
+    const w = track.current?.clientWidth || 360;
+    const fast = Math.abs(dx) / Math.max(1, Date.now() - t.t) > 0.35; // a quick flick
+    if (t.drag) {
+      // Arabic book: swipe right = next page
+      if (Math.abs(dx) > w * 0.22 || (fast && Math.abs(dx) > 30)) slide(dx > 0 ? 1 : -1);
+      else setX(0, true);
+    } else if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) slide(dx > 0 ? 1 : -1);
     else if (Math.hypot(dx, dy) < 12) setUi((v) => !v);
   };
 
@@ -208,23 +271,36 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={onUp}
-          onPointerCancel={() => touch.current && clearTimeout(touch.current.timer)}
+          onPointerCancel={() => {
+            if (touch.current) clearTimeout(touch.current.timer);
+            if (touch.current?.drag) setX(0, true);
+            touch.current = null;
+          }}
           onContextMenu={(e) => e.preventDefault()}
           data-testid="page"
         >
-          {qpc && (
-            <div className="qpc-ink relative min-h-0 flex-1">
-              <MushafPage
-                key={page}
-                page={page}
-                tajweed={st.tajweed}
-                ayahClass={(a) => `${sel === a ? "bg-gold-100" : playing === a ? "bg-brand-100" : focus === a ? "bg-gold-50" : ""} ${isBm(a) ? "qpc-bm" : ""}`}
-              />
+          {qs !== "fail" && (
+            <div className="relative min-h-0 flex-1">
+              <div ref={track} className="absolute inset-0 will-change-transform">
+                {[page, page + 1, page - 1].map(
+                  (p, i) =>
+                    p >= 1 &&
+                    p <= 604 && (
+                      <Pane
+                        key={p}
+                        page={p}
+                        pos={[0, -1, 1][i]}
+                        tajweed={st.tajweed}
+                        ayahClass={(a) => `${sel === a ? "bg-gold-100" : playing === a ? "bg-brand-100" : focus === a ? "bg-gold-50" : ""} ${isBm(a) ? "qpc-bm" : ""}`}
+                      />
+                    ),
+                )}
+              </div>
             </div>
           )}
-          <div ref={box} className={`relative min-h-0 flex-1 ${qpc ? "hidden" : ""}`}>
+          <div ref={box} className={`relative min-h-0 flex-1 ${qs !== "fail" ? "hidden" : ""}`}>
             <div ref={content} className={`absolute inset-x-0 top-0 ${fitted && qs === "fail" ? "" : "invisible"}`} style={{ fontSize: "var(--q-size)" }}>
-              {blocks.map((b) => (
+              {qs === "fail" && blocks.map((b) => (
                 <section key={b.sura}>
                   {b.ayat[0] === Q().suras[b.sura][3] && <PageSuraHead sura={b.sura} />}
                   <p className="quran fit text-stone-900">

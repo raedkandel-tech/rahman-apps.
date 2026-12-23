@@ -106,7 +106,9 @@ let len = 0; // samples in the current segment
 let decodedAt = 0; // segment length at the last partial decode
 let speechSamples = 0;
 let lastSpeechEnd = 0; // position (in segment) where speech was last heard
-let noise = 0.004; // running noise floor
+let noise = 0.004; // noise floor
+let silRun = 0; // silent samples since the last speech
+let pauseCut = -1; // a pause after speech already in the buffer (where the phrase ends), even if new speech has begun
 let busy = false;
 let running = false;
 let segId = 0;
@@ -146,7 +148,8 @@ function append(x: Float32Array) {
     nb.set(buf.subarray(0, len));
     buf = nb;
   }
-  // voice activity: per 30 ms frame energy against an adaptive noise floor
+  // voice activity: per 30 ms frame energy against an adaptive noise floor. The floor follows the quiet moments
+  // but is not allowed to climb into the voice (in a noisy room it used to rise until the reciter counted as silence)
   for (let o = 0; o + FRAME <= x.length; o += FRAME) {
     let e = 0;
     for (let i = o; i < o + FRAME; i++) e += x[i] * x[i];
@@ -155,7 +158,13 @@ function append(x: Float32Array) {
     if (rms > thr) {
       speechSamples += FRAME;
       lastSpeechEnd = len + o + FRAME;
-    } else noise = noise * 0.95 + rms * 0.05;
+      silRun = 0;
+    } else {
+      noise = noise * 0.95 + Math.min(rms, noise * 1.2) * 0.05;
+      silRun += FRAME;
+      // the end of a phrase, noted as it happens: the decoder may be busy, and the pause must not be missed
+      if (pauseCut < 0 && speechSamples > SR * 0.2 && silRun >= SR * 0.42) pauseCut = lastSpeechEnd;
+    }
   }
   buf.set(x, len);
   len += x.length;
@@ -171,12 +180,15 @@ async function decode(samples: Float32Array): Promise<string> {
 async function finalize(cut: number) {
   const id = segId++;
   const hadSpeech = speechSamples > SR * 0.25;
-  const piece = buf.slice(0, Math.min(len, cut + SR * 0.15));
+  // keep a little after the cut: the soft end of the last word (ـر، ـن، a madd fading out) is quiet but needed
+  const piece = buf.slice(0, Math.min(len, cut + SR * 0.3));
   const rest = buf.slice(cut, len);
   len = 0;
   decodedAt = 0;
   speechSamples = 0;
   lastSpeechEnd = 0;
+  silRun = 0;
+  pauseCut = -1;
   buf.fill(0, 0, Math.min(buf.length, piece.length + rest.length));
   if (rest.length) append(rest);
   const text = hadSpeech ? await decode(piece) : "";
@@ -187,19 +199,20 @@ async function tick() {
   if (busy || !asr) return;
   busy = true;
   try {
-    const silence = len - lastSpeechEnd;
-    if (speechSamples > SR * 0.2 && silence > SR * 0.42) {
+    if (pauseCut >= 0) {
       // a pause after speech: the end of a phrase
-      await finalize(lastSpeechEnd);
-    } else if (len > SR * 10) {
-      // long phrase without a pause: cut at the quietest point of the last 3 s
+      await finalize(pauseCut);
+    } else if (len > SR * 8) {
+      // long phrase without a pause: cut at the quietest moment (200 ms) of the last 4 s, between two words
+      // (shorter pieces: the listener drops fewer words, above all in a phrase that repeats itself)
+      const win = FRAME * 7;
       let best = len - SR, bestE = Infinity;
-      for (let o = len - SR * 3; o + FRAME <= len - SR * 0.5; o += FRAME) {
+      for (let o = len - SR * 4; o + win <= len - SR * 0.5; o += FRAME) {
         let e = 0;
-        for (let i = o; i < o + FRAME; i++) e += buf[i] * buf[i];
+        for (let i = o; i < o + win; i++) e += buf[i] * buf[i];
         if (e < bestE) {
           bestE = e;
-          best = o + FRAME / 2;
+          best = o + win / 2;
         }
       }
       await finalize(best);
@@ -212,6 +225,7 @@ async function tick() {
       // only silence: drop it
       len = 0;
       decodedAt = 0;
+      silRun = 0;
     }
   } finally {
     busy = false;
@@ -228,6 +242,8 @@ self.onmessage = async (ev: MessageEvent) => {
     decodedAt = 0;
     speechSamples = 0;
     lastSpeechEnd = 0;
+    silRun = 0;
+    pauseCut = -1;
     skip = m.skip || 0;
     if (!timer) timer = setInterval(() => running && tick(), 80);
   } else if (m.type === "audio") {
