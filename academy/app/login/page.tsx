@@ -47,12 +47,13 @@ export default function LoginPage() {
               : "أدخل بيانات حسابك للمتابعة."}
           </p>
           {searchParams.ok && <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{searchParams.ok}</div>}
+          {searchParams.revoked && <div className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">أوقفت الإدارة وصول حسابك إلى الحلقات، فحُذفت بياناتها من هذا الجهاز.</div>}
           {searchParams.err && <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{searchParams.err}</div>}
           <LoginForm firstRun={firstRun} />
           <div className="my-4 flex items-center gap-3 text-xs text-stone-400"><span className="h-px flex-1 bg-stone-200" />أو<span className="h-px flex-1 bg-stone-200" /></div>
           <GoogleLogin />
           {firstRun && <p className="mt-2 text-center text-xs text-stone-500">جوال جديد؟ ادخل بحسابك (Google أو حساب المدرسة) فتعود بيانات الأكاديمية كلها.</p>}
-          <a href="/teacher/" className="mt-4 block text-center text-sm text-brand-700 underline" data-testid="teacher-link">أنا معلم ومعي رمز من المدير</a>
+          <a href="/teacher/" className="mt-4 block text-center text-sm text-brand-700 underline" data-testid="teacher-link">أنا معلم ومعي رمز (بدل الحساب) من المدير</a>
         </div>
         {firstRun && (
           <div className="card mt-4 p-5">

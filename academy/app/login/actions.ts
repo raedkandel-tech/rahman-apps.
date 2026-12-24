@@ -3,7 +3,7 @@ import { hasTable, restoreBytes, saveNow } from "@/lib/sqlite";
 import { get, run, logActivity } from "@/lib/db";
 import { createSession, destroySession, hashPassword, verifyPassword } from "@/lib/auth";
 import { str } from "@/lib/utils";
-import { cloud, cloudProfile, cloudSignIn, cloudSignOut, isCloudHash, loginToEmail, parseCloudHash, type CloudLogin } from "@/lib/cloud";
+import { cloud, cloudProfile, localRoleFor, cloudSignIn, cloudSignOut, isCloudHash, loginToEmail, parseCloudHash, type CloudLogin } from "@/lib/cloud";
 import { linkLocal } from "@/lib/localLink";
 import { cloudSpace, mySpaces, switchTo } from "@/lib/cloudStore";
 
@@ -49,6 +49,17 @@ async function enter(id: number): Promise<never> {
 /** a fresh phone: the center's data comes back from the server, then the account opens */
 async function finishCloud(r: Extract<CloudLogin, { ok: true }>, username: string, password: string | null): Promise<LoginState> {
   const fresh = get<{ c: number }>("SELECT COUNT(*) AS c FROM users")!.c === 0;
+  // a teacher's account: this phone receives his circles only
+  if (localRoleFor(r.roles, r.isFounder) === "teacher" && !cloudSpace()) {
+    let uid: number;
+    try {
+      const { joinByAccount } = await import("@/lib/teacherAccount");
+      uid = await joinByAccount();
+    } catch (e) {
+      return { error: (e as Error).message };
+    }
+    return enter(uid);
+  }
   if (fresh && !cloudSpace()) {
     let spaces;
     try { spaces = await mySpaces(); } catch (e) {
@@ -99,9 +110,11 @@ export async function logoutAction() {
   // a teacher's phone: leaving removes the academy's data from it (after sending what is left)
   const share = await import("@/lib/share");
   if (share.teacherMode()) {
-    if (!confirm("الخروج من جهاز المعلم؟ ستُحذف بيانات الحلقات من هذا الجوال، ويمكنك الدخول لاحقاً بالرمز نفسه.")) return;
+    const byAccount = (await import("@/lib/teacherAccount")).teacherByAccount();
+    if (!confirm(byAccount ? "تسجيل الخروج؟ ستُحذف بيانات الحلقات من هذا الجوال، وتعود بالدخول بحسابك." : "الخروج من جهاز المعلم؟ ستُحذف بيانات الحلقات من هذا الجوال، ويمكنك الدخول لاحقاً بالرمز نفسه.")) return;
     await share.teacherRound();
     await share.leaveTeacherMode();
+    if (byAccount) { await cloudSignOut(); window.location.replace("/login/"); return; }
     window.location.replace("/teacher/");
     return;
   }

@@ -1,6 +1,7 @@
 "use client";
 import { ShareCard } from "@/components/ShareCard";
 import { RafiqCard } from "@/components/RafiqCard";
+import { TeacherAccountCard } from "@/components/TeacherAccountCard";
 import { useSP, usePageParams } from "@/lib/page";
 import Link from "next/link";
 import { notFound } from "@/lib/nav";
@@ -39,6 +40,7 @@ export default function TeacherPage() {
       <div className="grid gap-6 lg:grid-cols-5">
         {editable && (
           <div className="grid gap-4 md:grid-cols-2 lg:col-span-5">
+            {user.role === "admin" && <TeacherAccountCard teacherId={id} name={t.name ?? ""} phone={t.phone ?? null} />}
             <ShareCard kind="teacher" refId={id} name={t.name ?? ""} phone={t.phone ?? null} />
             <RafiqCard kind="teacher" refId={id} name={t.name ?? ""} cloudId={(t as { cloud_id?: string | null }).cloud_id ?? null} phone={t.phone ?? null} gender={t.gender ?? null} />
           </div>

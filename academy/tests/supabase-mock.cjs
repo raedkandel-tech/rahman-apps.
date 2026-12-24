@@ -33,7 +33,32 @@ function makeMock() {
   };
   const deny = () => { throw new Error("لا تملك صلاحية الوصول إلى بيانات هذا المركز"); };
 
+  const tlinks = []; // { space_id, teacher_id, user_id, code, name }
+  const byId = (id) => [...users.values()].find((x) => x.id === id);
   const rpc = {
+    admin_create_user: (u, a) => {
+      if (!isMgr(u)) throw new Error("غير مسموح: للمدير فقط");
+      const email = `${a.p_login}@rahman.app`;
+      if (users.has(email)) throw new Error("اسم الدخول مستخدم مسبقاً، اختر اسماً آخر");
+      addUser(a.p_login, a.p_password, a.p_full_name, a.p_roles, false, []);
+      return users.get(email).id;
+    },
+    academy_teacher_set: (u, a) => {
+      if (!can(u, a.p_space)) deny();
+      const i = tlinks.findIndex((x) => x.space_id === a.p_space && x.teacher_id === a.p_teacher);
+      if (i >= 0) tlinks.splice(i, 1);
+      if (a.p_user) {
+        tlinks.push({ space_id: a.p_space, teacher_id: a.p_teacher, user_id: a.p_user, code: a.p_code, name: a.p_name });
+        const t = byId(a.p_user); if (t && !t.roles.includes("teacher")) t.roles.push("teacher");
+      }
+      return null;
+    },
+    academy_teacher_list: (u, a) => {
+      if (!can(u, a.p_space)) deny();
+      return tlinks.filter((x) => x.space_id === a.p_space).map((x) => { const t = byId(x.user_id); return { teacher_id: x.teacher_id, user_id: x.user_id, full_name: t?.name, username: t?.email.split("@")[0], active: !t?.disabled }; });
+    },
+    academy_teacher_accounts: (u) => (!isMgr(u) ? deny() : [...users.values()].filter((x) => x.roles.includes("teacher")).map((x) => ({ user_id: x.id, full_name: x.name, username: x.email.split("@")[0] }))),
+    academy_my_teaching: (u) => tlinks.filter((x) => x.user_id === u?.id && !u.disabled).map((x) => ({ space_id: x.space_id, center: spaces.find((s) => s.id === x.space_id)?.name, teacher_id: x.teacher_id, code: x.code, name: x.name })),
     is_manager: (u) => isMgr(u),
     academy_mine: (u) => spaces.filter((s) => can(u, s.id)).map((s) => ({ ...s, head: head(s.id), fin: fin(u, s.id) })),
     academy_free_centers: (u) => (isMgr(u) ? centers.filter((c) => !spaces.some((s) => s.center_id === c.id)) : []),
@@ -139,6 +164,6 @@ function makeMock() {
     }
     return ok({ message: "not mocked: " + p }, 404);
   }
-  return { URL: URL_, handle, addUser, spaces, log, snaps, stats };
+  return { URL: URL_, handle, addUser, spaces, log, snaps, stats, tlinks, users };
 }
 module.exports = { makeMock };

@@ -418,6 +418,33 @@ export const subscribeTeacher = (f: () => void) => { tSubs.add(f); return () => 
 const tSet = (p: Partial<TeacherStatus>) => { Object.assign(teacherStatus, p); tSubs.forEach((f) => f()); };
 
 let tBusy = false;
+let acctAt = 0;
+/** a teacher signed in with his account: follow what the server says about him (true = this round stops) */
+async function accountGone(code: string, now = false): Promise<boolean> {
+  const ta = await import("./teacherAccount");
+  if (!ta.teacherByAccount() || (!now && Date.now() - acctAt < 300000)) return false;
+  acctAt = Date.now();
+  const r = await ta.checkAccount(code);
+  if (r === "keep") return false;
+  if (r === "gone") {
+    await leaveTeacherMode();
+    tSet({ state: "revoked" });
+    location.href = "/login/?revoked=1";
+    return true;
+  }
+  // a new link from the manager: move to it, keeping what was not sent yet is not possible across codes
+  await sendPending(code).catch(() => {});
+  const got = await readDown<TSnap>(r.code);
+  if (!got || got.data.revoked) return false;
+  localStorage.setItem(TKEY, r.code);
+  localStorage.removeItem(LOADED);
+  ensureLocal();
+  db().exec("DELETE FROM _share_sent; DELETE FROM _share_pending;");
+  loadTeacherCopy(got.data, got.n);
+  await saveNow();
+  tSet({ version: teacherStatus.version + 1 });
+  return true;
+}
 /** one round on the teacher's phone: send his reports, then fetch the newest copy */
 export async function teacherRound() {
   const code = teacherCode();
@@ -427,10 +454,12 @@ export async function teacherRound() {
     collectPending();
     await saveNow();
     await sendPending(code);
+    if (await accountGone(code)) return;
     const snapN = await downHead(code);
     if (snapN > Number(localStorage.getItem(LOADED) ?? 0) || all("SELECT 1 FROM _share_sent LIMIT 1").length) {
       const got = await readDown<TSnap>(code);
       if (got?.data.revoked) {
+        if (await accountGone(code, true)) return;
         await leaveTeacherMode();
         tSet({ state: "revoked" });
         location.href = "/teacher/?revoked=1";
@@ -496,6 +525,7 @@ export async function joinTeacher(code: string) {
 }
 export async function leaveTeacherMode() {
   localStorage.removeItem(TKEY);
+  localStorage.removeItem("academy:teacher-acct");
   localStorage.removeItem(LOADED);
   const { wipeAll } = await import("./sqlite");
   await wipeAll();

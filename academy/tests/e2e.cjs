@@ -276,7 +276,40 @@ async function main() {
     await a.waitForSelector('[data-testid="center-row"]', { timeout: 15000 });
     check("combined report lists every center", (await a.$$('[data-testid="center-row"]')).length === 2 && (await a.textContent('[data-testid="center-total"]')).includes("المجموع"));
 
-    const errs = [...a.errors, ...b.errors, ...t.errors, ...p.errors, ...c.errors, ...d.errors];
+    /* ---------- a teacher with his own account ---------- */
+    await a.goto(B + th);
+    await a.waitForSelector('[data-testid="teacher-acc-new"]', { timeout: 20000 });
+    await a.click('[data-testid="teacher-acc-new"]');
+    await a.fill('[data-testid="teacher-acc-login"]', "tch");
+    await a.click('[data-testid="teacher-acc-create"]');
+    await a.waitForSelector('[data-testid="teacher-new-pw"]', { timeout: 20000 });
+    const pw = (await a.textContent('[data-testid="teacher-new-pw"]')).match(/كلمة المرور: ([a-z0-9]+)/)[1];
+    check("the manager makes the teacher's account and links it", mock.tlinks.length === 1 && !!pw);
+    const e = await newDevice(br, mock, 400);
+    await e.goto(B + "/login/");
+    const fe = e.locator("form").filter({ has: e.locator('input[name="username"]') }).filter({ hasNot: e.locator('input[name="confirm"]') });
+    await fe.locator('input[name="username"]').fill("tch");
+    await fe.locator('input[name="password"]').fill(pw);
+    await fe.locator("button").click();
+    let tOk = await e.waitForSelector('[data-testid="today-teacher"]', { timeout: 30000 }).then(() => true).catch(async () => { console.log("teacher login:", e.url(), (await text(e)).slice(0, 300)); return false; });
+    check("the teacher signs in with his account and gets his circles", tOk);
+    await e.goto(B + "/students/");
+    await sleep(800);
+    const tm = await e.innerText("main");
+    check("his account shows his students, without phones or money", tm.includes("طالب") && !/\+963|\$|ل\.س/.test(tm));
+    await a.goto(B + th);
+    await a.waitForSelector('[data-testid="teacher-unlink"]', { timeout: 20000 });
+    await a.click('[data-testid="teacher-unlink"]');
+    await a.waitForSelector('[data-testid="teacher-acc-new"]', { timeout: 20000 });
+    let gone = false;
+    for (let i = 0; i < 10 && !gone; i++) {
+      await e.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))).catch(() => {});
+      await sleep(2000);
+      gone = e.url().includes("revoked");
+    }
+    check("unlinking removes the circles from the teacher's phone", gone, e.url());
+
+    const errs = [...a.errors, ...b.errors, ...t.errors, ...p.errors, ...c.errors, ...d.errors, ...e.errors];
     check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
   } catch (e) {
     console.error("✗ crashed:", e.message);
