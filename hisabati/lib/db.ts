@@ -1,4 +1,5 @@
 import { all, get, run, tx, openDb } from "./sqlite";
+import { CURRENCIES, curOk } from "./utils";
 export { all, get, run, tx };
 
 export const DB_NAME = "hisabati";
@@ -46,7 +47,25 @@ CREATE TABLE IF NOT EXISTS transactions (
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));
 CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions(date);
 `;
-export const openAppDb = () => openDb(DB_NAME, SCHEMA);
+/** Columns added after the first version (old phones and backups get them on open). */
+function migrate() {
+  const cols = (t: string) => all<{ name: string }>(`PRAGMA table_info(${t})`).map((c) => c.name);
+  if (!cols("wallets").includes("currency")) {
+    // the old single currency becomes the currency of every existing wallet
+    const old = get<{ value: string }>("SELECT value FROM settings WHERE key = 'currency_symbol'")?.value ?? "";
+    const cur = /\$|دولار|usd/i.test(old) ? "USD" : /₺|ترك|try/i.test(old) ? "TRY" : "SYP";
+    run("ALTER TABLE wallets ADD COLUMN currency TEXT NOT NULL DEFAULT 'SYP'");
+    run("UPDATE wallets SET currency = ?", cur);
+    run("INSERT OR IGNORE INTO settings (key, value) VALUES ('main_currency', ?)", cur);
+  }
+  if (!cols("debts").includes("currency")) {
+    run("ALTER TABLE debts ADD COLUMN currency TEXT NOT NULL DEFAULT 'SYP'");
+    run("UPDATE debts SET currency = (SELECT value FROM settings WHERE key = 'main_currency') WHERE EXISTS (SELECT 1 FROM settings WHERE key = 'main_currency')");
+  }
+  // a transfer between two currencies: how much arrived in the other wallet
+  if (!cols("transactions").includes("to_amount")) run("ALTER TABLE transactions ADD COLUMN to_amount REAL");
+}
+export const openAppDb = () => openDb(DB_NAME, SCHEMA, migrate);
 type Param = string | number | null;
 
 export function setting(key: string, def = ""): string {
@@ -55,21 +74,32 @@ export function setting(key: string, def = ""): string {
 export function setSetting(key: string, value: string) {
   run("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value);
 }
+/** The main currency (budgets, goals and bills are kept in it). */
+export function mainCur() {
+  return curOk(setting("main_currency", "SYP"));
+}
 export function currency() {
-  return { symbol: setting("currency_symbol", "ل.س"), decimals: Number(setting("decimals", "0")) };
+  const c = CURRENCIES[mainCur()];
+  return { symbol: c.symbol, decimals: c.dec, code: mainCur() };
+}
+/** Currencies of the active wallets, the main one first. */
+export function usedCurs(): string[] {
+  const m = mainCur();
+  const list = all<{ c: string }>("SELECT DISTINCT currency AS c FROM wallets WHERE active = 1").map((r) => curOk(r.c));
+  return [m, ...list.filter((c) => c !== m)].filter((c, i, a) => a.indexOf(c) === i && (c === m || list.includes(c)));
 }
 
 /** Signed effect of every transaction on each wallet. */
 const EFFECTS = `
   SELECT wallet_id AS w, CASE WHEN type IN ('income','debt_in') THEN amount ELSE -amount END AS v, date FROM transactions WHERE wallet_id IS NOT NULL
-  UNION ALL SELECT to_wallet_id, amount, date FROM transactions WHERE type = 'transfer' AND to_wallet_id IS NOT NULL`;
+  UNION ALL SELECT to_wallet_id, COALESCE(to_amount, amount), date FROM transactions WHERE type = 'transfer' AND to_wallet_id IS NOT NULL`;
 export function walletBalances(upTo?: string) {
-  return all<{ id: number; name: string; kind: string; color: string | null; active: number; opening_balance: number; balance: number }>(
+  return all<{ id: number; name: string; kind: string; currency: string; color: string | null; active: number; opening_balance: number; balance: number }>(
     `SELECT w.*, w.opening_balance + COALESCE((SELECT SUM(v) FROM (${EFFECTS}) e WHERE e.w = w.id ${upTo ? "AND e.date <= ?" : ""}),0) AS balance
        FROM wallets w ORDER BY w.active DESC, w.sort, w.id`, ...(upTo ? [upTo] : []));
 }
 
-export type DebtRow = { id: number; person: string; phone: string | null; direction: "lent" | "borrowed"; date: string; due_date: string | null; note: string | null; closed: number; total: number; paid: number; remaining: number };
+export type DebtRow = { id: number; person: string; phone: string | null; currency: string; direction: "lent" | "borrowed"; date: string; due_date: string | null; note: string | null; closed: number; total: number; paid: number; remaining: number };
 export function debts(where = "1=1", ...p: Param[]) {
   return all<DebtRow>(
     `SELECT d.*,

@@ -1,18 +1,18 @@
 import { redirect } from "@/lib/nav";
 import { requireUser } from "@/lib/auth";
 import { get, run } from "@/lib/db";
-import { WALLET_KINDS, num, str } from "@/lib/utils";
+import { WALLET_KINDS, curOk, num, str } from "@/lib/utils";
 
 export async function addWallet(fd: FormData) {
   await requireUser();
   const name = str(fd, "name");
-  if (name) run("INSERT INTO wallets (name, kind, opening_balance, sort) VALUES (?,?,?, (SELECT COALESCE(MAX(sort),0)+1 FROM wallets))",
-    name, WALLET_KINDS[str(fd, "kind")] ? str(fd, "kind") : "other", num(fd, "opening"));
+  if (name) run("INSERT INTO wallets (name, kind, currency, opening_balance, sort) VALUES (?,?,?,?, (SELECT COALESCE(MAX(sort),0)+1 FROM wallets))",
+    name, WALLET_KINDS[str(fd, "kind")] ? str(fd, "kind") : "other", curOk(str(fd, "currency")), num(fd, "opening"));
   redirect("/wallets?ok=" + encodeURIComponent("تمت إضافة المحفظة"));
 }
 export async function updateWallet(id: number, fd: FormData) {
   await requireUser();
-  run("UPDATE wallets SET name = ?, kind = ?, opening_balance = ?, active = ? WHERE id = ?", str(fd, "name"), str(fd, "kind"), num(fd, "opening"), fd.get("active") ? 1 : 0, id);
+  run("UPDATE wallets SET name = ?, kind = ?, currency = ?, opening_balance = ?, active = ? WHERE id = ?", str(fd, "name"), str(fd, "kind"), curOk(str(fd, "currency")), num(fd, "opening"), fd.get("active") ? 1 : 0, id);
   redirect(`/wallets/view?id=${id}&ok=` + encodeURIComponent("تم الحفظ"));
 }
 /** Reconcile: set the real balance, the difference is recorded as income/expense "تسوية". */

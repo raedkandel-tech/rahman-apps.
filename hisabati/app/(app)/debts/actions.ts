@@ -1,7 +1,7 @@
 import { redirect } from "@/lib/nav";
 import { requireUser } from "@/lib/auth";
 import { get, run, tx } from "@/lib/db";
-import { num, optInt, optStr, str, today } from "@/lib/utils";
+import { curOk, num, optInt, optStr, str, today } from "@/lib/utils";
 
 export async function addDebt(fd: FormData) {
   await requireUser();
@@ -9,9 +9,12 @@ export async function addDebt(fd: FormData) {
   const dir = str(fd, "direction") === "borrowed" ? "borrowed" : "lent";
   if (!person || amount <= 0) redirect("/debts?err=" + encodeURIComponent("اكتب الاسم والمبلغ"));
   const date = str(fd, "date") || today();
+  const wallet = optInt(fd, "wallet_id");
+  // a debt is in the currency of the wallet the money came from (or the chosen one for an old debt)
+  const cur = wallet ? get<{ c: string }>("SELECT currency AS c FROM wallets WHERE id = ?", wallet)?.c : curOk(str(fd, "currency"));
   const id = tx(() => {
-    const id = Number(run("INSERT INTO debts (person, phone, direction, date, due_date, note) VALUES (?,?,?,?,?,?)", person, optStr(fd, "phone"), dir, date, optStr(fd, "due_date"), optStr(fd, "note")).lastInsertRowid);
-    run("INSERT INTO transactions (date, type, amount, wallet_id, debt_id, note) VALUES (?,?,?,?,?,?)", date, dir === "lent" ? "debt_out" : "debt_in", amount, optInt(fd, "wallet_id"), id, optStr(fd, "note"));
+    const id = Number(run("INSERT INTO debts (person, phone, direction, date, due_date, note, currency) VALUES (?,?,?,?,?,?,?)", person, optStr(fd, "phone"), dir, date, optStr(fd, "due_date"), optStr(fd, "note"), curOk(cur)).lastInsertRowid);
+    run("INSERT INTO transactions (date, type, amount, wallet_id, debt_id, note) VALUES (?,?,?,?,?,?)", date, dir === "lent" ? "debt_out" : "debt_in", amount, wallet, id, optStr(fd, "note"));
     return id;
   });
   redirect(`/debts/view?id=${id}&ok=` + encodeURIComponent("تم تسجيل الدين"));
@@ -19,9 +22,12 @@ export async function addDebt(fd: FormData) {
 /** kind=pay: repayment (reduces debt) — kind=more: additional amount on the same debt */
 export async function debtMove(id: number, fd: FormData) {
   await requireUser();
-  const d = get<{ direction: string }>("SELECT direction FROM debts WHERE id = ?", id);
+  const d = get<{ direction: string; currency: string }>("SELECT direction, currency FROM debts WHERE id = ?", id);
   const amount = num(fd, "amount");
   if (!d || amount <= 0) redirect(`/debts/view?id=${id}&err=` + encodeURIComponent("اكتب المبلغ"));
+  const w = optInt(fd, "wallet_id");
+  if (w && get<{ c: string }>("SELECT currency AS c FROM wallets WHERE id = ?", w)?.c !== d!.currency)
+    redirect(`/debts/view?id=${id}&err=` + encodeURIComponent("اختر محفظة بعملة الدين نفسها (أو صرّف أولاً بتحويل)"));
   const more = str(fd, "kind") === "more";
   const out = (d!.direction === "lent") === more; // lent+more or borrowed+pay => money leaves
   run("INSERT INTO transactions (date, type, amount, wallet_id, debt_id, note) VALUES (?,?,?,?,?,?)",

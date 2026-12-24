@@ -7,7 +7,7 @@ import { Badge, Empty, Flash, PageHeader, Section, Stat } from "@/components/ui"
 import { ExcelBar } from "@/components/ExcelTools";
 import { ConfirmButton, SubmitButton } from "@/components/client";
 import BudgetBar from "@/components/BudgetBar";
-import { money, monthEnd, monthLabel, thisMonth } from "@/lib/utils";
+import { CURRENCIES, money, moneyC, monthEnd, monthLabel, thisMonth } from "@/lib/utils";
 import { addBill, addCategory, deleteBill, payBill, saveBudgets, toggleCategory } from "./actions";
 
 export default function BudgetPage() {
@@ -18,7 +18,7 @@ export default function BudgetPage() {
   const M = (n: number) => money(n, symbol, decimals);
   const m = thisMonth();
   const cats = all<{ id: number; name: string; type: string; icon: string | null; budget: number | null; active: number }>("SELECT * FROM categories ORDER BY type DESC, active DESC, id");
-  const spent = new Map(spendByCategory(`${m}-01`, monthEnd(m)).map((s) => [s.id, s.v]));
+  const spent = new Map(spendByCategory(`${m}-01`, monthEnd(m)).map((s) => [s.id, s.v])); // main currency only
   const bs = budgets(m);
   const totalBudget = bs.reduce((a, b) => a + b.budget, 0), totalSpent = bs.reduce((a, b) => a + b.spent, 0);
   const bills = billsFor(m);
@@ -26,7 +26,7 @@ export default function BudgetPage() {
   const day = new Date().getDate();
   return (
     <>
-      <PageHeader title="الميزانية والالتزامات" subtitle={`حدّد سقفاً شهرياً لكل بند — ${monthLabel(m)}`} actions={<ExcelBar ids={["categories", "bills"]} />} />
+      <PageHeader title="الميزانية والالتزامات" subtitle={`حدّد سقفاً شهرياً لكل بند — ${monthLabel(m)} — بالـ${CURRENCIES[currency().code].label}`} actions={<ExcelBar ids={["categories", "bills"]} />} />
       <Flash msg={sp.ok} />
       {sp.err && <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{sp.err}</div>}
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -62,7 +62,7 @@ export default function BudgetPage() {
               <ul className="divide-y divide-stone-100">{bills.map((b) => (
                 <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
                   <div><b>{b.icon} {b.name}</b> <span className="text-stone-500">يوم {b.day} من كل شهر</span>
-                    <span className="block font-semibold tabular-nums">{M(b.amount)}</span></div>
+                    <span className="block font-semibold tabular-nums">{moneyC(b.amount, b.cur)}</span></div>
                   <div className="flex items-center gap-2">
                     {b.paid_id ? <Badge tone="green">✓ سُجّل هذا الشهر</Badge> : (
                       <form action={payBill.bind(null, b.id)} className="flex items-center gap-1.5">

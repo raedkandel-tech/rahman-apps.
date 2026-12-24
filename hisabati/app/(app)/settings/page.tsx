@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { Flash, PageHeader, Section } from "@/components/ui";
 import { ConfirmButton, SubmitButton } from "@/components/client";
 import { I } from "@/components/icons";
-import { thisMonth } from "@/lib/utils";
+import { CURRENCIES, thisMonth } from "@/lib/utils";
 import { InstallCard, SyncPanel } from "@/components/Sync";
 import { BackupButton, ExcelButton } from "@/components/FileButtons";
 import { setting } from "@/lib/db";
@@ -27,8 +27,9 @@ export default function SettingsPage() {
         <Section title="عام">
           <form action={saveSettings} className="space-y-3 p-5">
             <label className="label">اسمك</label><input name="name" defaultValue={u.name} className="input" />
-            <label className="label">رمز العملة</label><input name="currency_symbol" defaultValue={c.symbol} className="input" />
-            <label className="label">الكسور</label><select name="decimals" defaultValue={String(c.decimals)} className="input"><option value="0">بدون كسور</option><option value="2">خانتان</option></select>
+            <label className="label">العملة الأساسية</label>
+            <select name="main_currency" defaultValue={c.code} className="input">{Object.entries(CURRENCIES).map(([k, v]) => <option key={k} value={k}>{v.label} ({v.symbol})</option>)}</select>
+            <p className="text-xs text-stone-500">تُحسب بها الميزانية والأهداف، وتظهر أولاً. ولكل محفظة عملتها (من صفحة المحافظ).</p>
             <SubmitButton>حفظ</SubmitButton>
           </form>
         </Section>

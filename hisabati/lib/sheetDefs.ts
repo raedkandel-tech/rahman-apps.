@@ -1,7 +1,7 @@
 // Excel sheets of «حساباتي», in import order: wallets → categories → transactions → debts → goals → bills.
-import { all, get, run, walletBalances } from "./db";
+import { all, get, mainCur, run, walletBalances } from "./db";
 import { currentUser } from "./auth";
-import { TX_TYPES, today, WALLET_KINDS } from "./utils";
+import { CURRENCIES, TX_TYPES, today, WALLET_KINDS } from "./utils";
 import { norm, nz, RowError, upsert, type Entity, type Row } from "./sheets";
 
 export const APP_NAME = "حساباتي";
@@ -35,12 +35,13 @@ export const ENTITIES: Entity[] = [
     cols: [
       { key: "name", label: "اسم المحفظة", required: true, width: 20 },
       { key: "kind", label: "النوع", kind: "enum", options: Object.fromEntries(Object.entries(WALLET_KINDS).map(([k, v]) => [k, v.label])) },
+      { key: "currency", label: "العملة", kind: "enum", options: Object.fromEntries(Object.entries(CURRENCIES).map(([k, v]) => [k, v.label])), hint: "ليرة سورية / دولار / ليرة تركية" },
       { key: "opening_balance", label: "الرصيد الافتتاحي", kind: "number" },
       { key: "active", label: "فعّالة", kind: "bool" },
       { key: "balance", label: "الرصيد الحالي", readOnly: true },
     ],
     rows: () => walletBalances(),
-    save: (v) => upsert("wallets", v, { name: v.name, kind: nz(v.kind, "cash"), opening_balance: nz(v.opening_balance, 0), active: nz(v.active, 1) },
+    save: (v) => upsert("wallets", v, { name: v.name, kind: nz(v.kind, "cash"), currency: v.currency ?? (v.id ? undefined : mainCur()), opening_balance: nz(v.opening_balance, 0), active: nz(v.active, 1) },
       () => get<{ id: number }>("SELECT id FROM wallets WHERE name = ?", v.name)?.id).res,
     lists: () => ({ "المحافظ": all<{ name: string }>("SELECT name FROM wallets WHERE active = 1 ORDER BY sort, id").map((r) => r.name) }),
   },
@@ -70,10 +71,11 @@ export const ENTITIES: Entity[] = [
       { key: "amount", label: "المبلغ", kind: "number", required: true },
       { key: "wallet", label: "المحفظة", required: true, hint: "للتحويل: المحفظة التي يخرج منها المال", width: 16 },
       { key: "to_wallet", label: "إلى محفظة", hint: "للتحويل فقط", width: 16 },
+      { key: "to_amount", label: "المبلغ الواصل", kind: "number", hint: "للتحويل بين عملتين فقط: ما وصل بعملة المحفظة الأخرى" },
       { key: "category", label: "التصنيف", width: 16 },
       { key: "note", label: "ملاحظة", width: 26 },
     ],
-    rows: () => all(`SELECT t.id, t.date, t.type, t.amount, w.name AS wallet, w2.name AS to_wallet, c.name AS category, t.note
+    rows: () => all(`SELECT t.id, t.date, t.type, t.amount, t.to_amount, w.name AS wallet, w2.name AS to_wallet, c.name AS category, t.note
       FROM transactions t LEFT JOIN wallets w ON w.id = t.wallet_id LEFT JOIN wallets w2 ON w2.id = t.to_wallet_id LEFT JOIN categories c ON c.id = t.category_id
       ORDER BY t.date DESC, t.id DESC`),
     save: (v) => {
@@ -87,8 +89,11 @@ export const ENTITIES: Entity[] = [
       const from = walletId(v.wallet);
       if (transfer && !to) throw new RowError("التحويل يحتاج «إلى محفظة»");
       if (transfer && to === from) throw new RowError("لا يمكن التحويل إلى المحفظة نفسها");
+      const cur = (id: number | null) => get<{ c: string }>("SELECT currency AS c FROM wallets WHERE id = ?", id)?.c;
+      const two = transfer && cur(from) !== cur(to);
+      if (two && !(v.to_amount > 0)) throw new RowError("التحويل بين عملتين يحتاج «المبلغ الواصل»");
       return upsert("transactions", v, {
-        date: v.date, type: v.type, amount: v.amount, wallet_id: from, to_wallet_id: to,
+        date: v.date, type: v.type, amount: v.amount, to_amount: two ? v.to_amount : null, wallet_id: from, to_wallet_id: to,
         category_id: transfer ? null : v.category === undefined ? undefined : categoryId(v.category, v.type), note: v.note,
       }).res;
     },
@@ -120,8 +125,10 @@ export const ENTITIES: Entity[] = [
       if (r.res === "new") {
         if (!(v.amount > 0)) throw new RowError("اكتب «المبلغ» للدين الجديد");
         const d = get<{ date: string }>("SELECT date FROM debts WHERE id = ?", r.id)!;
+        const w = walletId(v.wallet);
+        run("UPDATE debts SET currency = COALESCE((SELECT currency FROM wallets WHERE id = ?), ?) WHERE id = ?", w, mainCur(), r.id);
         run("INSERT INTO transactions (date, type, amount, wallet_id, debt_id, note) VALUES (?,?,?,?,?,?)",
-          d.date, v.direction === "lent" ? "debt_out" : "debt_in", v.amount, walletId(v.wallet), r.id, v.note ?? null);
+          d.date, v.direction === "lent" ? "debt_out" : "debt_in", v.amount, w, r.id, v.note ?? null);
       }
       return r.res;
     },

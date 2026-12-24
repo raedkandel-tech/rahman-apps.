@@ -14,6 +14,7 @@ export default function Sidebar({
   user,
   roleLabel,
   logout,
+  noMobileMenu = false,
 }: {
   items: NavItem[];
   academy: string;
@@ -21,6 +22,8 @@ export default function Sidebar({
   user: string;
   roleLabel: string;
   logout: () => Promise<void>;
+  /** the phone uses a bottom bar instead of the side menu */
+  noMobileMenu?: boolean;
 }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -35,9 +38,9 @@ export default function Sidebar({
           <Logo size={30} />
           <span className="font-bold">{academy}</span>
         </div>
-        <button onClick={() => setOpen(true)} aria-label="القائمة" className="rounded-lg p-1.5 hover:bg-white/10">
+        {!noMobileMenu && <button onClick={() => setOpen(true)} aria-label="القائمة" className="rounded-lg p-1.5 hover:bg-white/10">
           {I.menu}
-        </button>
+        </button>}
       </div>
       {open && <div className="fixed inset-0 z-40 bg-black/40 lg:hidden" onClick={() => setOpen(false)} />}
       <aside

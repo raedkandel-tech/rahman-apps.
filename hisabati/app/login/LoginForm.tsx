@@ -9,7 +9,10 @@ export default function LoginForm({ firstRun }: { firstRun: boolean }) {
       {firstRun && (
         <>
           <div><label className="label">اسمك</label><input name="name" className="input" required /></div>
-          <div><label className="label">رصيدك النقدي الحالي تقريباً (اختياري)</label><input name="cash" inputMode="numeric" className="input" placeholder="0" /></div>
+          <div className="grid grid-cols-2 gap-2">
+            <div><label className="label">معك ليرة نقداً (اختياري)</label><input name="cash" inputMode="numeric" className="input" placeholder="0" /></div>
+            <div><label className="label">معك دولار نقداً (اختياري)</label><input name="usd" inputMode="decimal" className="input" placeholder="0" /></div>
+          </div>
         </>
       )}
       <div><label className="label">اسم المستخدم</label><input name="username" className="input" required autoComplete="username" dir="ltr" /></div>

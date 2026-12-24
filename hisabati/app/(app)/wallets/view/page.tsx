@@ -1,11 +1,11 @@
 "use client";
 import { useSP, usePageParams } from "@/lib/page";
 import { notFound } from "@/lib/nav";
-import { all, currency, walletBalances } from "@/lib/db";
+import { all, walletBalances } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { Flash, PageHeader, Section, Stat } from "@/components/ui";
 import { SubmitButton } from "@/components/client";
-import { WALLET_KINDS, dateLabel, money } from "@/lib/utils";
+import { CURRENCIES, WALLET_KINDS, dateLabel, moneyC } from "@/lib/utils";
 import { reconcile, updateWallet } from "../actions";
 
 export default function WalletPage() {
@@ -14,20 +14,21 @@ export default function WalletPage() {
   requireUser();
   const { id } = params;
   const sp = searchParams;
-  const { symbol, decimals } = currency();
-  const M = (n: number) => money(n, symbol, decimals);
   const w = walletBalances().find((x) => x.id === Number(id));
   if (!w) notFound();
-  const rows = all<{ id: number; date: string; type: string; amount: number; note: string | null; wallet_id: number; to_wallet_id: number | null; cat: string | null; icon: string | null; other: string | null; person: string | null }>(
+  const M = (n: number) => moneyC(n, w.currency);
+  const rows = all<{ id: number; date: string; type: string; amount: number; to_amount: number | null; note: string | null; wallet_id: number; to_wallet_id: number | null; cat: string | null; icon: string | null; other: string | null; person: string | null }>(
     `SELECT t.*, c.name AS cat, c.icon, CASE WHEN t.wallet_id = ? THEN w2.name ELSE w1.name END AS other, d.person
        FROM transactions t LEFT JOIN categories c ON c.id = t.category_id LEFT JOIN wallets w1 ON w1.id = t.wallet_id LEFT JOIN wallets w2 ON w2.id = t.to_wallet_id LEFT JOIN debts d ON d.id = t.debt_id
       WHERE t.wallet_id = ? OR t.to_wallet_id = ? ORDER BY t.date, t.id`, w.id, w.id, w.id);
   let bal = w.opening_balance;
   const ledger = rows.map((t) => {
     const into = t.type === "income" || t.type === "debt_in" || (t.type === "transfer" && t.to_wallet_id === w.id);
-    bal += into ? t.amount : -t.amount;
+    // money that arrived from another currency is counted in this wallet's currency
+    const amount = t.type === "transfer" && into && t.to_amount != null ? t.to_amount : t.amount;
+    bal += into ? amount : -amount;
     const label = t.type === "transfer" ? (into ? `تحويل من ${t.other}` : `تحويل إلى ${t.other}`) : t.person ? `دين — ${t.person}` : `${t.icon ?? ""} ${t.cat ?? (into ? "دخل" : "مصروف")}`;
-    return { ...t, into, bal, label };
+    return { ...t, amount, into, bal, label };
   }).reverse();
   const inSum = ledger.filter((l) => l.into).reduce((a, l) => a + l.amount, 0), outSum = ledger.filter((l) => !l.into).reduce((a, l) => a + l.amount, 0);
   return (
@@ -62,6 +63,7 @@ export default function WalletPage() {
             <form action={updateWallet.bind(null, w.id)} className="space-y-3 p-5 text-sm">
               <input name="name" defaultValue={w.name} className="input" />
               <select name="kind" defaultValue={w.kind} className="input">{Object.entries(WALLET_KINDS).map(([k, v]) => <option key={k} value={k}>{v.icon} {v.label}</option>)}</select>
+              <select name="currency" defaultValue={w.currency} className="input">{Object.entries(CURRENCIES).map(([k, v]) => <option key={k} value={k}>العملة: {v.label}</option>)}</select>
               <label className="label">الرصيد الافتتاحي</label>
               <input name="opening" defaultValue={w.opening_balance} inputMode="decimal" className="input" />
               <label className="flex items-center gap-2"><input type="checkbox" name="active" defaultChecked={!!w.active} /> محفظة فعالة</label>

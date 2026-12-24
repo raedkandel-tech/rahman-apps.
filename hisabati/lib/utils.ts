@@ -23,6 +23,19 @@ export function fmt(n: number | null | undefined, decimals = 0): string {
   const s = Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: decimals });
   return `\u2066${v < 0 ? "-" : ""}${s}\u2069`;
 }
+/** The currencies a wallet can hold. Each wallet has one; totals are never mixed between them. */
+export const CURRENCIES: Record<string, { label: string; symbol: string; dec: number }> = {
+  SYP: { label: "ليرة سورية", symbol: "ل.س", dec: 0 },
+  USD: { label: "دولار", symbol: "$", dec: 2 },
+  TRY: { label: "ليرة تركية", symbol: "₺", dec: 0 },
+};
+export const curOk = (c: string | null | undefined) => (c && CURRENCIES[c] ? c : "SYP");
+/** Amount in a given currency (SYP, USD, TRY). */
+export function moneyC(n: number | null | undefined, cur: string | null | undefined) {
+  const c = CURRENCIES[curOk(cur)];
+  return money(n, c.symbol, Math.abs(Number(n ?? 0)) % 1 ? c.dec : 0);
+}
+
 export function money(n: number | null | undefined, symbol = "ل.س", decimals = 0) {
   return `${fmt(n, decimals)} ${symbol}`;
 }

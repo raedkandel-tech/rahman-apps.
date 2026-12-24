@@ -19,7 +19,16 @@ function readTx(fd: FormData) {
   if (amount <= 0) return { error: "اكتب المبلغ" };
   if (!wallet) return { error: "اختر المحفظة" };
   if (type === "transfer" && (!to || to === wallet)) return { error: "اختر محفظة مختلفة للتحويل إليها" };
-  return { type, amount, wallet, to: type === "transfer" ? to : null, cat: type === "transfer" ? null : cat, date: str(fd, "date") || today(), note: optStr(fd, "note") };
+  // between two currencies the amount that arrived is asked for (exchange)
+  let toAmount: number | null = null;
+  if (type === "transfer") {
+    const cur = (id: number) => get<{ c: string }>("SELECT currency AS c FROM wallets WHERE id = ?", id)?.c;
+    if (cur(wallet) !== cur(to!)) {
+      toAmount = num(fd, "to_amount");
+      if (toAmount <= 0) return { error: "اكتب المبلغ الذي وصل إلى المحفظة الأخرى (بعملتها)" };
+    }
+  }
+  return { type, amount, toAmount, wallet, to: type === "transfer" ? to : null, cat: type === "transfer" ? null : cat, date: str(fd, "date") || today(), note: optStr(fd, "note") };
 }
 
 export async function addTx(fd: FormData) {
@@ -28,8 +37,8 @@ export async function addTx(fd: FormData) {
   const t = readTx(fd);
   if ("error" in t) redirect(withMsg(back, "err", t.error!));
   const r = t as Exclude<typeof t, { error: string }>;
-  run("INSERT INTO transactions (date, type, amount, wallet_id, to_wallet_id, category_id, bill_id, note) VALUES (?,?,?,?,?,?,?,?)",
-    r.date, r.type, r.amount, r.wallet, r.to, r.cat, optInt(fd, "bill_id"), r.note);
+  run("INSERT INTO transactions (date, type, amount, to_amount, wallet_id, to_wallet_id, category_id, bill_id, note) VALUES (?,?,?,?,?,?,?,?,?)",
+    r.date, r.type, r.amount, r.toAmount, r.wallet, r.to, r.cat, optInt(fd, "bill_id"), r.note);
   redirect(withMsg(back, "ok", r.type === "income" ? "تم تسجيل الدخل" : r.type === "expense" ? "تم تسجيل المصروف" : "تم التحويل"));
 }
 
@@ -38,8 +47,8 @@ export async function updateTx(id: number, fd: FormData) {
   const t = readTx(fd);
   if ("error" in t) redirect(`/transactions/view?id=${id}&err=${encodeURIComponent(t.error!)}`);
   const r = t as Exclude<typeof t, { error: string }>;
-  run("UPDATE transactions SET date = ?, type = ?, amount = ?, wallet_id = ?, to_wallet_id = ?, category_id = ?, note = ? WHERE id = ? AND debt_id IS NULL",
-    r.date, r.type, r.amount, r.wallet, r.to, r.cat, r.note, id);
+  run("UPDATE transactions SET date = ?, type = ?, amount = ?, to_amount = ?, wallet_id = ?, to_wallet_id = ?, category_id = ?, note = ? WHERE id = ? AND debt_id IS NULL",
+    r.date, r.type, r.amount, r.toAmount, r.wallet, r.to, r.cat, r.note, id);
   redirect(withMsg(safeBack(fd, "/transactions"), "ok", "تم حفظ التعديل"));
 }
 

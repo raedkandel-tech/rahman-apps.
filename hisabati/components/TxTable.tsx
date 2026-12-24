@@ -1,28 +1,34 @@
 import Link from "next/link";
 import type { TxRow } from "@/lib/data";
-import { dateLabel, money } from "@/lib/utils";
+import { dateLabel, moneyC } from "@/lib/utils";
 
-export default function TxTable({ rows, sym, dec, showWallet = true }: { rows: TxRow[]; sym: string; dec: number; showWallet?: boolean }) {
+/** A simple list of movements: what, when, and how much (each in its own currency). */
+export default function TxTable({ rows, showWallet = true }: { rows: TxRow[]; sym?: string; dec?: number; showWallet?: boolean }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="table">
-        <thead><tr><th>التاريخ</th><th>البيان</th>{showWallet && <th>المحفظة</th>}<th className="text-left">المبلغ</th></tr></thead>
-        <tbody>{rows.map((t) => {
-          const sign = t.type === "income" || t.type === "debt_in" ? "+" : t.type === "transfer" ? "" : "−";
-          const color = t.type === "income" ? "text-emerald-700" : t.type === "expense" ? "text-red-600" : t.type === "transfer" ? "text-sky-700" : "text-amber-700";
-          const title = t.debt_id
-            ? `${t.type === "debt_out" ? "دين/تسديد إلى" : "دين/تحصيل من"} ${t.person}`
-            : t.type === "transfer" ? `تحويل إلى ${t.to_wallet}` : `${t.icon ?? ""} ${t.category ?? (t.type === "income" ? "دخل" : "مصروف")}`;
-          return (
-            <tr key={t.id}>
-              <td className="whitespace-nowrap text-stone-500">{dateLabel(t.date)}</td>
-              <td><Link href={t.debt_id ? `/debts/view?id=${t.debt_id}` : `/transactions/view?id=${t.id}`} className="font-semibold hover:text-brand-700">{title}</Link>{t.note && <span className="block text-xs text-stone-500">{t.note}</span>}</td>
-              {showWallet && <td className="text-stone-500">{t.wallet}</td>}
-              <td className={`text-left font-bold whitespace-nowrap tabular-nums ${color}`}>{sign} {money(t.amount, sym, dec)}</td>
-            </tr>
-          );
-        })}</tbody>
-      </table>
-    </div>
+    <ul className="divide-y divide-stone-100" data-testid="tx-list">
+      {rows.map((t) => {
+        const sign = t.type === "income" || t.type === "debt_in" ? "+" : t.type === "transfer" ? "" : "−";
+        const color = t.type === "income" ? "text-emerald-700" : t.type === "expense" ? "text-red-600" : t.type === "transfer" ? "text-sky-700" : "text-amber-700";
+        const icon = t.debt_id ? "🤝" : t.type === "transfer" ? "⇄" : t.icon ?? (t.type === "income" ? "➕" : "➖");
+        const title = t.debt_id
+          ? `${t.type === "debt_out" ? "دين/تسديد إلى" : "دين/تحصيل من"} ${t.person}`
+          : t.type === "transfer" ? `تحويل إلى ${t.to_wallet}` : t.category ?? (t.type === "income" ? "دخل" : "مصروف");
+        return (
+          <li key={t.id}>
+            <Link href={t.debt_id ? `/debts/view?id=${t.debt_id}` : `/transactions/view?id=${t.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-stone-50">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-stone-100 text-xl">{icon}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold text-stone-800">{title}</span>
+                <span className="block truncate text-xs text-stone-500">{dateLabel(t.date)}{showWallet && t.wallet ? ` · ${t.wallet}` : ""}{t.note ? ` · ${t.note}` : ""}</span>
+              </span>
+              <span className={`text-left font-bold whitespace-nowrap tabular-nums ${color}`}>
+                {sign} {moneyC(t.amount, t.cur)}
+                {t.type === "transfer" && t.to_amount != null && <span className="block text-xs font-normal text-stone-500">← {moneyC(t.to_amount, t.to_cur)}</span>}
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

@@ -42,7 +42,7 @@ export function SyncBadge() {
     s.state === "offline" ? ["bg-amber-500", s.pending ? `بلا إنترنت · ${s.pending} بانتظار الإرسال` : "بلا إنترنت"] :
     ["bg-red-600", "خطأ في المزامنة"];
   return (
-    <a href="/settings/#sync" className="fixed bottom-3 left-3 z-40 flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 text-xs font-medium text-stone-700 shadow ring-1 ring-stone-200 print:hidden" title={s.error ?? ""} data-testid="sync-badge">
+    <a href="/settings/#sync" className="fixed bottom-20 left-3 z-40 lg:bottom-3 flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 text-xs font-medium text-stone-700 shadow ring-1 ring-stone-200 print:hidden" title={s.error ?? ""} data-testid="sync-badge">
       <span className={`size-2.5 rounded-full ${look[0]}`} />
       {look[1]}
     </a>

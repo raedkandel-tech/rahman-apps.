@@ -1,13 +1,13 @@
 "use client";
 import { useSP, usePageParams } from "@/lib/page";
 import { notFound } from "@/lib/nav";
-import { all, currency, debts } from "@/lib/db";
+import { all, debts } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { activeWallets } from "@/lib/data";
 import { Badge, Flash, PageHeader, Section, Stat } from "@/components/ui";
 import { ConfirmButton, SubmitButton } from "@/components/client";
 import { I } from "@/components/icons";
-import { dateLabel, money, today, waLink } from "@/lib/utils";
+import { dateLabel, moneyC, today, waLink } from "@/lib/utils";
 import { deleteTx } from "../../actions";
 import { debtMove, deleteDebt, updateDebt } from "../actions";
 
@@ -17,13 +17,12 @@ export default function DebtPage() {
   const u = requireUser();
   const { id } = params;
   const sp = searchParams;
-  const { symbol, decimals } = currency();
-  const M = (n: number) => money(n, symbol, decimals);
   const d = debts("d.id = ?", Number(id))[0];
   if (!d) notFound();
+  const M = (n: number) => moneyC(n, d.currency);
   const moves = all<{ id: number; date: string; type: string; amount: number; note: string | null; wallet: string | null }>(
     "SELECT t.id, t.date, t.type, t.amount, t.note, w.name AS wallet FROM transactions t LEFT JOIN wallets w ON w.id = t.wallet_id WHERE t.debt_id = ? ORDER BY t.date, t.id", d.id);
-  const wallets = activeWallets();
+  const wallets = activeWallets().filter((w) => w.currency === d.currency);
   const lent = d.direction === "lent";
   const wa = lent && !d.closed ? waLink(d.phone, `مرحباً ${d.person}، أرجو تذكيرك بلطف بالمبلغ المتبقي ${M(d.remaining)}${d.due_date ? ` (موعد السداد ${dateLabel(d.due_date)})` : ""}. شكراً لك 🌷 — ${u.name}`) : null;
   return (

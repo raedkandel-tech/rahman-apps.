@@ -1,6 +1,7 @@
 import { SubmitButton } from "./client";
+import { CURRENCIES } from "@/lib/utils";
 
-export default function DebtForm({ action, wallets, today }: { action: (fd: FormData) => Promise<void>; wallets: { id: number; name: string }[]; today: string }) {
+export default function DebtForm({ action, wallets, today, main = "SYP" }: { action: (fd: FormData) => Promise<void>; wallets: { id: number; name: string; currency?: string }[]; today: string; main?: string }) {
   return (
     <form action={action} className="space-y-3 p-5">
       <div className="grid grid-cols-2 gap-2">
@@ -15,9 +16,13 @@ export default function DebtForm({ action, wallets, today }: { action: (fd: Form
         <div><label className="label">موعد السداد</label><input type="date" name="due_date" className="input" /></div>
       </div>
       <select name="wallet_id" className="input">
-        {wallets.map((w) => <option key={w.id} value={w.id}>المحفظة: {w.name}</option>)}
+        {wallets.map((w) => <option key={w.id} value={w.id}>المحفظة: {w.name} ({CURRENCIES[w.currency ?? main]?.symbol})</option>)}
         <option value="">دين قديم — لا يؤثر على المحافظ</option>
       </select>
+      <select name="currency" defaultValue={main} className="input">
+        {Object.entries(CURRENCIES).map(([k, v]) => <option key={k} value={k}>عملة الدين القديم: {v.label}</option>)}
+      </select>
+      <p className="-mt-2 text-xs text-stone-500">إن اخترت محفظة فالدين بعملتها.</p>
       <input name="note" placeholder="ملاحظة (سبب الدين)" className="input" />
       <SubmitButton className="btn-primary w-full">تسجيل الدين</SubmitButton>
     </form>

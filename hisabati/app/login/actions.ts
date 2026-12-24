@@ -22,10 +22,11 @@ export async function setupAction(_: LoginState, fd: FormData): Promise<LoginSta
   const ph = await hashPassword(pw);
   const id = tx(() => {
     setSetting("currency_symbol", "ل.س");
-    setSetting("decimals", "0");
-    run("INSERT INTO wallets (name, kind, opening_balance, sort) VALUES ('النقد معي', 'cash', ?, 1)", Math.max(0, num(fd, "cash")));
-    run("INSERT INTO wallets (name, kind, opening_balance, sort) VALUES ('شام كاش', 'ewallet', 0, 2)");
-    run("INSERT INTO wallets (name, kind, opening_balance, sort) VALUES ('الحصّالة / الادخار', 'saving', 0, 3)");
+    setSetting("main_currency", "SYP");
+    // the usual Syrian pocket: liras in cash, dollars in cash, and Sham Cash
+    run("INSERT INTO wallets (name, kind, currency, opening_balance, sort) VALUES ('ليرة نقداً', 'cash', 'SYP', ?, 1)", Math.max(0, num(fd, "cash")));
+    run("INSERT INTO wallets (name, kind, currency, opening_balance, sort) VALUES ('دولار نقداً', 'cash', 'USD', ?, 2)", Math.max(0, num(fd, "usd")));
+    run("INSERT INTO wallets (name, kind, currency, opening_balance, sort) VALUES ('شام كاش', 'ewallet', 'SYP', 0, 3)");
     for (const c of DEFAULT_CATEGORIES) run("INSERT INTO categories (name, type, icon) VALUES (?,?,?)", c.name, c.type, c.icon);
     return Number(run("INSERT INTO users (name, username, password_hash) VALUES (?,?,?)", name, username, ph).lastInsertRowid);
   });
