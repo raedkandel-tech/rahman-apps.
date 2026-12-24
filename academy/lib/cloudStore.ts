@@ -5,7 +5,7 @@
 // - the data is encrypted with a key that only the academy's managers can read.
 
 import { cloud, cloudError } from "./cloud";
-import { announceMoved, createSync, keepDailyCopy, joinSync, setSyncTransport, stopSync, syncCode, syncNow, syncStatus, type SyncTransport } from "./sync";
+import { announceMoved, createSync, keepDailyCopy, joinSync, setSyncSplit, setSyncTransport, stopSync, syncCode, syncNow, syncStatus, type SyncTransport } from "./sync";
 import { all, get } from "./db";
 import { saveNow } from "./sqlite";
 import { cloudSpace, DEFAULT_DB, forget, joined, pending, remember, setCurrent, setPending, SYNC_KEY, type Space } from "./space";
@@ -37,11 +37,11 @@ export function cloudTransport(spaceId: string): SyncTransport {
   return async (op, params, body, method) => {
     if (op === "pull") return json(await rpc("academy_pull", { p_space: spaceId, p_since: Number(params.since ?? 0) }));
     if (op === "push") {
-      const n = await rpc<number>("academy_push", { p_space: spaceId, p_since: Number(params.since ?? 0), p_d: b64(body!) });
+      const n = await rpc<number>("academy_push", { p_space: spaceId, p_since: Number(params.since ?? 0), p_d: b64(body!), p_f: params.f ? String(params.f) : null });
       return n < 0 ? json({ error: "behind" }, 409) : json({ n });
     }
     if (op === "snap" && method === "PUT") {
-      await rpc("academy_snap_put", { p_space: spaceId, p_n: Number(params.n ?? 0), p_d: b64(body!) });
+      await rpc("academy_snap_put", { p_space: spaceId, p_n: Number(params.n ?? 0), p_d: b64(body!), p_fin: Number(params.fin ?? 1) !== 0 });
       return json({ ok: true });
     }
     if (op === "snap") {
@@ -53,10 +53,21 @@ export function cloudTransport(spaceId: string): SyncTransport {
   };
 }
 
+/** the money: only the manager's and the accountant's devices receive it (supabase/007_finance_split.sql) */
+export const FIN_TABLES = ["invoices", "payments", "expenses"];
+export const FIN_COLS: Record<string, string[]> = { students: ["monthly_fee", "discount", "currency"], teachers: ["pay_type", "pay_rate", "pay_currency"], plans: ["monthly_fee"] };
+const useSpace = (id: string, fin: boolean) => {
+  setSyncTransport(cloudTransport(id));
+  setSyncSplit({ tables: FIN_TABLES, cols: FIN_COLS, full: fin }, (full) => { const m = joined()[id]; if (m) remember({ ...m, fin: full }); });
+  keepDailyCopy(true);
+};
+/** whether this device holds the center's money */
+export const hasFinance = () => { const s = cloudSpace(); return !s || (joined()[s.id]?.fin ?? true) !== false; };
+
 /** call before startSync(): a linked device talks to the database */
 export function attachCloud() {
   const s = cloudSpace();
-  if (s && !pending()) { setSyncTransport(cloudTransport(s.id)); keepDailyCopy(true); }
+  if (s && !pending()) useSpace(s.id, joined()[s.id]?.fin ?? true);
 }
 
 /** the centers this account may open */
@@ -94,15 +105,14 @@ export async function moveToCloud(center: { id: number; name: string }): Promise
   }
   const id = await rpc<string>("academy_create", { p_center: center.id, p_secret: secret });
   const space: Space = { id, name: center.name, center_id: center.id, db: DEFAULT_DB };
-  setSyncTransport(cloudTransport(id));
-  keepDailyCopy(true);
+  useSpace(id, true);
   try {
     await createSync(APP, secret);
   } catch (e) {
     setSyncTransport(null);
     throw e;
   }
-  remember({ ...space, secret });
+  remember({ ...space, secret, fin: true });
   setCurrent(space);
   try { localStorage.removeItem(`rsync-moved:${APP}`); } catch {}
   void pushStats();
@@ -129,16 +139,16 @@ async function reopenOn(space: Space, p: { op: "join" | "create"; secret: string
 export async function switchTo(target: Space, opts: { login?: boolean } = {}): Promise<never> {
   const known = joined()[target.id];
   if (known?.secret && known.db) return reopenOn(known, null, known.secret);
-  const secret = target.secret ?? (await mySpaces()).find((x) => x.id === target.id)?.secret;
-  if (!secret) throw new Error("لا تملك صلاحية فتح بيانات هذا المركز");
-  return reopenOn({ id: target.id, name: target.name, center_id: target.center_id ?? null, db: `academy@${target.id}` }, { op: "join", secret, login: opts.login ?? true });
+  const full = target.secret ? target : (await mySpaces()).find((x) => x.id === target.id);
+  if (!full?.secret) throw new Error("لا تملك صلاحية فتح بيانات هذا المركز");
+  return reopenOn({ id: target.id, name: target.name, center_id: target.center_id ?? null, db: `academy@${target.id}`, fin: full.fin !== false }, { op: "join", secret: full.secret, login: opts.login ?? true });
 }
 
 /** the manager starts a new center on the server (empty) and opens it */
 export async function createCenter(center: { id: number; name: string }): Promise<never> {
   const secret = newSecret();
   const id = await rpc<string>("academy_create", { p_center: center.id, p_secret: secret });
-  return reopenOn({ id, name: center.name, center_id: center.id, db: `academy@${id}` }, { op: "create", secret, login: true });
+  return reopenOn({ id, name: center.name, center_id: center.id, db: `academy@${id}`, fin: true }, { op: "create", secret, login: true });
 }
 
 /** this device takes a center's data from the server (kept apart from what is on the device now) */
@@ -152,8 +162,7 @@ export const openFromCloud = (space?: Space) => (async () => {
 export async function finishPending(): Promise<string | null> {
   const p = pending();
   if (!p) return null;
-  setSyncTransport(cloudTransport(p.space.id));
-  keepDailyCopy(true);
+  useSpace(p.space.id, p.space.fin !== false);
   try {
     if (p.op === "join") await joinSync(APP, p.secret);
     else await createSync(APP, p.secret);
@@ -214,7 +223,9 @@ export async function pushStats(force = false) {
   const s = cloudSpace();
   if (!s || pending() || (!force && Date.now() - statsAt < 10 * 60_000)) return;
   statsAt = Date.now();
-  try { await rpc("academy_stats_put", { p_space: s.id, p_stats: centerStats() }); } catch { statsAt = 0; }
+  const st: Partial<CenterStats> = centerStats();
+  if (!hasFinance()) for (const k of ["billed", "income", "expenses", "unpaid"] as const) delete st[k];
+  try { await rpc("academy_stats_put", { p_space: s.id, p_stats: st }); } catch { statsAt = 0; }
 }
 export function centerStats() {
   const month = new Date().toISOString().slice(0, 7);

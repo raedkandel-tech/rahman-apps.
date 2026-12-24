@@ -189,6 +189,13 @@ export async function wipeAll() {
   await saveNow();
   emit("replaced");
 }
+/** a changed copy of a database file (the open database is not touched) */
+export async function transformBytes(bytes: Uint8Array, fn: (copy: SqlDb) => void): Promise<Uint8Array> {
+  const SQL = await engine();
+  const copy = new SQL.Database(bytes);
+  try { fn(copy); return copy.export() as Uint8Array; } finally { copy.close(); }
+}
+
 export function hasTable(probe: SqlDb, table: string) {
   const r = probe.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='" + table.replace(/'/g, "") + "'");
   return r.length > 0;

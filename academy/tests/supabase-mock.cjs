@@ -23,15 +23,21 @@ function makeMock() {
     if (!u) return false;
     if (isMgr(u)) return true;
     const s = spaces.find((x) => x.id === space);
-    return !!s && (u.roles.includes("admin") || u.roles.includes("examiner")) && u.scope.includes(s.center_id);
+    return !!s && (u.roles.includes("admin") || u.roles.includes("examiner") || u.roles.includes("accountant")) && u.scope.includes(s.center_id);
+  };
+  const fin = (u, space) => {
+    if (!u) return false;
+    if (isMgr(u)) return true;
+    const s = spaces.find((x) => x.id === space);
+    return !!s && u.roles.includes("accountant") && u.scope.includes(s.center_id);
   };
   const deny = () => { throw new Error("لا تملك صلاحية الوصول إلى بيانات هذا المركز"); };
 
   const rpc = {
     is_manager: (u) => isMgr(u),
-    academy_mine: (u) => spaces.filter((s) => can(u, s.id)).map((s) => ({ ...s, head: head(s.id) })),
+    academy_mine: (u) => spaces.filter((s) => can(u, s.id)).map((s) => ({ ...s, head: head(s.id), fin: fin(u, s.id) })),
     academy_free_centers: (u) => (isMgr(u) ? centers.filter((c) => !spaces.some((s) => s.center_id === c.id)) : []),
-    academy_stats_put: (u, a) => { if (!can(u, a.p_space)) deny(); stats.set(a.p_space, { stats: a.p_stats, at: new Date().toISOString() }); return null; },
+    academy_stats_put: (u, a) => { if (!can(u, a.p_space)) deny(); stats.set(a.p_space, { stats: { ...(stats.get(a.p_space)?.stats ?? {}), ...a.p_stats }, at: new Date().toISOString() }); return null; },
     academy_stats_all: (u) => {
       if (!isMgr(u)) throw new Error("للمدير فقط");
       return spaces.map((s) => ({ space_id: s.id, center_id: s.center_id, name: s.name, stats: stats.get(s.id)?.stats ?? {}, at: stats.get(s.id)?.at ?? null }));
@@ -49,39 +55,48 @@ function makeMock() {
     },
     academy_pull: (u, a) => {
       if (!can(u, a.p_space)) deny();
+      const F = fin(u, a.p_space);
       const L = log.get(a.p_space) ?? new Map();
       const h = head(a.p_space);
       const entries = [];
-      for (let n = a.p_since + 1; n <= h && entries.length < 100; n++) if (L.has(n)) entries.push({ n, d: L.get(n) });
+      for (let n = a.p_since + 1; n <= h && entries.length < 100; n++) if (L.has(n)) {
+        const e = L.get(n);
+        entries.push(F && e.f ? { n, d: e.d, f: e.f } : { n, d: e.d });
+      }
       const sn = snaps.get(a.p_space) ?? [];
       const last = entries.length ? entries[entries.length - 1].n : a.p_since;
-      return { entries, head: h, snap: sn.length ? Math.max(...sn.map((x) => x.n)) : -1, more: last < h };
+      const mx = (k) => { const x = sn.filter((y) => y.fin === k); return x.length ? Math.max(...x.map((y) => y.n)) : -1; };
+      return { entries, head: h, snap: mx(F), lite: mx(false), fin: F, more: last < h };
     },
     academy_push: (u, a) => {
       if (!can(u, a.p_space)) deny();
+      if (a.p_f && !fin(u, a.p_space)) throw new Error("المالية للمدير والمحاسب فقط");
       const h = head(a.p_space);
       if (a.p_since !== h) return -1;
-      log.get(a.p_space).set(h + 1, a.p_d);
+      log.get(a.p_space).set(h + 1, { d: a.p_d, f: a.p_f || null });
       return h + 1;
     },
     academy_snap_put: (u, a) => {
       if (!can(u, a.p_space)) deny();
+      const kind = a.p_fin !== false;
+      if (kind && !fin(u, a.p_space)) throw new Error("النسخة الكاملة للمدير والمحاسب فقط");
       const sn = snaps.get(a.p_space);
-      if (sn.length && a.p_n < Math.max(...sn.map((x) => x.n))) return null;
-      const i = sn.findIndex((x) => x.n === a.p_n);
-      const row = { n: a.p_n, d: a.p_d, size: a.p_d.length, at: new Date().toISOString(), by_name: u.name };
+      const same = sn.filter((x) => x.fin === kind);
+      if (same.length && a.p_n < Math.max(...same.map((x) => x.n))) return null;
+      const i = sn.findIndex((x) => x.n === a.p_n && x.fin === kind);
+      const row = { n: a.p_n, d: a.p_d, size: a.p_d.length, at: new Date().toISOString(), by_name: u.name, fin: kind };
       if (i >= 0) sn[i] = row; else sn.push(row);
       sn.sort((x, y) => y.n - x.n);
-      sn.splice(30);
       return null;
     },
     academy_snap_get: (u, a) => {
       if (!can(u, a.p_space)) deny();
-      const sn = snaps.get(a.p_space) ?? [];
+      const kind = fin(u, a.p_space);
+      const sn = (snaps.get(a.p_space) ?? []).filter((x) => x.fin === kind);
       const r = a.p_n == null ? sn[0] : sn.find((x) => x.n === a.p_n);
       return r ? [{ n: r.n, d: r.d, at: r.at }] : [];
     },
-    academy_snap_list: (u, a) => !isMgr(u) ? deny() : (snaps.get(a.p_space) ?? []).map(({ n, size, at, by_name }) => ({ n, size, at, by_name })),
+    academy_snap_list: (u, a) => !isMgr(u) ? deny() : (snaps.get(a.p_space) ?? []).filter((x) => x.fin).map(({ n, size, at, by_name }) => ({ n, size, at, by_name })),
   };
 
   async function handle(route) {

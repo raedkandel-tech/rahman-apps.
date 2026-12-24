@@ -13,11 +13,12 @@ export function cloud(): SupabaseClient {
   return client;
 }
 
-export type CloudRole = "manager" | "admin" | "examiner" | "teacher" | "student";
+export type CloudRole = "manager" | "admin" | "examiner" | "accountant" | "teacher" | "student";
 export const CLOUD_ROLE_LABELS: Record<CloudRole, string> = {
   manager: "المدير والمالي",
   admin: "إداري",
   examiner: "مختبِر/ة",
+  accountant: "محاسب/ة",
   teacher: "معلم/ة",
   student: "طالب/ة (رفيق الحفظ)",
 };
@@ -39,6 +40,7 @@ export const loginToEmail = (login: string) => {
 export function localRoleFor(roles: CloudRole[], isFounder: boolean): Role {
   if (isFounder || roles.includes("manager")) return "admin";
   if (roles.includes("admin") || roles.includes("examiner")) return "staff";
+  if (roles.includes("accountant")) return "accountant";
   return "teacher";
 }
 

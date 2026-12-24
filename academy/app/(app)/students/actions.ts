@@ -1,6 +1,6 @@
 import { redirect } from "@/lib/nav";
 import { get, run, logActivity, diffText } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { can, requireUser } from "@/lib/auth";
 import { curOf, num, optInt, optStr, str } from "@/lib/utils";
 
 const LABELS: Record<string, string> = { name: "الاسم", phone: "الهاتف", status: "الحالة", monthly_fee: "الرسوم", discount: "الخصم", currency: "العملة", teacher_id: "المعلم", circle_id: "الحلقة", program_id: "البرنامج", country: "الدولة" };
@@ -47,12 +47,16 @@ export async function createStudent(fd: FormData) {
 
 export async function updateStudent(id: number, fd: FormData) {
   const u = await requireUser("students_edit");
-  const v = readStudent(fd);
+  let v: unknown[] = [...readStudent(fd)];
   const before = get<Record<string, unknown>>("SELECT * FROM students WHERE id = ?", id);
+  // the fees are not on the form for someone without the money: keep them as they are
+  if (!can(u, "finance") && before) {
+    v[7] = before.plan_id ?? null; v[9] = before.monthly_fee ?? 0; v[10] = before.discount ?? 0; v[16] = before.currency ?? "USD";
+  }
   run(
     `UPDATE students SET name=?, gender=?, phone=?, guardian_name=?, country=?, birth_year=?, program_id=?, plan_id=?, teacher_id=?,
        monthly_fee=?, discount=?, status=?, join_date=?, progress=?, notes=?, circle_id=?, currency=?, timezone=? WHERE id=?`,
-    ...v,
+    ...(v as (string | number | null)[]),
     id,
   );
   const after = get<Record<string, unknown>>("SELECT * FROM students WHERE id = ?", id)!;

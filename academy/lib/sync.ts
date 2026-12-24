@@ -14,7 +14,7 @@
 // This file is the same in all the apps; only the app name passed to startSync() differs.
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { db, onDbEvent, saveNow, restoreBytes, exportBytes } from "./sqlite";
+import { db, onDbEvent, saveNow, restoreBytes, exportBytes, transformBytes } from "./sqlite";
 
 const API = "/api/sync";
 const SKIP = new Set(["sessions", "sqlite_sequence", "_sync_out", "_sync_meta"]);
@@ -97,6 +97,52 @@ async function open(data: Uint8Array): Promise<Uint8Array> {
   return pipe(pt, new DecompressionStream("gzip"));
 }
 const b64d = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+function b64e(u: Uint8Array) {
+  let s = "";
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+/* ---------------- a private part (e.g. the money) that only some devices receive ---------------- */
+// Off unless the app turns it on. Each entry is then sent in two sealed parts: d without the private
+// tables/columns, and f with them; the server gives f (and the full copies) only to allowed accounts.
+export type SyncSplit = { tables: string[]; cols: Record<string, string[]>; full: boolean };
+let split: SyncSplit | null = null;
+let onSplitChange: ((full: boolean) => void) | undefined;
+export function setSyncSplit(s: SyncSplit | null, onChange?: (full: boolean) => void) { split = s; onSplitChange = onChange; }
+function splitChanges(ch: Change[]): [Change[], Change[]] {
+  if (!split) return [ch, []];
+  const sp = split;
+  const main: Change[] = [];
+  const priv: Change[] = [];
+  for (const c of ch) {
+    const [tbl, k, row] = c;
+    if (sp.tables.includes(tbl)) { if (sp.full) priv.push(c); continue; }
+    const hide = sp.cols[tbl];
+    if (row && hide?.length) {
+      const r = { ...row };
+      for (const col of hide) delete r[col];
+      main.push([tbl, k, r]);
+      if (sp.full) priv.push(c);
+    } else main.push(c);
+  }
+  return [main, priv];
+}
+/** a copy of the database without the private part */
+function stripPrivate(copy: any) {
+  const sp = split!;
+  copy.exec("PRAGMA foreign_keys = OFF");
+  for (const t of [...sp.tables, "_sync_out"]) { try { copy.exec(`DELETE FROM ${q(t)}`); } catch {} }
+  for (const [t, cols] of Object.entries(sp.cols)) {
+    for (const c of cols) {
+      const info = copy.exec(`SELECT dflt_value FROM pragma_table_info(${"'" + t.replace(/'/g, "") + "'"}) WHERE name = '${c.replace(/'/g, "")}'`)[0]?.values?.[0];
+      if (!info) continue;
+      try { copy.exec(`UPDATE ${q(t)} SET ${q(c)} = ${info[0] ?? "NULL"}`); } catch {}
+    }
+  }
+  copy.exec("PRAGMA foreign_keys = ON");
+  copy.exec("VACUUM"); // so nothing deleted is left inside the file
+}
 
 /* ---------------- tables, keys and triggers ---------------- */
 type TableInfo = { name: string; cols: string[]; pk: string[]; intPk: boolean };
@@ -268,14 +314,23 @@ async function call(op: string, params: Record<string, string | number>, body?: 
 }
 
 let snapHint = 0;
+let liteHint = 0; // newest copy without the private part (-1: none yet)
 let headHint = 0;
 async function pull() {
   for (let guard = 0; guard < 50; guard++) {
     const since = Number(meta("since") ?? 0);
     const r = await call("pull", { since });
     if (!r.ok) throw new Error("pull " + r.status);
-    const j = (await r.json()) as { entries: { n: number; d: string }[]; head: number; snap: number; more: boolean };
+    const j = (await r.json()) as { entries: { n: number; d: string; f?: string }[]; head: number; snap: number; lite?: number; fin?: boolean; more: boolean };
     snapHint = j.snap;
+    if (j.lite !== undefined) liteHint = j.lite;
+    if (split && j.fin !== undefined && j.fin !== split.full) {
+      const was = split.full;
+      split.full = j.fin;
+      onSplitChange?.(j.fin);
+      // newly allowed to see the private part: take the full copy once
+      if (!was && j.fin && j.snap >= 0) { await loadSnapshot(); continue; }
+    }
     headHint = j.head;
     let applied = false;
     for (const e of j.entries) {
@@ -293,9 +348,16 @@ async function pull() {
       } else if (msg.reset !== undefined) {
         setMeta("since", e.n);
       } else {
-        if (msg.dev !== meta("dev") && msg.ch?.length) {
-          applyChanges(msg.ch);
-          applied = true;
+        if (msg.dev !== meta("dev")) {
+          let ch = msg.ch ?? [];
+          if (e.f && split?.full) {
+            const fm = JSON.parse(new TextDecoder().decode(await open(b64d(e.f)))) as { ch?: Change[] };
+            ch = ch.concat(fm.ch ?? []);
+          }
+          if (ch.length) {
+            applyChanges(ch);
+            applied = true;
+          }
         }
         setMeta("since", e.n);
       }
@@ -317,8 +379,11 @@ async function push(): Promise<boolean> {
   const ch: Change[] = [...last.values()].map((r) => [r.tbl, r.pk, r.row == null ? null : JSON.parse(r.row)]);
   const maxSeq = out[out.length - 1].seq as number;
   const since = Number(meta("since") ?? 0);
-  const body = await seal(new TextEncoder().encode(JSON.stringify({ dev: meta("dev"), ch })));
-  const r = await call("push", { since }, body);
+  const [mainCh, privCh] = splitChanges(ch);
+  const body = await seal(new TextEncoder().encode(JSON.stringify({ dev: meta("dev"), ch: mainCh })));
+  const params: Record<string, string | number> = { since };
+  if (privCh.length) params.f = b64e(await seal(new TextEncoder().encode(JSON.stringify({ dev: meta("dev"), ch: privCh }))));
+  const r = await call("push", params, body);
   if (r.status === 409) return false; // someone sent first: read theirs, then try again
   if (!r.ok) throw new Error("push " + r.status + " " + (await r.text().catch(() => "")));
   const j = (await r.json()) as { n: number };
@@ -330,9 +395,19 @@ async function push(): Promise<boolean> {
 }
 async function uploadSnapshot(asReset: boolean) {
   const since = Number(meta("since") ?? 0);
-  const body = await seal(exportBytes());
-  const r = await call("snap", { n: since }, body, "PUT");
-  if (!r.ok) throw new Error("snapshot " + r.status + " " + (await r.text().catch(() => "")));
+  const bytes = exportBytes();
+  if (split) {
+    // the copy without the private part, for every device; the full copy only from a device that has it all
+    const lite = await seal(await transformBytes(bytes, stripPrivate));
+    const rl = await call("snap", { n: since, fin: 0 }, lite, "PUT");
+    if (!rl.ok) throw new Error("snapshot " + rl.status + " " + (await rl.text().catch(() => "")));
+    liteHint = since;
+  }
+  if (!split || split.full) {
+    const body = await seal(bytes);
+    const r = await call("snap", { n: since, fin: 1 }, body, "PUT");
+    if (!r.ok) throw new Error("snapshot " + r.status + " " + (await r.text().catch(() => "")));
+  }
   snapHint = since;
   setMeta("snapAt", Date.now());
   if (asReset) {
@@ -394,7 +469,8 @@ export async function syncNow() {
     } while (again);
     if (!status.on) return; // stopped while syncing (e.g. the data moved)
     const copyDue = dailyCopy && headHint > snapHint && Date.now() - Number(meta("snapAt") ?? 0) > 864e5;
-    if ((headHint - snapHint >= SNAP_EVERY || copyDue) && pendingCount() === 0) await uploadSnapshot(false).catch(() => {});
+    const liteMissing = !!split?.full && liteHint < 0;
+    if ((headHint - snapHint >= SNAP_EVERY || copyDue || liteMissing) && pendingCount() === 0) await uploadSnapshot(false).catch(() => {});
     set({ state: "ok", last: Date.now(), pending: pendingCount(), error: status.error?.startsWith("تعذّر دمج") ? status.error : undefined });
   } catch (e) {
     const msg = String((e as Error)?.message ?? e);

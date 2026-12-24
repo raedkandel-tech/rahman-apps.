@@ -13,6 +13,7 @@ import { createTeacher } from "./actions";
 export default function Teachers() {
   const searchParams = useSP() as { ok?: string };
   const user = requireUser("teachers");
+  const money = can(user, "finance");
   const sp = searchParams;
   void getSettings;
   const rows = all<{ id: number; name: string; gender: string; phone: string | null; specialty: string | null; pay_type: string; pay_rate: number; pay_currency: string; status: string; students: number; sessions: number }>(
@@ -34,7 +35,7 @@ export default function Teachers() {
       <div className="card overflow-hidden">
         {rows.length === 0 ? <Empty>لم يُضف أي معلم بعد</Empty> : (
           <TableWrap><table className="table">
-            <thead><tr><th>الاسم</th><th>التخصص</th><th>الطلاب النشطون</th><th>حصص هذا الشهر</th><th>الأجر</th><th>الحالة</th><th></th></tr></thead>
+            <thead><tr><th>الاسم</th><th>التخصص</th><th>الطلاب النشطون</th><th>حصص هذا الشهر</th>{money && <th>الأجر</th>}<th>الحالة</th><th></th></tr></thead>
             <tbody>{rows.map((t) => {
               const wa = waLink(t.phone);
               return (
@@ -43,7 +44,7 @@ export default function Teachers() {
                   <td>{t.specialty ?? "—"}</td>
                   <td className="tabular-nums">{t.students}</td>
                   <td className="tabular-nums">{t.sessions}</td>
-                  <td className="tabular-nums">{moneyC(t.pay_rate, t.pay_currency)} <span className="text-xs text-stone-400">{t.pay_type === "monthly" ? "/شهر" : "/حصة"}</span></td>
+                  {money && <td className="tabular-nums">{moneyC(t.pay_rate, t.pay_currency)} <span className="text-xs text-stone-400">{t.pay_type === "monthly" ? "/شهر" : "/حصة"}</span></td>}
                   <td>{t.status === "active" ? <Badge tone="green">على رأس العمل</Badge> : <Badge>متوقف</Badge>}</td>
                   <td className="text-left">{wa && <a href={wa} target="_blank" className="btn-ghost btn-sm text-emerald-700">{I.whatsapp}</a>}</td>
                 </tr>);

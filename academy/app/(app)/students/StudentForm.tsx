@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { can, currentUser } from "@/lib/auth";
 import { all } from "@/lib/db";
 import { COUNTRIES, STUDENT_STATUS, today } from "@/lib/utils";
 import { CurSelect, Field } from "@/components/ui";
@@ -22,6 +23,7 @@ export default function StudentForm({
   cancelHref: string;
   currency: string;
 }) {
+  const money = can(currentUser(), "finance"); // fees are for the manager and the accountant
   const programs = all<{ id: number; name: string }>("SELECT id, name FROM programs WHERE active = 1 ORDER BY id");
   const plans = all<{ id: number; name: string; monthly_fee: number }>("SELECT id, name, monthly_fee FROM plans WHERE active = 1 ORDER BY sessions_per_week");
   const teachers = all<{ id: number; name: string; gender: string }>("SELECT id, name, gender FROM teachers WHERE status='active' ORDER BY name");
@@ -66,6 +68,7 @@ export default function StudentForm({
           <Field label="المعلم/ة">
             <select name="teacher_id" defaultValue={v.teacher_id ?? ""} className="input"><option value="">— غير محدد —</option>{teachers.map((t) => <option key={t.id} value={t.id}>{t.gender === "female" ? "المعلمة " : "الأستاذ "}{t.name}</option>)}</select>
           </Field>
+          {money && (<>
           <Field label="الباقة (عدد الحصص)">
             <select name="plan_id" defaultValue={v.plan_id ?? ""} className="input"><option value="">— مخصصة —</option>{plans.map((p) => <option key={p.id} value={p.id}>{p.name} — {p.monthly_fee}</option>)}</select>
           </Field>
@@ -76,6 +79,7 @@ export default function StudentForm({
             <input name="monthly_fee" type="number" step="0.01" min={0} defaultValue={v.monthly_fee ?? ""} className="input" placeholder="تُؤخذ من الباقة إن تُركت فارغة" />
           </Field>
           <Field label="خصم شهري"><input name="discount" type="number" step="0.01" min={0} defaultValue={v.discount ?? 0} className="input" /></Field>
+          </>)}
           <Field label="المنطقة الزمنية (لمعرفة موعد الحلقة عنده)">
             <select name="timezone" defaultValue={v.timezone ?? ""} className="input"><option value="">حسب الدولة</option>{TZ_LIST.map(([l, z]) => <option key={z} value={z}>{l}</option>)}</select>
           </Field>

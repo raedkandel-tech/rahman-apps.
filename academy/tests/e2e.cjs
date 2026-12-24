@@ -197,13 +197,19 @@ async function main() {
     await a.fill('input[name="name"]', "طالب مركز الرحمن");
     await a.click('button[type="submit"]');
     await a.waitForURL(/students\/view/);
+    // money in this center: only the manager and the accountant may receive it
+    await a.goto(B + "/expenses/");
+    await a.fill('input[name="description"]', "مصروف-سري-777");
+    await a.fill('input[name="amount"]', "55");
+    await a.locator('form').filter({ has: a.locator('input[name="description"]') }).locator('button[type="submit"]').click();
+    await sleep(800);
     await a.goto(B + "/students/");
     await sleep(800);
     let body = await text(a);
     check("the new center has its own students", body.includes("طالب مركز الرحمن") && !body.includes("طالب بعد الخادم"));
     let sent1 = false;
     const c1 = mock.spaces.find((x) => x.center_id === 1);
-    for (let i = 0; i < 20 && !sent1; i++) { await sleep(1000); sent1 = (mock.log.get(c1.id)?.size ?? 0) > 0; }
+    for (let i = 0; i < 20 && !sent1; i++) { await sleep(1000); sent1 = [...(mock.log.get(c1.id)?.values() ?? [])].some((e) => e.f); }
     check("each center is saved in its own store", !!c1 && sent1);
     // back to the first center from the menu
     await a.click('[data-testid="center-switch"] button');
@@ -235,12 +241,42 @@ async function main() {
       const r = await fetch("https://htggywpbbaceijxiixyf.supabase.co/rest/v1/rpc/academy_pull", { method: "POST", headers: { authorization: "Bearer " + k, "content-type": "application/json", apikey: "x" }, body: JSON.stringify({ p_space: sp, p_since: 0 }) });
       return r.status >= 400;
     }, mock.spaces.find((x) => x.center_id === 2).id));
+    const dbHas = (pg, needle) => pg.evaluate(async (n) => {
+      const key = Object.values(JSON.parse(localStorage.getItem("academy:spaces") || "{}"))[0]?.db || "academy";
+      const idb = await new Promise((ok, no) => { const r = indexedDB.open("local-app-db"); r.onsuccess = () => ok(r.result); r.onerror = no; });
+      const stores = [...idb.objectStoreNames];
+      for (const st of stores) {
+        const v = await new Promise((ok) => { const g = idb.transaction(st).objectStore(st).get(key); g.onsuccess = () => ok(g.result); g.onerror = () => ok(null); });
+        if (v) return new TextDecoder().decode(v instanceof Uint8Array ? v : new Uint8Array(v.buffer ?? v)).includes(n);
+      }
+      return null;
+    }, needle);
+    check("the administrator's device holds the center's students", (await dbHas(c, "طالب مركز الرحمن")) === true);
+    check("the money never reaches the administrator's device", (await dbHas(c, "مصروف-سري-777")) === false);
+    check("he cannot send money to the server", await c.evaluate(async (sp) => {
+      const k = JSON.parse(localStorage.getItem("ra_cloud") || "{}").access_token;
+      const r = await fetch("https://htggywpbbaceijxiixyf.supabase.co/rest/v1/rpc/academy_push", { method: "POST", headers: { authorization: "Bearer " + k, "content-type": "application/json", apikey: "x" }, body: JSON.stringify({ p_space: sp, p_since: 0, p_d: "x", p_f: "y" }) });
+      return r.status >= 400;
+    }, c1.id));
+
+    // the accountant of the same center gets the money
+    mock.addUser("acc", "pass1234", "محاسب", ["accountant"], false, [1]);
+    const d = await newDevice(br, mock);
+    await d.goto(B + "/login/");
+    const fd = d.locator("form").filter({ has: d.locator('input[name="username"]') }).filter({ hasNot: d.locator('input[name="confirm"]') });
+    await fd.locator('input[name="username"]').fill("acc");
+    await fd.locator('input[name="password"]').fill("pass1234");
+    await fd.locator("button").click();
+    await d.waitForSelector('[data-testid="center-current"]', { timeout: 30000 });
+    await d.goto(B + "/expenses/");
+    await sleep(1000);
+    check("the accountant sees the center's expenses", (await text(d)).includes("مصروف-سري-777"));
 
     await a.goto(B + "/centers/");
     await a.waitForSelector('[data-testid="center-row"]', { timeout: 15000 });
     check("combined report lists every center", (await a.$$('[data-testid="center-row"]')).length === 2 && (await a.textContent('[data-testid="center-total"]')).includes("المجموع"));
 
-    const errs = [...a.errors, ...b.errors, ...t.errors, ...p.errors, ...c.errors];
+    const errs = [...a.errors, ...b.errors, ...t.errors, ...p.errors, ...c.errors, ...d.errors];
     check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
   } catch (e) {
     console.error("✗ crashed:", e.message);
