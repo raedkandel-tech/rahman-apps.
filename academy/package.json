@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build && node scripts/make-sw.mjs",
-    "start": "npx --yes serve@14.2.4 out -l 3010"
+    "start": "npx --yes serve@14.2.4 out -l 3010",
+    "test:e2e": "node tests/e2e.cjs",
+    "check": "tsc --noEmit -p . && npm run build && node tests/e2e.cjs"
   },
   "engines": {
     "node": ">=22.5"

@@ -3,6 +3,7 @@ import { Fragment, Suspense, useEffect, useState, useSyncExternalStore } from "r
 import { openAppDb } from "@/lib/db";
 import { onDbEvent } from "@/lib/sqlite";
 import { startSync } from "@/lib/sync";
+import { attachCloud } from "@/lib/cloudStore";
 import { startShareBridge, startTeacher, subscribeTeacher, teacherChanged, teacherMode, teacherReopened, teacherStatus } from "@/lib/share";
 import { LiveRefresh, SyncBadge } from "./Sync";
 import Logo from "./Logo";
@@ -46,6 +47,7 @@ export default function DbGate({ children }: { children: React.ReactNode }) {
         startTeacher();
         onDbEvent((ev) => (ev === "changed" ? teacherChanged() : teacherReopened()));
       } else {
+        attachCloud(); // a device linked to the server talks to it (before the sync starts)
         startSync("academy");
         startShareBridge();
       }

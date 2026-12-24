@@ -1,0 +1,25 @@
+# Runs the academy's browser tests on every change to the academy (and on request).
+name: academy tests
+on:
+  push:
+    paths: ["academy/**", "supabase/**", ".github/workflows/academy-tests.yml"]
+  pull_request:
+    paths: ["academy/**"]
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: academy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx tsc --noEmit -p .
+      - run: npm run build
+      - run: npm i --no-save playwright && npx playwright install --with-deps chromium
+      - run: node tests/e2e.cjs

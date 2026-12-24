@@ -6,6 +6,7 @@ import { logoutAction } from "@/app/login/actions";
 
 
 const NAV: (NavItem & { perm: string })[] = [
+  { href: "/today", label: "اليوم", icon: "exam", group: "عام", perm: "dashboard" },
   { href: "/", label: "اللوحة الرئيسية", icon: "home", group: "عام", perm: "dashboard" },
   { href: "/students", label: "الطلاب", icon: "students", group: "الإدارة", perm: "students" },
   { href: "/circles", label: "الحلقات", icon: "circles", group: "الإدارة", perm: "circles" },
@@ -24,10 +25,20 @@ const NAV: (NavItem & { perm: string })[] = [
   { href: "/settings", label: "الإعدادات", icon: "settings", group: "النظام", perm: "settings" },
 ];
 
+const TEACHER_NAV: NavItem[] = [
+  { href: "/today", label: "حصص اليوم", icon: "exam", group: "المعلم" },
+  { href: "/students", label: "طلابي", icon: "students", group: "المعلم" },
+  { href: "/reports?new=1", label: "اكتب تقريراً", icon: "report", group: "المعلم" },
+];
+
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const user = requireUser();
   const s = getSettings();
-  const items = NAV.filter((n) => can(user, n.perm)).map(({ perm: _p, ...n }) => n);
+  // a short menu for each role: the teacher sees three things, the accountant the money only
+  const items: NavItem[] =
+    user.role === "teacher" ? TEACHER_NAV
+    : user.role === "accountant" ? NAV.filter((n) => n.group === "المالية" || n.href === "/messages").map(({ perm: _p, ...n }) => n)
+    : NAV.filter((n) => can(user, n.perm)).map(({ perm: _p, ...n }) => n);
   return (
     <div className="min-h-screen">
       <Sidebar items={items} academy={s.academy_name} user={user.name} roleLabel={ROLE_LABELS[user.role]} logout={logoutAction} />

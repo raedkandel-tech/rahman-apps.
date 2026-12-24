@@ -3,6 +3,8 @@ import { useSP } from "@/lib/page";
 import Link from "next/link";
 import { all, getSettings } from "@/lib/db";
 import { InstallCard, SyncPanel } from "@/components/Sync";
+import { CloudCard } from "@/components/CloudCard";
+import { cloudSpace } from "@/lib/cloudStore";
 import { BackupButton } from "@/components/FileButtons";
 import { storeSetting } from "@/lib/backupInfo";
 import { requireUser } from "@/lib/auth";
@@ -32,9 +34,11 @@ export default function Settings() {
       <Flash msg={sp.ok} />
       <div className="mb-6 grid gap-4">
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="sync-warning">
-          ⚠️ رمز المزامنة لأجهزة الإدارة فقط، لأنه ينقل كل البيانات (المالية وهواتف الطلاب). للمعلم: افتح صفحة المعلم واضغط «إنشاء رمز للمعلم» فيرى حلقاته فقط.
+          ⚠️ هذا الحفظ لأجهزة الإدارة فقط، لأنه ينقل كل البيانات (المالية وهواتف الطلاب). للمعلم: افتح صفحة المعلم واضغط «إنشاء رمز للمعلم» فيرى حلقاته فقط.
         </p>
-        <SyncPanel app="academy" /><InstallCard />
+        <CloudCard />
+        {!cloudSpace() && <details className="card card-pad"><summary className="cursor-pointer text-sm font-semibold text-stone-600">الطريقة القديمة: المزامنة برمز</summary><div className="mt-3"><SyncPanel app="academy" /></div></details>}
+        <InstallCard />
       </div>
       <div className="mb-6 flex flex-wrap gap-1 rounded-2xl bg-stone-100 p-1">
         {TABS.map(([k, l]) => <Link key={k} href={`/settings?tab=${k}`} className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === k ? "bg-white text-brand-800 shadow-sm" : "text-stone-500 hover:text-stone-800"}`}>{l}</Link>)}

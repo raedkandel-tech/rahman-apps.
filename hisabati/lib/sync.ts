@@ -244,7 +244,19 @@ function applyChanges(ch: Change[]) {
 }
 
 /* ---------------- talking to the server ---------------- */
+/** another place to keep the entries (e.g. the school's own database); same answers as /api/sync */
+export type SyncTransport = (op: string, params: Record<string, string | number>, body?: Uint8Array, method?: string) => Promise<Response>;
+let transport: SyncTransport | null = null;
+export function setSyncTransport(t: SyncTransport | null) {
+  transport = t;
+}
+/** also keep a full copy at least once a day (the school's database keeps the last 30) */
+let dailyCopy = false;
+export function keepDailyCopy(on: boolean) {
+  dailyCopy = on;
+}
 async function call(op: string, params: Record<string, string | number>, body?: Uint8Array, method = body ? "POST" : "GET") {
+  if (transport) return transport(op, params, body, method);
   const { space } = await keyP!;
   const u = new URL(API, location.origin);
   u.searchParams.set("op", op);
@@ -268,7 +280,14 @@ async function pull() {
     let applied = false;
     for (const e of j.entries) {
       if (e.n !== Number(meta("since") ?? 0) + 1) break; // keep strict order
-      const msg = JSON.parse(new TextDecoder().decode(await open(b64d(e.d)))) as { dev: string; ch?: Change[]; reset?: number };
+      const msg = JSON.parse(new TextDecoder().decode(await open(b64d(e.d)))) as { dev: string; ch?: Change[]; reset?: number; moved?: boolean };
+      if (msg.moved && msg.dev !== meta("dev")) {
+        // the data now lives in the school's own database: this old link stops here
+        try { localStorage.setItem(`rsync-moved:${APP}`, "1"); } catch {}
+        stopSync();
+        set({ state: "error", error: "انتقلت البيانات إلى الحفظ على الخادم: سجّل الدخول بحسابك من الإعدادات" });
+        return;
+      }
       if (msg.reset !== undefined && msg.dev !== meta("dev")) {
         await loadSnapshot(e.n);
       } else if (msg.reset !== undefined) {
@@ -315,6 +334,7 @@ async function uploadSnapshot(asReset: boolean) {
   const r = await call("snap", { n: since }, body, "PUT");
   if (!r.ok) throw new Error("snapshot " + r.status + " " + (await r.text().catch(() => "")));
   snapHint = since;
+  setMeta("snapAt", Date.now());
   if (asReset) {
     // tell the other devices to load this copy
     const e = await seal(new TextEncoder().encode(JSON.stringify({ dev: meta("dev"), reset: since })));
@@ -372,7 +392,9 @@ export async function syncNow() {
       }
       if (status.version !== before) lastActivity = Date.now();
     } while (again);
-    if (headHint - snapHint >= SNAP_EVERY && pendingCount() === 0) await uploadSnapshot(false).catch(() => {});
+    if (!status.on) return; // stopped while syncing (e.g. the data moved)
+    const copyDue = dailyCopy && headHint > snapHint && Date.now() - Number(meta("snapAt") ?? 0) > 864e5;
+    if ((headHint - snapHint >= SNAP_EVERY || copyDue) && pendingCount() === 0) await uploadSnapshot(false).catch(() => {});
     set({ state: "ok", last: Date.now(), pending: pendingCount(), error: status.error?.startsWith("تعذّر دمج") ? status.error : undefined });
   } catch (e) {
     const msg = String((e as Error)?.message ?? e);
@@ -442,9 +464,9 @@ async function pullHeadOnly() {
 }
 
 /** first device: make a new code and upload this device's data */
-export async function createSync(app: string): Promise<string> {
+export async function createSync(app: string, withCode?: string): Promise<string> {
   APP = app;
-  const code = newCode();
+  const code = withCode ? normCode(withCode) : newCode();
   keyP = deriveKeys(code);
   ensureTables();
   db().exec("DELETE FROM main._sync_out; DELETE FROM main._sync_meta;");
@@ -483,6 +505,20 @@ export async function joinSync(app: string, code: string) {
     wireOnce();
     await syncNow();
   }
+}
+/** tell the other devices on this (old) link that the data moved elsewhere, then stop */
+export async function announceMoved() {
+  if (!status.on || !keyP) return;
+  await syncNow();
+  for (let i = 0; i < 5; i++) {
+    const since = Number(meta("since") ?? 0);
+    const body = await seal(new TextEncoder().encode(JSON.stringify({ dev: meta("dev"), moved: true })));
+    const r = await call("push", { since }, body);
+    if (r.ok) break;
+    if (r.status === 409) { await pull(); continue; }
+    throw new Error("moved " + r.status);
+  }
+  stopSync();
 }
 export function stopSync() {
   try {

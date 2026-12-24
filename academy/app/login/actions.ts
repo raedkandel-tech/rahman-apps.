@@ -1,9 +1,10 @@
 import { redirect } from "@/lib/nav";
-import { hasTable, restoreBytes } from "@/lib/sqlite";
+import { hasTable, restoreBytes, saveNow } from "@/lib/sqlite";
 import { get, run, logActivity } from "@/lib/db";
 import { createSession, destroySession, hashPassword, verifyPassword } from "@/lib/auth";
 import { str } from "@/lib/utils";
-import { cloudSignIn, cloudSignOut, isCloudHash, localRoleFor, loginToEmail, makeCloudHash, parseCloudHash, type CloudLogin } from "@/lib/cloud";
+import { cloud, cloudProfile, cloudSignIn, cloudSignOut, isCloudHash, localRoleFor, loginToEmail, makeCloudHash, parseCloudHash, type CloudLogin } from "@/lib/cloud";
+import { cloudSpace, mySpaces, openFromCloud } from "@/lib/cloudStore";
 
 export type LoginState = { error?: string };
 
@@ -28,7 +29,7 @@ export async function loginAction(_: LoginState, fd: FormData): Promise<LoginSta
     await cloudSignOut();
     return { error: "هذا حساب طالب: يُستخدم في تطبيق «رفيق الحفظ» لإرسال التسميع إلى الشيخ" };
   }
-  if (r.ok) return enter(await linkLocal(r, username, password));
+  if (r.ok) return finishCloud(r, username, password);
   if (r.reason === "disabled" && local && isCloudHash(local.password_hash)) run("UPDATE users SET active = 0 WHERE id = ?", local.id);
   // offline: a school account that already opened on this device may open with the same password
   if (r.reason === "offline" && local && isCloudHash(local.password_hash) && (await verifyPassword(password, local.password_hash))) {
@@ -44,9 +45,50 @@ async function enter(id: number): Promise<never> {
   redirect("/");
 }
 
+/** a fresh phone: the academy's data comes back from the server, then the account opens */
+async function finishCloud(r: Extract<CloudLogin, { ok: true }>, username: string, password: string | null): Promise<LoginState> {
+  const fresh = get<{ c: number }>("SELECT COUNT(*) AS c FROM users")!.c === 0;
+  if (fresh && !cloudSpace()) {
+    let restored = false;
+    try {
+      const spaces = await mySpaces();
+      if (spaces.length) { await openFromCloud(spaces[0]); restored = true; }
+    } catch (e) {
+      return { error: "تم الدخول، لكن تعذّر تنزيل بيانات الأكاديمية: " + (e as Error).message };
+    }
+    if (restored) {
+      // the whole page is redrawn with the new data: open it with a full navigation
+      const id = await linkLocal(r, username, password);
+      await createSession(id);
+      logActivity(id, "تسجيل دخول (جهاز جديد — نُزّلت البيانات من الخادم)");
+      await saveNow(); // written to the phone before the page reloads
+      window.location.replace("/");
+      return new Promise<LoginState>(() => {});
+    }
+  }
+  return enter(await linkLocal(r, username, password));
+}
+
+/** back from Google: the school account linked to this Google account opens */
+export async function googleFinish(): Promise<LoginState> {
+  const { data } = await cloud().auth.getSession();
+  const u = data.session?.user;
+  if (!u) return { error: "لم يكتمل الدخول بحساب Google، حاول مرة أخرى" };
+  const r = await cloudProfile(u.id, u.email ?? "");
+  if (!r.ok) return { error: r.message };
+  if (r.roles.length && r.roles.every((x) => x === "student")) {
+    await cloudSignOut();
+    return { error: "هذا حساب طالب: يُستخدم في تطبيق «رفيق الحفظ»" };
+  }
+  return finishCloud(r, (u.email ?? "google").toLowerCase(), null);
+}
+
 /** Creates or refreshes the device copy of a school account and returns its local id. */
-async function linkLocal(r: Extract<CloudLogin, { ok: true }>, username: string, password: string): Promise<number> {
-  const hash = makeCloudHash(r.id, r.email, await hashPassword(password));
+async function linkLocal(r: Extract<CloudLogin, { ok: true }>, username: string, password: string | null): Promise<number> {
+  const linkedRow = get<{ id: number; password_hash: string }>("SELECT id, password_hash FROM users WHERE password_hash LIKE ?", `cloud|${r.id}|%`);
+  // Google: keep the password already saved on this device (for opening offline), if any
+  const localPart = password ? await hashPassword(password) : linkedRow ? parseCloudHash(linkedRow.password_hash).local : "";
+  const hash = makeCloudHash(r.id, linkedRow && !password ? parseCloudHash(linkedRow.password_hash).email : r.email, localPart);
   const role = localRoleFor(r.roles, r.isFounder);
   const linked = get<{ id: number }>("SELECT id FROM users WHERE password_hash LIKE ?", `cloud|${r.id}|%`);
   if (linked) {
@@ -90,7 +132,8 @@ export async function logoutAction() {
     return;
   }
   await destroySession();
-  await cloudSignOut();
+  // a device whose data is kept on the server stays connected (so nothing waits unsent)
+  if (!cloudSpace()) await cloudSignOut();
   redirect("/login");
 }
 

@@ -9,7 +9,7 @@ import { AutoSubmitSelect, ConfirmButton, SubmitButton } from "@/components/clie
 import { I } from "@/components/icons";
 import { ExcelBar } from "@/components/ExcelTools";
 import { createReport, deleteReport } from "./actions";
-import { RangePicker } from "@/components/RangePicker";
+import { ReportFields } from "@/components/ReportFields";
 import { circleComparison } from "@/lib/progress";
 
 export default function Reports() {
@@ -47,13 +47,11 @@ export default function Reports() {
         <form action={createReport} className="card card-pad mb-6">
           <div className="mb-4 flex items-center justify-between"><h2 className="font-bold text-brand-900">تقرير الحصة</h2><Link href="/reports" className="text-sm text-stone-500 hover:underline">إغلاق ✕</Link></div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label="الطالب *" className="lg:col-span-2"><select name="student_id" required defaultValue={sp.student ?? ""} className="input"><option value="">— اختر —</option>{students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+            <ReportFields students={students} initial={sp.student} />
             <Field label="التاريخ"><input name="date" type="date" defaultValue={today()} className="input" /></Field>
             <Field label="الحضور *"><select name="attendance" className="input">{Object.entries(ATTENDANCE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>
             {!isTeacher && <Field label="المعلم (يُؤخذ من ملف الطالب إن تُرك)" className="lg:col-span-2"><select name="teacher_id" className="input"><option value="">— تلقائي —</option>{teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>}
             <Field label="الدرس المُدرَّس" className="lg:col-span-2"><input name="lesson" className="input" placeholder="سورة البقرة — الآيات 1-10" /></Field>
-            <div className="sm:col-span-2"><RangePicker prefix="mem" label="الحفظ الجديد" /></div>
-            <div className="sm:col-span-2"><RangePicker prefix="rev" label="المراجعة" /></div>
             <Field label="ملاحظة على الحفظ (اختياري)"><input name="memorization" className="input" placeholder="تُكتب تلقائياً من السورة والآيات" /></Field>
             <Field label="ملاحظة على المراجعة (اختياري)"><input name="revision" className="input" placeholder="مثال: الجزء 30 كاملاً" /></Field>
             <Field label="التقييم"><select name="rating" className="input"><option value="">—</option>{RATINGS.map((r) => <option key={r}>{r}</option>)}</select></Field>

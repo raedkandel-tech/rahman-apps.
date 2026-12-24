@@ -4,6 +4,7 @@ import { redirect } from "@/lib/nav";
 import { get, getSettings } from "@/lib/db";
 import { createSession, currentUser } from "@/lib/auth";
 import { teacherMode } from "@/lib/share";
+import { GoogleLogin } from "@/components/GoogleLogin";
 import LoginForm from "./LoginForm";
 import { SubmitButton } from "@/components/client";
 import { restoreFirstRun } from "./actions";
@@ -48,6 +49,9 @@ export default function LoginPage() {
           {searchParams.ok && <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{searchParams.ok}</div>}
           {searchParams.err && <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{searchParams.err}</div>}
           <LoginForm firstRun={firstRun} />
+          <div className="my-4 flex items-center gap-3 text-xs text-stone-400"><span className="h-px flex-1 bg-stone-200" />أو<span className="h-px flex-1 bg-stone-200" /></div>
+          <GoogleLogin />
+          {firstRun && <p className="mt-2 text-center text-xs text-stone-500">جوال جديد؟ ادخل بحسابك (Google أو حساب المدرسة) فتعود بيانات الأكاديمية كلها.</p>}
           <a href="/teacher/" className="mt-4 block text-center text-sm text-brand-700 underline" data-testid="teacher-link">أنا معلم ومعي رمز من المدير</a>
         </div>
         {firstRun && (

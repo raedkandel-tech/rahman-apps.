@@ -1,5 +1,5 @@
 import { all, get } from "./db";
-import { rangeAyat, rangeLabel } from "./suras";
+import { ayahCount, rangeAyat, rangeLabel } from "./suras";
 import { optInt, optStr, shiftMonth, thisMonth } from "./utils";
 
 /** Reads the sura/ayah fields of the report form. */
@@ -53,4 +53,28 @@ export function circleComparison(from: string, to: string, teacherId: number | n
       WHERE r.date BETWEEN ? AND ? ${tf}
       GROUP BY c.id ORDER BY mem DESC, name`,
     from, to, ...(teacherId ? [teacherId, teacherId] : []));
+}
+
+/**
+ * What the student will most likely recite today: the new memorization goes on from where the last one
+ * stopped (same length), and the revision is the last new memorization.
+ */
+export function suggestNext(studentId: number): { mem: { sura: number; from: number; to: number } | null; rev: { sura: number; from: number; to: number } | null } {
+  const last = all<{ s: number; f: number; t: number }>(
+    "SELECT mem_sura AS s, mem_from AS f, mem_to AS t FROM session_reports WHERE student_id = ? AND mem_sura IS NOT NULL AND mem_from IS NOT NULL ORDER BY date DESC, id DESC LIMIT 8", studentId);
+  if (!last.length) return { mem: null, rev: null };
+  const { s, f, t } = last[0];
+  const to = t ?? f;
+  const span = Math.max(1, Math.min(20, to - f + 1));
+  const count = ayahCount(s);
+  let mem: { sura: number; from: number; to: number };
+  if (to < count) mem = { sura: s, from: to + 1, to: Math.min(count, to + span) };
+  else {
+    // the sura is finished: going down (from An-Nas) or up (from Al-Baqarah)?
+    const before = last.find((x) => x.s !== s)?.s;
+    const down = before ? before > s : s > 57;
+    const next = Math.min(114, Math.max(1, down ? s - 1 : s + 1));
+    mem = { sura: next, from: 1, to: Math.min(ayahCount(next), span) };
+  }
+  return { mem, rev: { sura: s, from: f, to } };
 }

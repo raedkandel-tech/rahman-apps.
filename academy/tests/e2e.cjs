@@ -1,0 +1,199 @@
+// Browser tests of the academy (run after `npm run build`): node tests/e2e.cjs
+// They start a local copy of the site + sync server, and a stand-in for the school's database.
+const { spawn } = require("child_process");
+const path = require("path");
+const { chromium } = require("playwright");
+const { makeMock } = require("./supabase-mock.cjs");
+
+const PORT = 3000 + Math.floor(Math.random() * 900) + 100;
+const B = `http://localhost:${PORT}`;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let failed = 0;
+const check = (name, ok, extra = "") => {
+  console.log(`${ok ? "✓" : "✗"} ${name}${extra ? "  — " + extra : ""}`);
+  if (!ok) failed++;
+};
+
+async function newDevice(br, mock, w = 1300) {
+  const ctx = await br.newContext({ viewport: { width: w, height: 900 } });
+  await ctx.route(mock.URL + "/**", (r) => mock.handle(r));
+  const p = await ctx.newPage();
+  p.errors = [];
+  p.on("pageerror", (e) => p.errors.push(e.message));
+  p.on("dialog", (d) => d.accept());
+  return p;
+}
+const text = (p) => p.innerText("body");
+
+async function setupManager(a) {
+  await a.goto(B + "/login/");
+  await a.fill('input[name="name"]', "المدير");
+  await a.fill('input[name="username"]', "admin");
+  await a.fill('input[name="password"]', "secret12");
+  await a.fill('input[name="confirm"]', "secret12");
+  await a.click('form:has(input[name="confirm"]) button');
+  await a.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await a.goto(B + "/settings/?tab=data");
+  await a.click("text=تحميل البيانات التجريبية");
+  await sleep(2500);
+}
+
+async function main() {
+  const srv = spawn(process.execPath, [path.join(__dirname, "server.cjs"), path.join(__dirname, "..", "out"), String(PORT)], { stdio: "ignore" });
+  await sleep(800);
+  const br = await chromium.launch(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: "localhost,127.0.0.1" } } : {});
+  const mock = makeMock();
+  mock.addUser("boss", "pass1234", "المدير العام", ["manager"], true);
+  try {
+    const a = await newDevice(br, mock);
+    await setupManager(a);
+
+    /* ---------- money in two currencies ---------- */
+    await a.goto(B + "/students/new/");
+    await a.fill('input[name="name"]', "طالب الليرة");
+    await a.selectOption('[data-testid="select-currency"]', "SYP");
+    await a.fill('input[name="monthly_fee"]', "150000");
+    await a.click('button[type="submit"]');
+    await a.waitForURL(/students\/view/);
+    const sid = new URL(a.url()).searchParams.get("id");
+    check("student in Syrian pounds", (await text(a)).includes("ل.س 150,000"));
+    await a.goto(B + "/invoices/");
+    await a.click("text=فاتورة يدوية");
+    await a.selectOption('select[name="student_id"]', sid);
+    await a.fill('input[name="amount"]', "150000");
+    await a.click("text=إنشاء الفاتورة");
+    await a.waitForURL(/invoices\/view/);
+    check("invoice follows the student's currency", (await a.textContent("article")).includes("ل.س 150,000"));
+
+    /* ---------- structured report, suggestion, progress ---------- */
+    await a.goto(B + `/reports/?new=1&student=${sid}`);
+    await a.selectOption('[data-testid="mem-sura"]', "2");
+    await a.fill('[data-testid="mem-from"]', "1");
+    await a.fill('[data-testid="mem-to"]', "5");
+    await a.click("text=حفظ التقرير");
+    await a.waitForURL(/ok=/);
+    await a.goto(B + `/reports/?new=1&student=${sid}`);
+    await a.waitForSelector('[data-testid="report-suggest"]');
+    const sf = await a.inputValue('[data-testid="mem-from"]'), st = await a.inputValue('[data-testid="mem-to"]');
+    check("next memorization is suggested (6–10)", sf === "6" && st === "10", `${sf}-${st}`);
+    check("revision suggested = last memorization", (await a.inputValue('[data-testid="rev-from"]')) === "1");
+    await a.goto(B + `/students/view/?id=${sid}`);
+    check("progress counts ayat", (await a.textContent('[data-testid="mem-total"]')).includes("5"));
+    await a.goto(B + `/students/report/?id=${sid}`);
+    check("monthly report", (await a.textContent('[data-testid="month-report"]')).includes("البقرة 1–5"));
+
+    /* ---------- today page ---------- */
+    await a.goto(B + "/today/");
+    await a.waitForSelector('[data-testid="today-manager"]');
+    check("today page for the manager", (await text(a)).includes("لم يدفعوا"));
+
+    /* ---------- teacher device + parent link ---------- */
+    await a.goto(B + "/teachers/");
+    const th = await a.getAttribute('a[href^="/teachers/view"]', "href");
+    await a.goto(B + th);
+    await a.click('[data-testid="share-make-teacher"]');
+    await a.waitForSelector('[data-testid="share-code"]', { timeout: 20000 });
+    const tlink = (await a.textContent('[data-testid="share-link"]')).replace(/^https?:\/\/[^/]+/, B);
+    const t = await newDevice(br, mock, 400);
+    await t.goto(tlink);
+    await t.click('[data-testid="teacher-go"]');
+    await t.waitForURL((u) => u.pathname === "/" || u.pathname.startsWith("/today"), { timeout: 20000 });
+    await t.waitForSelector('[data-testid="today-teacher"]', { timeout: 20000 });
+    check("teacher lands on «حصص اليوم»", true);
+    const nav = await t.$$eval("nav a", (els) => els.map((e) => e.textContent.trim()).filter(Boolean));
+    check("teacher menu has three items", ["حصص اليوم", "طلابي", "اكتب تقريراً"].every((x) => nav.some((n) => n.includes(x))) && !nav.some((n) => n.includes("الفواتير")), nav.join("|"));
+    await t.goto(B + "/students/");
+    await t.waitForSelector("table tbody tr");
+    const main = await t.innerText("main");
+    check("teacher sees no phones or money", !/\+963|\$|ل\.س/.test(main));
+    await t.goto(B + "/reports/?new=1");
+    await t.waitForSelector('[data-testid="report-student"] option:nth-child(2)', { state: "attached" });
+    const opt = await t.$$eval('[data-testid="report-student"] option', (o) => o.map((x) => x.value).filter(Boolean));
+    await t.selectOption('[data-testid="report-student"]', opt[0]);
+    await t.selectOption('[data-testid="mem-sura"]', "67");
+    await t.fill('[data-testid="mem-from"]', "1");
+    await t.fill('[data-testid="mem-to"]', "10");
+    await t.fill('textarea[name="notes"]', "من جوال المعلم");
+    await t.click("text=حفظ التقرير");
+    await t.waitForURL(/ok=/);
+    await sleep(4000);
+    let got = false;
+    for (let i = 0; i < 8 && !got; i++) {
+      await a.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await sleep(4000);
+      await a.goto(B + "/reports/");
+      await sleep(1200);
+      got = (await text(a)).includes("من جوال المعلم");
+    }
+    check("teacher's report reaches the manager", got);
+    await a.goto(B + `/students/view/?id=${sid}`);
+    await a.click('[data-testid="share-make-parent"]');
+    await a.waitForSelector('[data-testid="share-link"]', { timeout: 20000 });
+    const plink = (await a.textContent('[data-testid="share-link"]')).replace(/^https?:\/\/[^/]+/, B);
+    const p = await newDevice(br, mock, 400);
+    await p.goto(plink);
+    await p.waitForSelector('[data-testid="month-report"]', { timeout: 20000 });
+    check("parent link shows the monthly report", (await p.textContent('[data-testid="month-report"]')).includes("طالب الليرة"));
+
+    /* ---------- the data kept on the server ---------- */
+    await a.goto(B + "/settings/");
+    await a.waitForSelector('[data-testid="cloud-signin"]');
+    await a.fill('[data-testid="cloud-login"]', "boss");
+    await a.fill('[data-testid="cloud-pw"]', "pass1234");
+    await a.click('[data-testid="cloud-signin"]');
+    await a.waitForSelector('[data-testid="cloud-move"]', { timeout: 15000 });
+    await a.click('[data-testid="cloud-move"]');
+    await a.waitForSelector('[data-testid="cloud-state"]', { timeout: 30000 });
+    check("data moved to the server", mock.spaces.length === 1 && mock.snaps.get(mock.spaces[0].id).length >= 1);
+    await a.goto(B + "/students/new/");
+    await a.fill('input[name="name"]', "طالب بعد الخادم");
+    await a.click('button[type="submit"]');
+    await a.waitForURL(/students\/view/);
+    let sent = false;
+    for (let i = 0; i < 20 && !sent; i++) { await sleep(1000); sent = mock.log.get(mock.spaces[0].id).size > 0; }
+    check("a new change is sent to the server within seconds", sent);
+
+    // a lost phone: a new device, sign in with the school account → everything comes back
+    const b = await newDevice(br, mock);
+    await b.goto(B + "/login/");
+    const f = b.locator("form").filter({ has: b.locator('input[name="username"]') }).filter({ hasNot: b.locator('input[name="confirm"]') });
+    await f.locator('input[name="username"]').fill("boss");
+    await f.locator('input[name="password"]').fill("pass1234");
+    await f.locator("button").click();
+    await b.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30000 }).catch(async (e) => {
+      console.log("login page says:", (await text(b)).slice(0, 400), b.errors);
+      throw e;
+    });
+    await b.goto(B + "/students/?q=" + encodeURIComponent("طالب بعد الخادم"));
+    await sleep(1500);
+    check("new phone: data comes back after signing in", (await text(b)).includes("طالب بعد الخادم"));
+    await b.goto(B + "/students/new/");
+    await b.fill('input[name="name"]', "من الجهاز الثاني");
+    await b.click('button[type="submit"]');
+    await b.waitForURL(/students\/view/);
+    let back = false;
+    for (let i = 0; i < 25 && !back; i++) {
+      await sleep(1500);
+      await a.goto(B + "/students/?q=" + encodeURIComponent("من الجهاز الثاني"));
+      await sleep(800);
+      back = (await text(a)).includes("من الجهاز الثاني");
+    }
+    check("changes flow between the two devices", back);
+    await a.goto(B + "/settings/");
+    await a.click('[data-testid="cloud-backups"]');
+    await a.waitForSelector('[data-testid="backup-list"]');
+    check("kept copies are listed", (await a.$$('[data-testid="backup-list"] button')).length >= 1);
+
+    const errs = [...a.errors, ...b.errors, ...t.errors, ...p.errors];
+    check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
+  } catch (e) {
+    console.error("✗ crashed:", e.message);
+    failed++;
+  } finally {
+    await br.close();
+    srv.kill();
+  }
+  console.log(failed ? `\n${failed} test(s) failed` : "\nall tests passed");
+  process.exit(failed ? 1 : 0);
+}
+main();

@@ -64,23 +64,33 @@ export async function cloudSignIn(email: string, password: string): Promise<Clou
       if (m.includes("fetch") || m.includes("network") || error?.status === 0) return { ok: false, reason: "offline", message: "لا يوجد اتصال بالإنترنت" };
       return { ok: false, reason: "invalid", message: "اسم المستخدم أو كلمة المرور غير صحيحة" };
     }
-    const uid = data.user.id;
-    const [{ data: p, error: pe }, { data: r }] = await Promise.all([
-      cloud().from("profiles").select("full_name, is_founder, active").eq("id", uid).single(),
-      cloud().from("user_roles").select("role").eq("user_id", uid),
-    ]);
-    if (pe) {
-      await cloud().auth.signOut({ scope: "local" });
-      return { ok: false, reason: "invalid", message: `تعذّرت قراءة بيانات الحساب من الخادم (${pe.message})` };
-    }
-    if (!p || !p.active) {
-      await cloud().auth.signOut();
-      return { ok: false, reason: "disabled", message: "هذا الحساب معطّل، راجع المدير" };
-    }
-    return { ok: true, id: uid, email, name: p.full_name || email.split("@")[0], roles: (r ?? []).map((x) => x.role as CloudRole), isFounder: p.is_founder };
+    return await cloudProfile(data.user.id, email);
   } catch {
     return { ok: false, reason: "offline", message: "لا يوجد اتصال بالإنترنت" };
   }
+}
+
+/** the school account's name, roles and state (after a password or Google sign-in) */
+export async function cloudProfile(uid: string, email: string): Promise<CloudLogin> {
+  const [{ data: p, error: pe }, { data: r }] = await Promise.all([
+    cloud().from("profiles").select("full_name, is_founder, active").eq("id", uid).single(),
+    cloud().from("user_roles").select("role").eq("user_id", uid),
+  ]);
+  if (pe) {
+    await cloud().auth.signOut({ scope: "local" });
+    if (/0 rows|PGRST116/i.test(pe.message + (pe.code ?? ""))) return { ok: false, reason: "invalid", message: "هذا الحساب غير مسجّل في المدرسة. ادخل أولاً باسم المستخدم وكلمة المرور ثم اربط Google من الإعدادات" };
+    return { ok: false, reason: "invalid", message: `تعذّرت قراءة بيانات الحساب من الخادم (${pe.message})` };
+  }
+  if (!p || !p.active) {
+    await cloud().auth.signOut();
+    return { ok: false, reason: "disabled", message: "هذا الحساب معطّل، راجع المدير" };
+  }
+  const roles = (r ?? []).map((x) => x.role as CloudRole);
+  if (!roles.length && !p.is_founder) {
+    await cloud().auth.signOut({ scope: "local" });
+    return { ok: false, reason: "invalid", message: "هذا الحساب غير مرتبط بالمدرسة. ادخل باسم المستخدم وكلمة المرور ثم اربط Google من الإعدادات" };
+  }
+  return { ok: true, id: uid, email, name: p.full_name || email.split("@")[0], roles, isFounder: p.is_founder };
 }
 
 export async function cloudSignOut() {

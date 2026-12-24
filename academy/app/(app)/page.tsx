@@ -4,6 +4,7 @@ import { useSP } from "@/lib/page";
 import Link from "next/link";
 import { all, get, getSettings } from "@/lib/db";
 import { can, requireUser } from "@/lib/auth";
+import { redirect } from "@/lib/nav";
 import { INVOICE_SELECT, monthTotals, outstanding, type InvoiceRow } from "@/lib/finance";
 import { ATTENDANCE, curOf, dateLabel, money, moneyC, moneyMulti, monthLabel, shiftMonth, sym, thisMonth, today } from "@/lib/utils";
 import { alerts } from "@/lib/alerts";
@@ -14,6 +15,9 @@ import { ExcelHub } from "@/components/ExcelTools";
 export default function Dashboard() {
   const searchParams = useSP() as { denied?: string; ok?: string; cur?: string };
   const user = requireUser("dashboard");
+  // each role starts where its work is
+  if (!searchParams.denied && user.role === "teacher") redirect("/today");
+  if (!searchParams.denied && user.role === "accountant") redirect("/finance");
   const sp = searchParams;
   const s = getSettings();
   const C = curOf(searchParams.cur);
