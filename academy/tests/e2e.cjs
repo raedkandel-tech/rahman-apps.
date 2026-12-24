@@ -25,14 +25,13 @@ async function newDevice(br, mock, w = 1300) {
 }
 const text = (p) => p.innerText("body");
 
-async function setupManager(a) {
+async function setupManager(a, check) {
   await a.goto(B + "/login/");
-  await a.fill('input[name="name"]', "المدير");
-  await a.fill('input[name="username"]', "admin");
-  await a.fill('input[name="password"]', "secret12");
-  await a.fill('input[name="confirm"]', "secret12");
-  await a.click('form:has(input[name="confirm"]) button');
-  await a.waitForURL((u) => !u.pathname.startsWith("/login"));
+  check("a new device has no sign-up: only the academy's accounts", (await a.$$('input[name="confirm"]')).length === 0 && (await a.$$('input[type="file"]')).length === 0);
+  await a.fill('input[name="username"]', "boss");
+  await a.fill('input[name="password"]', "pass1234");
+  await a.click('form:has(input[name="username"]) button');
+  await a.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 20000 });
   await a.goto(B + "/settings/?tab=data");
   await a.click("text=تحميل البيانات التجريبية");
   await sleep(2500);
@@ -46,7 +45,7 @@ async function main() {
   mock.addUser("boss", "pass1234", "المدير العام", ["manager"], true);
   try {
     const a = await newDevice(br, mock);
-    await setupManager(a);
+    await setupManager(a, check);
 
     /* ---------- money in two currencies ---------- */
     await a.goto(B + "/students/new/");
@@ -138,10 +137,7 @@ async function main() {
 
     /* ---------- the data kept on the server ---------- */
     await a.goto(B + "/settings/");
-    await a.waitForSelector('[data-testid="cloud-signin"]');
-    await a.fill('[data-testid="cloud-login"]', "boss");
-    await a.fill('[data-testid="cloud-pw"]', "pass1234");
-    await a.click('[data-testid="cloud-signin"]');
+    // already signed in with the school account (a new device opens only that way)
     await a.waitForSelector('[data-testid="cloud-center"]', { timeout: 15000 });
     await a.selectOption('[data-testid="cloud-center"]', "2");
     await a.click('[data-testid="cloud-move"]');

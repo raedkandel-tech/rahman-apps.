@@ -87,9 +87,11 @@ export async function googleFinish(): Promise<LoginState> {
   return finishCloud(r, (u.email ?? "google").toLowerCase(), null);
 }
 
+// The app is the academy's own: a new device opens only with an account made by the administration
+// (on the server). Making a local manager on a fresh device is closed.
 export async function setupAction(_: LoginState, fd: FormData): Promise<LoginState> {
   const count = get<{ c: number }>("SELECT COUNT(*) AS c FROM users")!.c;
-  if (count > 0) return { error: "تم إنشاء حساب المدير مسبقاً" };
+  if (count >= 0) return { error: "التسجيل مغلق: ادخل بالحساب الذي أعطتك إياه إدارة الأكاديمية" };
   const name = str(fd, "name");
   const username = str(fd, "username").toLowerCase();
   const password = str(fd, "password");
@@ -126,7 +128,8 @@ export async function logoutAction() {
 
 /** First run on a new phone: bring back a backup (from a phone or from the computer version). */
 export async function restoreFirstRun(fd: FormData) {
-  if (get<{ c: number }>("SELECT COUNT(*) AS c FROM users")!.c > 0) redirect("/login");
+  // closed too: a backup is restored from the settings, after signing in
+  if (get<{ c: number }>("SELECT COUNT(*) AS c FROM users")!.c >= 0) redirect("/login");
   const file = fd.get("file");
   const go = (k: string, m: string): never => redirect(`/login?${k}=${encodeURIComponent(m)}`);
   if (!(file instanceof File) || file.size === 0) go("err", "اختر ملف النسخة الاحتياطية أولاً");
