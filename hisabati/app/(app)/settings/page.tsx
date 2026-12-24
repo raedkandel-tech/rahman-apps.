@@ -7,6 +7,7 @@ import { ConfirmButton, SubmitButton } from "@/components/client";
 import { I } from "@/components/icons";
 import { CURRENCIES, thisMonth } from "@/lib/utils";
 import { InstallCard, SyncPanel } from "@/components/Sync";
+import { CloudCard } from "@/components/CloudCard";
 import { BackupButton, ExcelButton } from "@/components/FileButtons";
 import { setting } from "@/lib/db";
 import { changePassword, demoAction, restoreBackup, saveSettings, wipeAction } from "./actions";
@@ -21,14 +22,14 @@ export default function SettingsPage() {
     <>
       <PageHeader title="الإعدادات" />
       <Flash msg={sp.ok} />
-      <div className="mb-6 grid gap-4"><SyncPanel app="hisabati" /><InstallCard /></div>
+      <div className="mb-6 grid gap-4"><CloudCard /><InstallCard /><details className="card card-pad"><summary className="cursor-pointer text-sm font-semibold text-stone-600">مزامنة جهازين برمز (اختياري)</summary><div className="mt-4"><SyncPanel app="hisabati" /></div></details></div>
       {sp.err && <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{sp.err}</div>}
       <div className="grid gap-5 lg:grid-cols-2">
         <Section title="عام">
           <form action={saveSettings} className="space-y-3 p-5">
             <label className="label">اسمك</label><input name="name" defaultValue={u.name} className="input" />
             <label className="label">العملة الأساسية</label>
-            <select name="main_currency" defaultValue={c.code} className="input">{Object.entries(CURRENCIES).map(([k, v]) => <option key={k} value={k}>{v.label} ({v.symbol})</option>)}</select>
+            <select name="main_currency" defaultValue={c.code} className="input">{(["SYP", "USD"] as const).map((k) => <option key={k} value={k}>{CURRENCIES[k].label} ({CURRENCIES[k].symbol})</option>)}</select>
             <p className="text-xs text-stone-500">تُحسب بها الميزانية والأهداف، وتظهر أولاً. ولكل محفظة عملتها (من صفحة المحافظ).</p>
             <SubmitButton>حفظ</SubmitButton>
           </form>

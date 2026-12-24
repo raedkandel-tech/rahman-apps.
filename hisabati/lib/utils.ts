@@ -27,10 +27,10 @@ export function fmt(n: number | null | undefined, decimals = 0): string {
 export const CURRENCIES: Record<string, { label: string; symbol: string; dec: number }> = {
   SYP: { label: "ليرة سورية", symbol: "ل.س", dec: 0 },
   USD: { label: "دولار", symbol: "$", dec: 2 },
-  TRY: { label: "ليرة تركية", symbol: "₺", dec: 0 },
+  GOLD: { label: "ذهب (غرام)", symbol: "غ", dec: 2 },
 };
 export const curOk = (c: string | null | undefined) => (c && CURRENCIES[c] ? c : "SYP");
-/** Amount in a given currency (SYP, USD, TRY). */
+/** Amount in a given currency (SYP, USD, or grams of gold). */
 export function moneyC(n: number | null | undefined, cur: string | null | undefined) {
   const c = CURRENCIES[curOk(cur)];
   return money(n, c.symbol, Math.abs(Number(n ?? 0)) % 1 ? c.dec : 0);

@@ -2,7 +2,7 @@
 import BackupReminder from "@/components/BackupReminder";
 import { useSP } from "@/lib/page";
 import Link from "next/link";
-import { debts, usedCurs, walletBalances } from "@/lib/db";
+import { debts, goldPrice, usedCurs, walletBalances } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { billsFor, monthTotals, txList } from "@/lib/data";
 import { Empty, Flash, Section } from "@/components/ui";
@@ -18,7 +18,9 @@ export default function Home() {
   const m = thisMonth();
   const ws = walletBalances().filter((w) => w.active);
   const curs = usedCurs();
+  const gp = goldPrice();
   const totals = curs.map((c) => ({ c, v: ws.filter((w) => w.currency === c).reduce((a, w) => a + w.balance, 0), t: monthTotals(m, c) }));
+  const money = totals.filter((x) => x.c !== "GOLD");
   const open = debts("d.closed = 0");
   const debtLines = curs.map((c) => ({
     c, lent: open.filter((d) => d.currency === c && d.direction === "lent").reduce((a, d) => a + d.remaining, 0),
@@ -39,7 +41,9 @@ export default function Home() {
       <Link href="/wallets" className="mb-4 block rounded-3xl bg-brand-900 p-5 text-white shadow-lg" data-testid="balance-card">
         <p className="text-sm text-brand-200">رصيدي الآن</p>
         {totals.map((x, i) => (
-          <p key={x.c} className={`${i === 0 ? "text-4xl" : "mt-1 text-2xl"} font-extrabold tabular-nums ${x.v < 0 ? "text-red-300" : ""}`} data-testid={`total-${x.c}`}>{moneyC(x.v, x.c)}</p>
+          <p key={x.c} className={`${i === 0 ? "text-4xl" : "mt-1 text-2xl"} font-extrabold tabular-nums ${x.v < 0 ? "text-red-300" : ""}`} data-testid={`total-${x.c}`}>
+            {x.c === "GOLD" && "🪙 "}{moneyC(x.v, x.c)}{x.c === "GOLD" && gp > 0 && <span className="mr-2 text-sm font-normal text-brand-200">≈ {moneyC(x.v * gp, "USD")}</span>}
+          </p>
         ))}
         <div className="mt-3 flex flex-wrap gap-1.5">
           {ws.map((w) => <span key={w.id} className="rounded-full bg-white/10 px-2.5 py-1 text-xs">{WALLET_KINDS[w.kind]?.icon} {w.name}: {moneyC(w.balance, w.currency)}</span>)}
@@ -53,9 +57,9 @@ export default function Home() {
       <Link href="/add?type=transfer" className="mb-5 block text-center text-sm text-sky-700 underline">⇄ تحويل بين المحافظ أو تصريف عملة</Link>
 
       <div className="card mb-5 divide-y divide-stone-100 text-sm">
-        {totals.map((x) => (
+        {money.map((x) => (
           <div key={x.c} className="flex items-center justify-between px-4 py-3">
-            <span className="text-stone-500">{monthShort(m)}{curs.length > 1 ? ` (${CURRENCIES[x.c].label})` : ""}</span>
+            <span className="text-stone-500">{monthShort(m)}{money.length > 1 ? ` (${CURRENCIES[x.c].label})` : ""}</span>
             <span className="flex gap-4 tabular-nums"><span className="text-emerald-700">دخل {moneyC(x.t.income, x.c)}</span><span className="text-red-600">صرف {moneyC(x.t.expense, x.c)}</span></span>
           </div>
         ))}

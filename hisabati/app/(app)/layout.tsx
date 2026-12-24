@@ -13,7 +13,7 @@ const NAV: NavItem[] = [
   { href: "/reports", label: "التقارير", icon: "chart", group: "حساباتي" },
   { href: "/more", label: "المزيد", icon: "menu", group: "حساباتي" },
 ];
-const MORE = ["/more", "/wallets", "/debts", "/budget", "/goals", "/settings"];
+const MORE = ["/more", "/categories", "/wallets", "/debts", "/budget", "/goals", "/settings"];
 
 /** Phone: a bar at the bottom with the four places and a big «+» in the middle. */
 function BottomBar() {

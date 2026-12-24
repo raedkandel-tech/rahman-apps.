@@ -1,7 +1,7 @@
 "use client";
 import { useSP } from "@/lib/page";
 import Link from "next/link";
-import { mainCur, usedCurs, walletBalances } from "@/lib/db";
+import { goldPrice, mainCur, usedCurs, walletBalances } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { activeWallets, cats } from "@/lib/data";
 import { Flash, PageHeader, Section } from "@/components/ui";
@@ -10,13 +10,16 @@ import { SubmitButton } from "@/components/client";
 import TxForm from "@/components/TxForm";
 import { CURRENCIES, WALLET_KINDS, moneyC, today } from "@/lib/utils";
 import { addTx } from "../actions";
-import { addWallet } from "./actions";
+import { addGoldWallet, addWallet, setGoldPrice } from "./actions";
 
 export default function WalletsPage() {
   const searchParams = useSP() as { ok?: string; err?: string };
   requireUser();
   const sp = searchParams;
   const ws = walletBalances();
+  const gp = goldPrice();
+  const hasGold = ws.some((w) => w.active && w.currency === "GOLD");
+  const gold = ws.filter((w) => w.active && w.currency === "GOLD").reduce((a, w) => a + w.balance, 0);
   const totals = usedCurs().map((c) => ({ c, v: ws.filter((w) => w.active && w.currency === c).reduce((a, w) => a + w.balance, 0) }));
   return (
     <>
@@ -36,6 +39,20 @@ export default function WalletsPage() {
           </Link>
         ))}
       </div>
+      <Section title="🪙 ادخار الذهب (بالغرام)" className="mb-5">
+        <div className="space-y-3 p-5 text-sm" data-testid="gold-card">
+          {gold ? (
+            <p>عندك <b className="text-lg">{moneyC(gold, "GOLD")}</b>{gp > 0 && <> ≈ <b>{moneyC(gold * gp, "USD")}</b></>}</p>
+          ) : !hasGold ? (
+            <form action={addGoldWallet}><SubmitButton className="btn-gold">+ إضافة محفظة ذهب</SubmitButton></form>
+          ) : <p className="text-stone-500">لا ذهب بعد.</p>}
+          <p className="text-xs text-stone-500">لشراء ذهب: «تحويل» من محفظة الدولار أو الليرة إلى محفظة الذهب، واكتب كم غراماً اشتريت. وللبيع: تحويل من الذهب إلى محفظة نقود.</p>
+          <form action={setGoldPrice} className="flex items-end gap-2">
+            <div className="flex-1"><label className="label">سعر الغرام اليوم بالدولار (لحساب القيمة)</label><input name="price" defaultValue={gp || ""} inputMode="decimal" className="input" placeholder="مثال: 95" data-testid="gold-price" /></div>
+            <SubmitButton className="btn-ghost">حفظ</SubmitButton>
+          </form>
+        </div>
+      </Section>
       <div className="grid gap-5 lg:grid-cols-2">
         <Section title="تحويل أو تصريف عملة (مثال: صرّفت دولاراً إلى ليرة)">
           <div className="p-5"><TxForm action={addTx} cats={cats()} wallets={activeWallets()} today={today()} init={{ type: "transfer" }} back="/wallets" submit="تحويل" compact /></div>

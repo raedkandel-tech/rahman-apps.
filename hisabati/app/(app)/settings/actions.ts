@@ -3,13 +3,13 @@ import { get, run, setSetting } from "@/lib/db";
 import { hasTable, restoreBytes } from "@/lib/sqlite";
 import { destroySession, hashPassword, requireUser, verifyPassword } from "@/lib/auth";
 import { loadDemo, wipeAll } from "@/lib/demo";
-import { CURRENCIES, curOk, str } from "@/lib/utils";
+import { CURRENCIES, str } from "@/lib/utils";
 
 const back = (m: string, err = false): never => redirect(`/settings?${err ? "err" : "ok"}=${encodeURIComponent(m)}`);
 
 export async function saveSettings(fd: FormData) {
   const u = requireUser();
-  const cur = curOk(str(fd, "main_currency"));
+  const cur = str(fd, "main_currency") === "USD" ? "USD" : "SYP";
   setSetting("main_currency", cur);
   setSetting("currency_symbol", CURRENCIES[cur].symbol);
   if (str(fd, "name")) run("UPDATE users SET name = ? WHERE id = ?", str(fd, "name"), u.id);

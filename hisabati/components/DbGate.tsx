@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { openAppDb } from "@/lib/db";
 import { startSync } from "@/lib/sync";
+import { startAutoBackup } from "@/lib/cloud";
 import { LiveRefresh, SyncBadge } from "./Sync";
 import Logo from "./Logo";
 
@@ -18,7 +19,7 @@ function Splash({ text = "جارٍ التحميل..." }: { text?: string }) {
 export default function DbGate({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<"loading" | "ready" | string>("loading");
   useEffect(() => {
-    openAppDb().then(() => { startSync("hisabati"); setState("ready"); }).catch((e) => setState(String(e?.message ?? e)));
+    openAppDb().then(() => { startSync("hisabati"); startAutoBackup(); setState("ready"); }).catch((e) => setState(String(e?.message ?? e)));
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }

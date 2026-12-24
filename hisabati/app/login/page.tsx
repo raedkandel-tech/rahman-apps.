@@ -7,6 +7,7 @@ import Logo from "@/components/Logo";
 import LoginForm from "./LoginForm";
 import { SubmitButton } from "@/components/client";
 import { restoreFirstRun } from "./actions";
+import { GoogleLogin } from "@/components/GoogleLogin";
 
 
 export default function LoginPage() {
@@ -26,7 +27,14 @@ export default function LoginPage() {
           <p className="mb-5 text-sm text-stone-500">{firstRun ? "أنشئ حسابك لحماية بياناتك المالية بكلمة مرور." : "أدخل بيانات حسابك."}</p>
           {searchParams.ok && <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{searchParams.ok}</div>}
           {searchParams.err && <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{searchParams.err}</div>}
-          <LoginForm firstRun={firstRun} />
+          <GoogleLogin />
+          <p className="my-1 text-center text-xs text-stone-500">{firstRun ? "أسهل وأأمن: بياناتك تُحفظ تلقائياً، وتعود إن غيّرت جوالك" : "أو باسم المستخدم وكلمة المرور"}</p>
+          {firstRun ? (
+            <details className="mt-3 rounded-xl border border-stone-200 p-3">
+              <summary className="cursor-pointer text-sm text-stone-600">أو أنشئ حساباً على هذا الجوال فقط (بلا جيميل)</summary>
+              <div className="mt-4"><LoginForm firstRun /></div>
+            </details>
+          ) : <div className="mt-3"><LoginForm firstRun={false} /></div>}
         </div>
         {firstRun && (
           <form action={restoreFirstRun} className="card mt-4 space-y-3 p-5">

@@ -1,6 +1,6 @@
 import { redirect } from "@/lib/nav";
 import { requireUser } from "@/lib/auth";
-import { get, run } from "@/lib/db";
+import { get, run, setSetting } from "@/lib/db";
 import { WALLET_KINDS, curOk, num, str } from "@/lib/utils";
 
 export async function addWallet(fd: FormData) {
@@ -27,4 +27,18 @@ export async function reconcile(id: number, current: number, fd: FormData) {
       diff > 0 ? "income" : "expense", Math.abs(diff), id, cat?.id ?? null);
   }
   redirect(`/wallets/view?id=${id}&ok=` + encodeURIComponent("تمت مطابقة الرصيد"));
+}
+
+/** The price of a gram of gold in dollars (to show what the saved gold is worth). */
+export async function setGoldPrice(fd: FormData) {
+  await requireUser();
+  const v = num(fd, "price");
+  setSetting("gold_price_usd", v > 0 ? String(v) : "0");
+  redirect("/wallets?ok=" + encodeURIComponent("حُفظ سعر الغرام"));
+}
+export async function addGoldWallet() {
+  await requireUser();
+  if (!get("SELECT 1 FROM wallets WHERE currency = 'GOLD' AND active = 1"))
+    run("INSERT INTO wallets (name, kind, currency, opening_balance, sort) VALUES ('ادخار الذهب', 'saving', 'GOLD', 0, (SELECT COALESCE(MAX(sort),0)+1 FROM wallets))");
+  redirect("/wallets?ok=" + encodeURIComponent("أُضيفت محفظة الذهب. لشراء ذهب: «تحويل» من الدولار أو الليرة إليها"));
 }

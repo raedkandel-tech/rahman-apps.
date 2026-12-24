@@ -51,6 +51,10 @@ export default function TxForm({ action, cats, wallets, today, init = {}, back, 
                 <span className="text-2xl">{c.icon ?? "•"}</span>{c.name}
               </button>
             ))}
+            <a href={`/categories?type=${type}&back=${encodeURIComponent(`/add?type=${type}`)}`} data-testid="cat-manage"
+              className="flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-stone-300 p-2 text-center text-[11px] text-stone-500 hover:bg-stone-50">
+              <span className="text-2xl">＋</span>بند جديد / تعديل
+            </a>
           </div>
         </div>
       )}
@@ -81,9 +85,9 @@ export default function TxForm({ action, cats, wallets, today, init = {}, back, 
       )}
       {twoCurs && (
         <div className="rounded-xl bg-sky-50 p-3">
-          <label className="label">كم وصل إلى «{T!.name}» ({CURRENCIES[curOk(T!.currency)].label})؟</label>
-          <input name="to_amount" defaultValue={init.to_amount ?? ""} inputMode="decimal" required placeholder={`المبلغ بـ${sym(T)}`} className="input text-lg font-bold" data-testid="to-amount" />
-          <p className="mt-1 text-xs text-stone-500">مثال: صرّفت 100$ فوصلك 1,300,000 ل.س — اكتب ما وصلك فعلاً.</p>
+          <label className="label">{curOk(T!.currency) === "GOLD" ? "كم غراماً اشتريت؟" : curOk(W!.currency) === "GOLD" ? `بعت الذهب: كم قبضت (${CURRENCIES[curOk(T!.currency)].label})؟` : `كم وصل إلى «${T!.name}» (${CURRENCIES[curOk(T!.currency)].label})؟`}</label>
+          <input name="to_amount" defaultValue={init.to_amount ?? ""} inputMode="decimal" required placeholder={`بـ${sym(T)}`} className="input text-lg font-bold" data-testid="to-amount" />
+          <p className="mt-1 text-xs text-stone-500">{curOk(T!.currency) === "GOLD" ? "مثال: دفعت 300$ واشتريت 3 غرامات." : "مثال: صرّفت 100$ فوصلك 1,300,000 ل.س — اكتب ما وصلك فعلاً."}</p>
         </div>
       )}
 

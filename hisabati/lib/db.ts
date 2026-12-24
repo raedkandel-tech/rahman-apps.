@@ -53,7 +53,7 @@ function migrate() {
   if (!cols("wallets").includes("currency")) {
     // the old single currency becomes the currency of every existing wallet
     const old = get<{ value: string }>("SELECT value FROM settings WHERE key = 'currency_symbol'")?.value ?? "";
-    const cur = /\$|دولار|usd/i.test(old) ? "USD" : /₺|ترك|try/i.test(old) ? "TRY" : "SYP";
+    const cur = /\$|دولار|usd/i.test(old) ? "USD" : "SYP";
     run("ALTER TABLE wallets ADD COLUMN currency TEXT NOT NULL DEFAULT 'SYP'");
     run("UPDATE wallets SET currency = ?", cur);
     run("INSERT OR IGNORE INTO settings (key, value) VALUES ('main_currency', ?)", cur);
@@ -64,6 +64,9 @@ function migrate() {
   }
   // a transfer between two currencies: how much arrived in the other wallet
   if (!cols("transactions").includes("to_amount")) run("ALTER TABLE transactions ADD COLUMN to_amount REAL");
+  // only lira, dollar and gold (grams) are kept
+  run("UPDATE wallets SET currency = 'SYP' WHERE currency NOT IN ('SYP','USD','GOLD')");
+  run("UPDATE debts SET currency = 'SYP' WHERE currency NOT IN ('SYP','USD','GOLD')");
 }
 export const openAppDb = () => openDb(DB_NAME, SCHEMA, migrate);
 type Param = string | number | null;
@@ -82,12 +85,16 @@ export function currency() {
   const c = CURRENCIES[mainCur()];
   return { symbol: c.symbol, decimals: c.dec, code: mainCur() };
 }
-/** Currencies of the active wallets, the main one first. */
+/** Currencies of the active wallets: the main one first, gold last. */
 export function usedCurs(): string[] {
   const m = mainCur();
   const list = all<{ c: string }>("SELECT DISTINCT currency AS c FROM wallets WHERE active = 1").map((r) => curOk(r.c));
-  return [m, ...list.filter((c) => c !== m)].filter((c, i, a) => a.indexOf(c) === i && (c === m || list.includes(c)));
+  const out = [m, ...["USD", "SYP"].filter((c) => c !== m && list.includes(c))];
+  if (list.includes("GOLD")) out.push("GOLD");
+  return out;
 }
+/** Price of one gram of gold in dollars (typed by the user), 0 when unknown. */
+export const goldPrice = () => Number(setting("gold_price_usd", "0")) || 0;
 
 /** Signed effect of every transaction on each wallet. */
 const EFFECTS = `
