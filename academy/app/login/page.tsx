@@ -53,6 +53,7 @@ export default function LoginPage() {
           <div className="my-4 flex items-center gap-3 text-xs text-stone-400"><span className="h-px flex-1 bg-stone-200" />أو<span className="h-px flex-1 bg-stone-200" /></div>
           <GoogleLogin />
           {firstRun && <p className="mt-2 text-center text-xs text-stone-500">جوال جديد؟ ادخل بحسابك (Google أو حساب المدرسة) فتعود بيانات الأكاديمية كلها.</p>}
+          <a href="/privacy.html" className="mt-2 block text-center text-xs text-stone-400 underline">سياسة الخصوصية</a>
           <a href="/teacher/" className="mt-4 block text-center text-sm text-brand-700 underline" data-testid="teacher-link">أنا معلم ومعي رمز (بدل الحساب) من المدير</a>
         </div>
         {firstRun && (

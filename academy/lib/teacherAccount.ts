@@ -5,7 +5,8 @@
 // server hands only to him and to those who run his center.
 import { cloud } from "./cloud";
 import { cloudSpace } from "./space";
-import { createShare, joinTeacher, stopShare } from "./share";
+import { createShare, joinTeacher, stopShare, teacherRound } from "./share";
+import { createSession } from "./auth";
 
 export type Teaching = { space_id: string; center: string; teacher_id: number; code: string; name: string | null };
 export type TeacherLink = { teacher_id: number; user_id: string; full_name: string; username: string | null; active: boolean };
@@ -22,16 +23,37 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T
 /* ---------------- teacher's phone ---------------- */
 const ACCT = "academy:teacher-acct";
 export const teacherByAccount = () => { try { return !!localStorage.getItem(ACCT); } catch { return false; } };
-export const myTeaching = () => rpc<Teaching[]>("academy_my_teaching");
+const LIST = "academy:teaching"; // the centers he teaches in (names only, for the switcher)
+export const myTeaching = async () => {
+  const l = await rpc<Teaching[]>("academy_my_teaching");
+  try { localStorage.setItem(LIST, JSON.stringify(l.map((x) => ({ space_id: x.space_id, center: x.center })))); } catch {}
+  return l;
+};
+export function teachingList(): { space_id: string; center: string }[] {
+  try { return JSON.parse(localStorage.getItem(LIST) || "[]"); } catch { return []; }
+}
+export function teachingSpace(): string | null {
+  try { return JSON.parse(localStorage.getItem(ACCT) || "null")?.space ?? null; } catch { return null; }
+}
 
 /** after signing in: this phone becomes the teacher's phone (his circles only) */
-export async function joinByAccount(): Promise<number> {
+export async function joinByAccount(spaceId?: string): Promise<number> {
   const list = await myTeaching();
   if (!list.length) throw new Error("لم تربط الإدارة حسابك بأي معلم بعد. اطلب منهم ربطه من صفحة المعلم.");
-  const t = list[0];
+  const t = list.find((x) => x.space_id === spaceId) ?? list[0];
   const uid = await joinTeacher(t.code);
   localStorage.setItem(ACCT, JSON.stringify({ space: t.space_id, center: t.center }));
   return uid;
+}
+
+/** a teacher in several centers moves to another one (after sending what he wrote) */
+export async function switchTeaching(spaceId: string) {
+  await teacherRound();
+  const { all } = await import("./db");
+  if (all("SELECT 1 FROM _share_pending LIMIT 1").length) throw new Error("لم تُرسل تقاريرك بعد. اتصل بالإنترنت ثم حاول مرة أخرى.");
+  const uid = await joinByAccount(spaceId);
+  await createSession(uid);
+  location.replace("/");
 }
 export function forgetAccount() { try { localStorage.removeItem(ACCT); } catch {} }
 export function teachingCenter(): string | null {
@@ -46,7 +68,9 @@ export async function checkAccount(code: string): Promise<"keep" | "gone" | { co
   try {
     const list = await myTeaching();
     if (list.some((x) => x.code === code)) return "keep";
-    return list.length ? { code: list[0].code } : "gone";
+    const here = list.find((x) => x.space_id === teachingSpace()) ?? list[0];
+    if (here) localStorage.setItem(ACCT, JSON.stringify({ space: here.space_id, center: here.center }));
+    return here ? { code: here.code } : "gone";
   } catch (e) {
     const c = (e as { code?: string }).code;
     return c === "42501" || c === "PGRST301" ? "gone" : "keep"; // no longer signed in / not allowed

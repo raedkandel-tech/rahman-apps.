@@ -5,6 +5,7 @@ import { all, getSettings } from "@/lib/db";
 import { InstallCard, SyncPanel } from "@/components/Sync";
 import { CloudCard } from "@/components/CloudCard";
 import { cloudSpace } from "@/lib/cloudStore";
+import { syncCode } from "@/lib/sync";
 import { BackupButton } from "@/components/FileButtons";
 import { storeSetting } from "@/lib/backupInfo";
 import { requireUser } from "@/lib/auth";
@@ -34,10 +35,16 @@ export default function Settings() {
       <Flash msg={sp.ok} />
       <div className="mb-6 grid gap-4">
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="sync-warning">
-          ⚠️ هذا الحفظ لأجهزة الإدارة فقط، لأنه ينقل كل البيانات (المالية وهواتف الطلاب). للمعلم: افتح صفحة المعلم واضغط «إنشاء رمز للمعلم» فيرى حلقاته فقط.
+          ⚠️ هذا الحفظ لأجهزة الإدارة فقط. للمعلم: افتح صفحة المعلم واضغط «إنشاء حساب له» فيرى حلقاته فقط.
         </p>
         <CloudCard />
-        {!cloudSpace() && <details className="card card-pad"><summary className="cursor-pointer text-sm font-semibold text-stone-600">الطريقة القديمة: المزامنة برمز</summary><div className="mt-3"><SyncPanel app="academy" /></div></details>}
+        {/* the old way (a sync code) is retired: shown only to a device still using it, so it can move */}
+        {!cloudSpace() && !!syncCode() && (
+          <div className="card card-pad space-y-2" data-testid="old-sync">
+            <p className="text-sm font-semibold text-amber-800">هذا الجهاز ما زال على المزامنة القديمة (برمز). سجّل الدخول في بطاقة «حفظ البيانات على الخادم» أعلاه لنقله، ثم افصل المزامنة القديمة من هنا.</p>
+            <details><summary className="cursor-pointer text-xs text-stone-500">المزامنة القديمة</summary><div className="mt-3"><SyncPanel app="academy" /></div></details>
+          </div>
+        )}
         <InstallCard />
       </div>
       <div className="mb-6 flex flex-wrap gap-1 rounded-2xl bg-stone-100 p-1">

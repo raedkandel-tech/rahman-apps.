@@ -3,7 +3,7 @@
 // reaches a device that does not work in it.
 // Kept apart from cloudStore.ts so db.ts can read the key without a circular import.
 
-export type Space = { id: string; name: string; center_id?: number | null; db?: string; secret?: string; head?: number; fin?: boolean };
+export type Space = { id: string; name: string; center_id?: number | null; db?: string; secret?: string; head?: number; fin?: boolean; section?: "male" | "female" | null };
 export type Pending = { op: "join" | "create"; space: Space; secret: string; login?: boolean };
 
 const CUR = "academy:cloud";

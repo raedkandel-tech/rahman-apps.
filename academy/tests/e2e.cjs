@@ -134,6 +134,7 @@ async function main() {
     await p.goto(plink);
     await p.waitForSelector('[data-testid="month-report"]', { timeout: 20000 });
     check("parent link shows the monthly report", (await p.textContent('[data-testid="month-report"]')).includes("طالب الليرة"));
+    check("parent link shows what is still to be paid", ((await p.textContent('[data-testid="parent-due"]').catch(() => "")) || "").includes("150,000"));
 
     /* ---------- the data kept on the server ---------- */
     await a.goto(B + "/settings/");
@@ -309,7 +310,63 @@ async function main() {
     }
     check("unlinking removes the circles from the teacher's phone", gone, e.url());
 
-    const errs = [...a.errors, ...b.errors, ...t.errors, ...p.errors, ...c.errors, ...d.errors, ...e.errors];
+    /* ---------- a teacher in two centers moves between them ---------- */
+    await a.goto(B + th);
+    await a.click('[data-testid="teacher-acc-old"]');
+    await a.waitForSelector('[data-testid="teacher-acc-pick"] option:nth-child(2)', { state: "attached", timeout: 15000 });
+    await a.selectOption('[data-testid="teacher-acc-pick"]', { index: 1 });
+    await a.click('[data-testid="teacher-acc-link"]');
+    await a.waitForSelector('[data-testid="teacher-linked"]', { timeout: 15000 });
+    await a.click('[data-testid="center-switch"] button');
+    await a.click('[data-testid="center-option"]');
+    await a.waitForFunction(() => document.querySelector('[data-testid="center-current"]')?.textContent?.includes("مركز الرحمن"), null, { timeout: 30000 });
+    await a.goto(B + "/teachers/");
+    await a.click("summary:has-text(\"إضافة معلم\")");
+    await a.fill('form input[name="name"]', "معلم مركز الرحمن");
+    await a.locator("form").filter({ has: a.locator('input[name="name"]') }).locator('button[type="submit"]').click();
+    await a.waitForURL(/teachers\/view/);
+    await a.click('[data-testid="teacher-acc-old"]');
+    await a.waitForSelector('[data-testid="teacher-acc-pick"] option:nth-child(2)', { state: "attached", timeout: 15000 });
+    await a.selectOption('[data-testid="teacher-acc-pick"]', { index: 1 });
+    await a.click('[data-testid="teacher-acc-link"]');
+    await a.waitForSelector('[data-testid="teacher-linked"]', { timeout: 15000 });
+    await e.goto(B + "/login/");
+    const fe2 = e.locator("form").filter({ has: e.locator('input[name="username"]') }).filter({ hasNot: e.locator('input[name="confirm"]') });
+    await fe2.locator('input[name="username"]').fill("tch");
+    await fe2.locator('input[name="password"]').fill(pw);
+    await fe2.locator("button").click();
+    await e.waitForSelector('[data-testid="center-current"]', { timeout: 30000 });
+    const first = await e.textContent('[data-testid="center-current"]');
+    // on a phone the menu is a drawer: press the buttons directly
+    await e.$eval('[data-testid="center-switch"] button', (b) => b.click());
+    await e.waitForSelector('[data-testid="center-option"]', { state: "attached", timeout: 10000 });
+    await e.$eval('[data-testid="center-option"]', (b) => b.click());
+    const moved = await e.waitForFunction((f) => { const t = document.querySelector('[data-testid="center-current"]')?.textContent; return t && t !== f; }, first, { timeout: 30000 }).then(() => true).catch(() => false);
+    check("a teacher in two centers switches between them", moved && mock.tlinks.length === 2, first);
+
+    /* ---------- boys and girls kept apart inside a center ---------- */
+    await a.goto(B + "/settings/");
+    await a.waitForSelector('[data-testid="split-box"]', { timeout: 15000 });
+    await a.click('[data-testid="split-box"] summary');
+    await a.click('[data-testid="split-female"]');
+    await a.waitForFunction(() => document.querySelector('[data-testid="center-current"]')?.textContent?.includes("إناث"), null, { timeout: 30000 });
+    check("the manager marks the center's data as the girls' section", (await a.textContent('[data-testid="center-current"]')).includes("مركز الرحمن — إناث"));
+    await a.waitForSelector('[data-testid="new-center"]', { timeout: 15000 });
+    await a.selectOption('[data-testid="new-center"]', "1:male");
+    await a.click('[data-testid="new-center-go"]');
+    await a.waitForFunction(() => document.querySelector('[data-testid="center-current"]')?.textContent?.includes("ذكور"), null, { timeout: 30000 });
+    check("the boys' section starts as its own store", mock.spaces.filter((x) => x.center_id === 1).length === 2);
+    mock.addUser("girls", "pass1234", "إدارية الإناث", ["admin"], false, ["1:female"]);
+    const g = await newDevice(br, mock);
+    await g.goto(B + "/login/");
+    const fg = g.locator("form").filter({ has: g.locator('input[name="username"]') }).filter({ hasNot: g.locator('input[name="confirm"]') });
+    await fg.locator('input[name="username"]').fill("girls");
+    await fg.locator('input[name="password"]').fill("pass1234");
+    await fg.locator("button").click();
+    await g.waitForSelector('[data-testid="center-current"]', { timeout: 30000 });
+    check("an administrator of the girls' section gets only that section", (await g.textContent('[data-testid="center-current"]')).includes("إناث") && (await g.$$('[data-testid="center-option"]')).length === 0);
+
+    const errs = [...a.errors, ...b.errors, ...t.errors, ...p.errors, ...c.errors, ...d.errors, ...e.errors, ...g.errors];
     check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
   } catch (e) {
     console.error("✗ crashed:", e.message);

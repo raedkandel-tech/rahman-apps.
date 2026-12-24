@@ -2,9 +2,9 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { subscribeSync, syncStatus } from "@/lib/sync";
 import { cloudProfile, cloudSignIn, loginToEmail } from "@/lib/cloud";
-import { cloudSession, cloudSpace, createCenter, deviceHasData, downloadBackup, freeCenters, googleLinked, googleSignIn, leaveCloud, linkGoogle, listBackups, moveToCloud, movedAway, mySpaces, switchTo, type Backup, type Space } from "@/lib/cloudStore";
+import { cloudSession, cloudSpace, createCenter, deviceHasData, downloadBackup, freeCenters, freeKey, googleLinked, setSection, googleSignIn, leaveCloud, linkGoogle, listBackups, moveToCloud, movedAway, mySpaces, switchTo, type Backup, type Space } from "@/lib/cloudStore";
 
-type Free = { id: number; name: string };
+type Free = import("@/lib/cloudStore").FreeCenter;
 type State =
   | { k: "loading" }
   | { k: "signin" }
@@ -107,11 +107,11 @@ export function CloudCard() {
               <div className="flex flex-wrap items-center gap-2">
                 <select value={pick} onChange={(e) => setPick(e.target.value)} className="input !w-auto" data-testid="cloud-center">
                   <option value="">اختر المركز…</option>
-                  {st.free.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {st.free.map((c) => <option key={freeKey(c)} value={freeKey(c)}>{c.name}</option>)}
                 </select>
                 <button disabled={busy || !pick} className="btn-primary" data-testid="cloud-move"
                   onClick={() => {
-                    const c = st.free.find((x) => String(x.id) === pick)!;
+                    const c = st.free.find((x) => freeKey(x) === pick)!;
                     if (confirm(`رفع بيانات هذا الجهاز لتصبح بيانات «${c.name}» على الخادم؟`)) act(() => moveToCloud(c), `تم ✅ بيانات «${c.name}» محفوظة على الخادم الآن`);
                   }}>{busy ? "جارٍ الرفع…" : "ارفع"}</button>
               </div>
@@ -143,13 +143,27 @@ export function CloudCard() {
                 <>
                   <select value={pick} onChange={(e) => setPick(e.target.value)} className="input !w-auto !py-1 text-xs" data-testid="new-center">
                     <option value="">مركز جديد على الخادم…</option>
-                    {st.free.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    {st.free.map((c) => <option key={freeKey(c)} value={freeKey(c)}>{c.name}</option>)}
                   </select>
                   <button disabled={busy || !pick} className="btn-ghost btn-sm" data-testid="new-center-go"
-                    onClick={() => { const c = st.free.find((x) => String(x.id) === pick)!; if (confirm(`إنشاء «${c.name}» فارغاً على الخادم وفتحه؟`)) act(() => createCenter(c)); }}>أنشئ وافتح</button>
+                    onClick={() => { const c = st.free.find((x) => freeKey(x) === pick)!; if (confirm(`إنشاء «${c.name}» فارغاً على الخادم وفتحه؟`)) act(() => createCenter(c)); }}>أنشئ وافتح</button>
                 </>
               )}
             </div>
+          )}
+          {st.isManager && !st.space.name.includes(" — ") && (
+            <details className="rounded-xl bg-paper p-3 text-sm" data-testid="split-box">
+              <summary className="cursor-pointer font-semibold text-stone-600">فصل الذكور عن الإناث في هذا المركز</summary>
+              <p className="my-2 text-xs text-stone-500">تصبح بيانات هذا المركز لقسم واحد، ثم تُنشئ القسم الآخر من «مركز جديد على الخادم» فيبدأ فارغاً. لا يصل مخزن قسم إلا لمن له صلاحية ذلك القسم (في «حسابات المدرسة»). انقل طلاب القسم الآخر إليه عبر Excel.</p>
+              <div className="flex flex-wrap gap-2">
+                {(["male", "female"] as const).map((sec) => (
+                  <button key={sec} disabled={busy} className="btn-ghost btn-sm" data-testid={`split-${sec}`}
+                    onClick={() => { if (confirm(`تخصيص بيانات «${st.space.name}» لقسم ${sec === "male" ? "الذكور" : "الإناث"}؟`)) act(async () => { await setSection(sec); location.reload(); }); }}>
+                    هذه البيانات لقسم {sec === "male" ? "الذكور" : "الإناث"}
+                  </button>
+                ))}
+              </div>
+            </details>
           )}
           <p className="text-xs text-stone-500">الحساب: {st.who}{st.google ? ` · مربوط بـ Google (${st.google})` : ""}</p>
           <div className="flex flex-wrap gap-2">

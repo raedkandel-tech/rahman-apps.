@@ -19,17 +19,20 @@ function makeMock() {
   const jwt = (u) => `${b64u({ alg: "HS256", typ: "JWT" })}.${b64u({ sub: u.id, email: u.email, role: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
   const head = (s) => Math.max(0, ...[...(log.get(s)?.keys() ?? [])], ...(snaps.get(s) ?? []).map((x) => x.n));
   const isMgr = (u) => !!u && (u.founder || u.roles.includes("manager"));
+  // a scope is a center id (both sections) or "id:male" / "id:female"
+  const inScope = (u, s) => u.scope.some((x) => x === s.center_id || (s.section ? x === `${s.center_id}:${s.section}` : String(x).startsWith(`${s.center_id}:`)));
+  const SEC = { male: " — ذكور", female: " — إناث" };
   const can = (u, space) => {
     if (!u) return false;
     if (isMgr(u)) return true;
     const s = spaces.find((x) => x.id === space);
-    return !!s && (u.roles.includes("admin") || u.roles.includes("examiner") || u.roles.includes("accountant")) && u.scope.includes(s.center_id);
+    return !!s && (u.roles.includes("admin") || u.roles.includes("examiner") || u.roles.includes("accountant")) && inScope(u, s);
   };
   const fin = (u, space) => {
     if (!u) return false;
     if (isMgr(u)) return true;
     const s = spaces.find((x) => x.id === space);
-    return !!s && u.roles.includes("accountant") && u.scope.includes(s.center_id);
+    return !!s && u.roles.includes("accountant") && inScope(u, s);
   };
   const deny = () => { throw new Error("لا تملك صلاحية الوصول إلى بيانات هذا المركز"); };
 
@@ -61,7 +64,25 @@ function makeMock() {
     academy_my_teaching: (u) => tlinks.filter((x) => x.user_id === u?.id && !u.disabled).map((x) => ({ space_id: x.space_id, center: spaces.find((s) => s.id === x.space_id)?.name, teacher_id: x.teacher_id, code: x.code, name: x.name })),
     is_manager: (u) => isMgr(u),
     academy_mine: (u) => spaces.filter((s) => can(u, s.id)).map((s) => ({ ...s, head: head(s.id), fin: fin(u, s.id) })),
-    academy_free_centers: (u) => (isMgr(u) ? centers.filter((c) => !spaces.some((s) => s.center_id === c.id)) : []),
+    academy_free_centers: (u) => {
+      if (!isMgr(u)) return [];
+      const out = [];
+      for (const c of centers) {
+        const here = spaces.filter((s) => s.center_id === c.id);
+        if (!here.length) out.push({ id: c.id, name: c.name, section: null });
+        if (here.some((s) => !s.section)) continue;
+        for (const sec of ["male", "female"]) if (!here.some((s) => s.section === sec)) out.push({ id: c.id, name: c.name + SEC[sec], section: sec });
+      }
+      return out;
+    },
+    academy_set_section: (u, a) => {
+      if (!isMgr(u)) throw new Error("هذه العملية للمدير فقط");
+      const s = spaces.find((x) => x.id === a.p_space);
+      if (spaces.some((x) => x.center_id === s.center_id && x.id !== s.id)) throw new Error("للمركز مخزن آخر على الخادم");
+      s.section = a.p_section;
+      s.name = centers.find((c) => c.id === s.center_id).name + (a.p_section ? SEC[a.p_section] : "");
+      return s.name;
+    },
     academy_stats_put: (u, a) => { if (!can(u, a.p_space)) deny(); stats.set(a.p_space, { stats: { ...(stats.get(a.p_space)?.stats ?? {}), ...a.p_stats }, at: new Date().toISOString() }); return null; },
     academy_stats_all: (u) => {
       if (!isMgr(u)) throw new Error("للمدير فقط");
@@ -71,9 +92,10 @@ function makeMock() {
       if (!isMgr(u)) throw new Error("هذه العملية للمدير فقط");
       const c = centers.find((x) => x.id === a.p_center);
       if (!c) throw new Error("المركز غير موجود");
-      if (spaces.some((s) => s.center_id === c.id)) throw new Error("بيانات هذا المركز موجودة على الخادم مسبقاً");
+      const sec = a.p_section ?? null;
+      if (spaces.some((s) => s.center_id === c.id && (!s.section || !sec || s.section === sec))) throw new Error("بيانات هذا المركز موجودة على الخادم مسبقاً");
       const id = `11111111-0000-4000-8000-${String(spaces.length + 1).padStart(12, "0")}`;
-      spaces.push({ id, name: c.name, secret: a.p_secret, center_id: c.id });
+      spaces.push({ id, name: c.name + (sec ? SEC[sec] : ""), secret: a.p_secret, center_id: c.id, section: sec });
       log.set(id, new Map());
       snaps.set(id, []);
       return id;

@@ -15,6 +15,7 @@ import { all, get, getSettings, logActivity, run, tx } from "./db";
 import { db, saveNow } from "./sqlite";
 import { monthlyReport, type MonthReport } from "./report";
 import { studentProgress } from "./progress";
+import { INVOICE_SELECT } from "./finance";
 import { shiftMonth, thisMonth } from "./utils";
 
 const API = "/api/sync";
@@ -143,14 +144,31 @@ export function teacherSnapshot(s: Share) {
   };
 }
 
-export type ParentCopy = { v: 1; revoked?: boolean; name: string; months: MonthReport[]; total: number; made: number };
-/** The parents' copy: this month and the two before. */
+export type ParentExam = { title: string; part: string | null; date: string; time: string | null; status: string; grade: string | null; score: number | null };
+export type ParentDue = { number: string; period: string | null; description: string | null; balance: number; currency: string; due_date: string | null; overdue: number };
+export type ParentCopy = { v: 1; revoked?: boolean; name: string; months: MonthReport[]; total: number; made: number; exams?: ParentExam[]; due?: ParentDue[] | null };
+/** The parents' copy: this month and the two before, the exams, and what is still to be paid. */
 export function parentSnapshot(s: Share): ParentCopy | { revoked: true } {
   const st = get<{ name: string }>("SELECT name FROM students WHERE id = ?", s.ref_id);
   if (!st) return { revoked: true };
   const now = thisMonth();
   const months = [now, shiftMonth(now, -1), shiftMonth(now, -2)].map((m) => monthlyReport(s.ref_id, m, true)!);
-  return { v: 1, name: st.name, months, total: studentProgress(s.ref_id).total, made: Date.now() };
+  const exams = all<ParentExam>(
+    `SELECT title, part, date, time, status, grade, score FROM exams WHERE student_id = ?
+       AND (status IN ('scheduled','postponed') OR date >= date('now','-90 days')) ORDER BY date DESC LIMIT 12`, s.ref_id);
+  // the money is only on the devices of the manager and the accountant (null = this device cannot tell)
+  const due = finOnDevice()
+    ? all<ParentDue>(`SELECT number, period, description, balance, currency, due_date, overdue FROM (${INVOICE_SELECT} WHERE i.student_id = ? AND i.status IN ('unpaid','partial')) ORDER BY due_date`, s.ref_id)
+    : null;
+  return { v: 1, name: st.name, months, total: studentProgress(s.ref_id).total, made: Date.now(), exams, due };
+}
+/** whether this device holds the money (devices of administrators do not: supabase/007) */
+function finOnDevice() {
+  try {
+    const cur = JSON.parse(localStorage.getItem("academy:cloud") || "null");
+    if (!cur) return true;
+    return JSON.parse(localStorage.getItem("academy:spaces") || "{}")[cur.id]?.fin !== false;
+  } catch { return true; }
 }
 
 /** a report or exam written on the teacher's phone, checked before it is taken in */
@@ -225,7 +243,17 @@ const PUB = (code: string) => `academy:share-pub:${code}`;
 
 /** publish one share now (also used right after making or stopping it) */
 export async function publishShare(s: Share, force = false) {
-  const data = !s.active ? { revoked: true } : s.kind === "teacher" ? teacherSnapshot(s) : parentSnapshot(s);
+  const data: Record<string, unknown> = !s.active ? { revoked: true } : s.kind === "teacher" ? teacherSnapshot(s) : parentSnapshot(s);
+  if (data.due === null) {
+    // this device has no money: keep what the manager's device put in the copy
+    const h0 = await digest({ ...data, made: 0 });
+    if (!force && localStorage.getItem(PUB(s.code)) === h0) return false;
+    const old = await readDown<ParentCopy>(s.code).catch(() => null);
+    data.due = old?.data?.due ?? null;
+    await writeDown(s.code, data);
+    localStorage.setItem(PUB(s.code), h0);
+    return true;
+  }
   // the copy itself without the time it was made decides whether anything changed
   const h = await digest({ ...(data as Record<string, unknown>), made: 0 });
   if (!force && localStorage.getItem(PUB(s.code)) === h) return false;

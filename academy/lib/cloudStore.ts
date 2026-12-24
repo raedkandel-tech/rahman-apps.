@@ -74,6 +74,10 @@ export function attachCloud() {
 export async function mySpaces(): Promise<Space[]> {
   const list = (await rpc<Space[]>("academy_mine", {})) ?? [];
   try { localStorage.setItem("academy:list", JSON.stringify(list.map(({ id, name, center_id }) => ({ id, name, center_id })))); } catch {}
+  // a center split into sections (or renamed) since: show its current name
+  const cur = cloudSpace();
+  const now = cur && list.find((x) => x.id === cur.id);
+  if (cur && now && now.name !== cur.name) { setCurrent({ ...cur, name: now.name }); const m = joined()[cur.id]; if (m) remember({ ...m, name: now.name }); }
   return list;
 }
 /** the last known list (works offline) */
@@ -81,8 +85,20 @@ export function knownSpaces(): Space[] {
   try { return JSON.parse(localStorage.getItem("academy:list") ?? "[]") as Space[]; } catch { return []; }
 }
 /** centers that have no data on the server yet (manager) */
-export async function freeCenters(): Promise<{ id: number; name: string }[]> {
-  return (await rpc<{ id: number; name: string }[]>("academy_free_centers", {})) ?? [];
+export type FreeCenter = { id: number; name: string; section?: "male" | "female" | null };
+export const freeKey = (c: FreeCenter) => (c.section ? `${c.id}:${c.section}` : String(c.id));
+export async function freeCenters(): Promise<FreeCenter[]> {
+  return (await rpc<FreeCenter[]>("academy_free_centers", {})) ?? [];
+}
+/** the manager splits a center: the data on the server now is for one section only (supabase/009) */
+export async function setSection(section: "male" | "female") {
+  const cur = cloudSpace();
+  if (!cur) throw new Error("هذا الجهاز غير متصل بالخادم");
+  const name = await rpc<string>("academy_set_section", { p_space: cur.id, p_section: section });
+  setCurrent({ ...cur, name });
+  const m = joined()[cur.id];
+  if (m) remember({ ...m, name });
+  return name;
 }
 
 export async function cloudSession() {
@@ -96,14 +112,14 @@ const newSecret = () => {
 };
 
 /** first time: this device's data becomes the data of one center on the server */
-export async function moveToCloud(center: { id: number; name: string }): Promise<Space> {
+export async function moveToCloud(center: FreeCenter): Promise<Space> {
   if (cloudSpace()) throw new Error("هذا الجهاز متصل بمركز على الخادم مسبقاً");
   const secret = newSecret();
   // the old link (sync code) tells its other devices that the data moved
   if (syncCode()) {
     try { await announceMoved(); } catch { stopSync(); }
   }
-  const id = await rpc<string>("academy_create", { p_center: center.id, p_secret: secret });
+  const id = await rpc<string>("academy_create", { p_center: center.id, p_secret: secret, p_section: center.section ?? null });
   const space: Space = { id, name: center.name, center_id: center.id, db: DEFAULT_DB };
   useSpace(id, true);
   try {
@@ -145,9 +161,9 @@ export async function switchTo(target: Space, opts: { login?: boolean } = {}): P
 }
 
 /** the manager starts a new center on the server (empty) and opens it */
-export async function createCenter(center: { id: number; name: string }): Promise<never> {
+export async function createCenter(center: FreeCenter): Promise<never> {
   const secret = newSecret();
-  const id = await rpc<string>("academy_create", { p_center: center.id, p_secret: secret });
+  const id = await rpc<string>("academy_create", { p_center: center.id, p_secret: secret, p_section: center.section ?? null });
   return reopenOn({ id, name: center.name, center_id: center.id, db: `academy@${id}`, fin: true }, { op: "create", secret, login: true });
 }
 
