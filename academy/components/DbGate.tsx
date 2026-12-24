@@ -2,8 +2,9 @@
 import { Fragment, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { openAppDb } from "@/lib/db";
 import { onDbEvent } from "@/lib/sqlite";
-import { startSync } from "@/lib/sync";
-import { attachCloud } from "@/lib/cloudStore";
+import { startSync, subscribeSync, syncStatus } from "@/lib/sync";
+import { attachCloud, cancelPending, finishPending, pushStats } from "@/lib/cloudStore";
+import { pending } from "@/lib/space";
 import { startShareBridge, startTeacher, subscribeTeacher, teacherChanged, teacherMode, teacherReopened, teacherStatus } from "@/lib/share";
 import { LiveRefresh, SyncBadge } from "./Sync";
 import Logo from "./Logo";
@@ -41,7 +42,9 @@ export default function DbGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // the parents' page needs no data on this device
     if (location.pathname.startsWith("/parent")) { setState("nodb"); return; }
-    openAppDb().then(() => {
+    const waiting = pending();
+    if (waiting) setState(waiting.op === "join" ? `loading:جارٍ تنزيل بيانات «${waiting.space.name}»…` : `loading:جارٍ تجهيز «${waiting.space.name}» على الخادم…`);
+    openAppDb().then(async () => {
       if (teacherMode()) {
         setTeacher(true);
         startTeacher();
@@ -49,7 +52,13 @@ export default function DbGate({ children }: { children: React.ReactNode }) {
       } else {
         attachCloud(); // a device linked to the server talks to it (before the sync starts)
         startSync("academy");
+        if (waiting) {
+          const err = await finishPending();
+          if (err) { setState("pending:" + err); return; }
+        }
         startShareBridge();
+        // each center's numbers for the manager's combined report (at most every 10 minutes)
+        subscribeSync(() => { if (syncStatus().state === "ok") void pushStats(); });
       }
       setState("ready");
     }).catch((e) => setState(String(e?.message ?? e)));
@@ -58,6 +67,20 @@ export default function DbGate({ children }: { children: React.ReactNode }) {
     }
   }, []);
   if (state === "loading") return <Splash />;
+  if (state.startsWith("loading:")) return <Splash text={state.slice(8)} />;
+  if (state.startsWith("pending:"))
+    return (
+      <div className="flex min-h-screen items-center justify-center p-6">
+        <div className="card card-pad max-w-sm space-y-3 text-center">
+          <p className="font-bold text-red-700">تعذّر فتح بيانات المركز</p>
+          <p className="text-sm text-stone-600">{state.slice(8)}</p>
+          <div className="flex justify-center gap-2">
+            <button className="btn-primary" onClick={() => location.reload()}>أعد المحاولة</button>
+            <button className="btn-ghost" onClick={() => cancelPending()}>رجوع</button>
+          </div>
+        </div>
+      </div>
+    );
   if (state === "nodb") return <>{children}</>;
   if (state !== "ready")
     return (

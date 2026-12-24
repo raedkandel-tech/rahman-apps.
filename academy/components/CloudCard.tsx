@@ -2,16 +2,15 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { subscribeSync, syncStatus } from "@/lib/sync";
 import { cloudProfile, cloudSignIn, loginToEmail } from "@/lib/cloud";
-import { cloudSession, cloudSpace, deviceHasData, downloadBackup, googleLinked, googleSignIn, leaveCloud, linkGoogle, listBackups, moveToCloud, movedAway, mySpaces, openFromCloud, type Backup, type Space } from "@/lib/cloudStore";
-import { getSettings } from "@/lib/db";
+import { cloudSession, cloudSpace, createCenter, deviceHasData, downloadBackup, freeCenters, googleLinked, googleSignIn, leaveCloud, linkGoogle, listBackups, moveToCloud, movedAway, mySpaces, switchTo, type Backup, type Space } from "@/lib/cloudStore";
 
+type Free = { id: number; name: string };
 type State =
   | { k: "loading" }
   | { k: "signin" }
   | { k: "notmember"; who: string }
-  | { k: "linked"; space: Space; who: string; google: string | null }
-  | { k: "move"; who: string; isManager: boolean }
-  | { k: "download"; space: Space; who: string }
+  | { k: "linked"; space: Space; who: string; google: string | null; spaces: Space[]; free: Free[]; isManager: boolean }
+  | { k: "start"; who: string; isManager: boolean; spaces: Space[]; free: Free[] }
   | { k: "error"; msg: string };
 
 const ago = (t: number) => {
@@ -28,6 +27,7 @@ export function CloudCard() {
   const [login, setLogin] = useState("");
   const [pw, setPw] = useState("");
   const [backups, setBackups] = useState<Backup[] | null>(null);
+  const [pick, setPick] = useState("");
   const sync = useSyncExternalStore(subscribeSync, syncStatus, syncStatus);
 
   const load = useCallback(async () => {
@@ -40,10 +40,11 @@ export function CloudCard() {
       const linked = cloudSpace();
       const spaces = await mySpaces().catch((e) => { throw e; });
       const isManager = p.isFounder || p.roles.includes("manager");
-      if (!isManager && !p.roles.includes("admin")) return setSt({ k: "notmember", who });
-      if (linked && spaces.some((s) => s.id === linked.id)) return setSt({ k: "linked", space: linked, who, google: await googleLinked().catch(() => null) });
-      if (spaces.length) return setSt({ k: "download", space: spaces[0], who });
-      setSt({ k: "move", who, isManager });
+      if (!isManager && !p.roles.includes("admin") && !p.roles.includes("examiner")) return setSt({ k: "notmember", who });
+      const free = isManager ? await freeCenters().catch(() => []) : [];
+      if (linked && spaces.some((s) => s.id === linked.id))
+        return setSt({ k: "linked", space: linked, who, google: await googleLinked().catch(() => null), spaces, free, isManager });
+      setSt({ k: "start", who, isManager, spaces, free });
     } catch (e) {
       setSt({ k: "error", msg: String((e as Error)?.message ?? e) });
     }
@@ -85,26 +86,39 @@ export function CloudCard() {
 
       {st.k === "notmember" && <p className="text-sm text-stone-600">أنت داخل باسم {st.who}. حفظ بيانات الأكاديمية للمدير والإداريين فقط.</p>}
 
-      {st.k === "move" && (
-        <div className="space-y-2">
-          <p className="text-sm">أنت داخل باسم <b>{st.who}</b>. لا توجد بيانات للأكاديمية على الخادم بعد.</p>
-          {st.isManager ? (
-            <button disabled={busy} className="btn-primary" data-testid="cloud-move"
-              onClick={() => { if (confirm("رفع بيانات هذا الجهاز إلى الخادم لتصبح بيانات الأكاديمية الأساسية؟")) act(() => moveToCloud(getSettings().academy_name || "أكاديمية الرحمن"), "تم ✅ بيانات الأكاديمية محفوظة على الخادم الآن"); }}>
-              {busy ? "جارٍ الرفع…" : "ارفع بيانات هذا الجهاز إلى الخادم"}
-            </button>
-          ) : <p className="text-xs text-stone-500">الرفع الأول يقوم به المدير.</p>}
-        </div>
-      )}
-
-      {st.k === "download" && (
-        <div className="space-y-2">
-          <p className="text-sm">بيانات «{st.space.name}» محفوظة على الخادم. نزّلها على هذا الجهاز.</p>
-          {deviceHasData() && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">على هذا الجهاز بيانات ستُستبدل بما على الخادم. إن كان فيها شيء غير موجود على الخادم احفظ نسخة احتياطية أولاً.</p>}
-          <button disabled={busy} className="btn-primary" data-testid="cloud-download"
-            onClick={() => { if (!deviceHasData() || confirm("استبدال بيانات هذا الجهاز ببيانات الخادم؟")) act(() => openFromCloud(st.space), "تم ✅ هذا الجهاز متصل ببيانات الخادم"); }}>
-            {busy ? "جارٍ التنزيل…" : "نزّل البيانات من الخادم"}
-          </button>
+      {st.k === "start" && (
+        <div className="space-y-3">
+          <p className="text-sm">أنت داخل باسم <b>{st.who}</b>.</p>
+          {st.spaces.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold">مراكز محفوظة على الخادم — اختر ما تريد فتحه على هذا الجهاز:</p>
+              <div className="flex flex-wrap gap-2">
+                {st.spaces.map((s) => (
+                  <button key={s.id} disabled={busy} className="btn-primary btn-sm" data-testid="cloud-download"
+                    onClick={() => act(() => switchTo(s))}>{busy ? "جارٍ…" : `نزّل «${s.name}»`}</button>
+                ))}
+              </div>
+              <p className="text-xs text-stone-500">بيانات هذا الجهاز الحالية لا تُحذف، وتُفتح بيانات المركز في مساحة مستقلة.</p>
+            </div>
+          )}
+          {st.isManager && st.free.length > 0 && (
+            <div className="space-y-2 rounded-xl bg-paper p-3">
+              <p className="text-sm font-semibold">ارفع بيانات هذا الجهاز إلى الخادم كبيانات مركز:</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <select value={pick} onChange={(e) => setPick(e.target.value)} className="input !w-auto" data-testid="cloud-center">
+                  <option value="">اختر المركز…</option>
+                  {st.free.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+                <button disabled={busy || !pick} className="btn-primary" data-testid="cloud-move"
+                  onClick={() => {
+                    const c = st.free.find((x) => String(x.id) === pick)!;
+                    if (confirm(`رفع بيانات هذا الجهاز لتصبح بيانات «${c.name}» على الخادم؟`)) act(() => moveToCloud(c), `تم ✅ بيانات «${c.name}» محفوظة على الخادم الآن`);
+                  }}>{busy ? "جارٍ الرفع…" : "ارفع"}</button>
+              </div>
+              {!deviceHasData() && <p className="text-xs text-stone-500">هذا الجهاز لا يحوي طلاباً بعد، فسيبدأ المركز فارغاً — وهذا مناسب إن كنت ستُدخل البيانات من هنا.</p>}
+            </div>
+          )}
+          {!st.spaces.length && !st.isManager && <p className="text-xs text-stone-500">لا يوجد مركز مسموح لك على الخادم بعد. اطلب من المدير تحديد مركزك في «حسابات المدرسة».</p>}
         </div>
       )}
 
@@ -119,6 +133,24 @@ export function CloudCard() {
             <div className="rounded-xl bg-paper p-3"><div className="text-xs text-stone-500">بانتظار الإرسال</div><b>{sync.pending}</b></div>
           </div>
           {sync.error && sync.state === "error" && <p className="text-xs text-red-600">{sync.error}</p>}
+          <p className="text-sm">المركز المفتوح: <b data-testid="cloud-center-name">{st.space.name}</b></p>
+          {(st.spaces.length > 1 || (st.isManager && st.free.length > 0)) && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl bg-paper p-3 text-sm">
+              {st.spaces.filter((s) => s.id !== st.space.id).map((s) => (
+                <button key={s.id} disabled={busy} className="btn-ghost btn-sm" onClick={() => act(() => switchTo(s))}>انتقل إلى «{s.name}»</button>
+              ))}
+              {st.isManager && st.free.length > 0 && (
+                <>
+                  <select value={pick} onChange={(e) => setPick(e.target.value)} className="input !w-auto !py-1 text-xs" data-testid="new-center">
+                    <option value="">مركز جديد على الخادم…</option>
+                    {st.free.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                  <button disabled={busy || !pick} className="btn-ghost btn-sm" data-testid="new-center-go"
+                    onClick={() => { const c = st.free.find((x) => String(x.id) === pick)!; if (confirm(`إنشاء «${c.name}» فارغاً على الخادم وفتحه؟`)) act(() => createCenter(c)); }}>أنشئ وافتح</button>
+                </>
+              )}
+            </div>
+          )}
           <p className="text-xs text-stone-500">الحساب: {st.who}{st.google ? ` · مربوط بـ Google (${st.google})` : ""}</p>
           <div className="flex flex-wrap gap-2">
             {!st.google && <button disabled={busy} className="btn-ghost btn-sm" onClick={() => act(linkGoogle)} data-testid="link-google">ربط حسابي بـ Google</button>}

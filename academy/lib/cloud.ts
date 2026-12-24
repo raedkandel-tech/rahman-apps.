@@ -38,7 +38,7 @@ export const loginToEmail = (login: string) => {
 /** The highest cloud role decides what the account may open in this app. */
 export function localRoleFor(roles: CloudRole[], isFounder: boolean): Role {
   if (isFounder || roles.includes("manager")) return "admin";
-  if (roles.includes("admin")) return "staff";
+  if (roles.includes("admin") || roles.includes("examiner")) return "staff";
   return "teacher";
 }
 

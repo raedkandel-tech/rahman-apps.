@@ -141,7 +141,8 @@ async function main() {
     await a.fill('[data-testid="cloud-login"]', "boss");
     await a.fill('[data-testid="cloud-pw"]', "pass1234");
     await a.click('[data-testid="cloud-signin"]');
-    await a.waitForSelector('[data-testid="cloud-move"]', { timeout: 15000 });
+    await a.waitForSelector('[data-testid="cloud-center"]', { timeout: 15000 });
+    await a.selectOption('[data-testid="cloud-center"]', "2");
     await a.click('[data-testid="cloud-move"]');
     await a.waitForSelector('[data-testid="cloud-state"]', { timeout: 30000 });
     check("data moved to the server", mock.spaces.length === 1 && mock.snaps.get(mock.spaces[0].id).length >= 1);
@@ -184,7 +185,62 @@ async function main() {
     await a.waitForSelector('[data-testid="backup-list"]');
     check("kept copies are listed", (await a.$$('[data-testid="backup-list"] button')).length >= 1);
 
-    const errs = [...a.errors, ...b.errors, ...t.errors, ...p.errors];
+    /* ---------- centers kept apart ---------- */
+    await a.goto(B + "/settings/");
+    await a.waitForSelector('[data-testid="new-center"]', { timeout: 15000 });
+    await a.selectOption('[data-testid="new-center"]', "1");
+    await a.click('[data-testid="new-center-go"]');
+    await a.waitForFunction(() => document.querySelector('[data-testid="center-current"]')?.textContent?.includes("مركز الرحمن"), null, { timeout: 30000 })
+      .catch(async () => console.log("page says:", (await text(a)).slice(0, 300)));
+    check("a second center opens, already signed in", (await a.textContent('[data-testid="center-current"]')).includes("مركز الرحمن") && !a.url().includes("/login"), a.url());
+    await a.goto(B + "/students/new/");
+    await a.fill('input[name="name"]', "طالب مركز الرحمن");
+    await a.click('button[type="submit"]');
+    await a.waitForURL(/students\/view/);
+    await a.goto(B + "/students/");
+    await sleep(800);
+    let body = await text(a);
+    check("the new center has its own students", body.includes("طالب مركز الرحمن") && !body.includes("طالب بعد الخادم"));
+    let sent1 = false;
+    const c1 = mock.spaces.find((x) => x.center_id === 1);
+    for (let i = 0; i < 20 && !sent1; i++) { await sleep(1000); sent1 = (mock.log.get(c1.id)?.size ?? 0) > 0; }
+    check("each center is saved in its own store", !!c1 && sent1);
+    // back to the first center from the menu
+    await a.click('[data-testid="center-switch"] button');
+    await a.click('[data-testid="center-option"]');
+    await a.waitForFunction(() => document.querySelector('[data-testid="center-current"]')?.textContent?.includes("أونلاين"), null, { timeout: 30000 })
+      .catch(async () => console.log("after switch:", a.url(), (await text(a)).slice(0, 300), await a.evaluate(() => JSON.stringify({ c: localStorage.getItem("academy:cloud"), m: localStorage.getItem("academy:spaces"), p: localStorage.getItem("academy:pending") })), a.errors));
+    await a.goto(B + "/students/");
+    await sleep(800);
+    body = await text(a);
+    check("switching centers shows only that center", body.includes("طالب بعد الخادم") && !body.includes("طالب مركز الرحمن"));
+
+    // an administrator of «مركز الرحمن» only
+    mock.addUser("ibr", "pass1234", "إبراهيم", ["admin", "examiner"], false, [1]);
+    const c = await newDevice(br, mock);
+    await c.goto(B + "/login/");
+    const fc = c.locator("form").filter({ has: c.locator('input[name="username"]') }).filter({ hasNot: c.locator('input[name="confirm"]') });
+    await fc.locator('input[name="username"]').fill("ibr");
+    await fc.locator('input[name="password"]').fill("pass1234");
+    await fc.locator("button").click();
+    await c.waitForSelector('[data-testid="center-current"]', { timeout: 30000 });
+    await c.goto(B + "/students/");
+    await sleep(1000);
+    body = await text(c);
+    check("an administrator gets only his center", body.includes("طالب مركز الرحمن") && !body.includes("طالب بعد الخادم"));
+    const stored = await c.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("academy:spaces") || "{}")).length);
+    check("nothing of the other center reaches his device", stored === 1 && (await c.$$('[data-testid="center-option"]')).length === 0);
+    check("he cannot read the other center on the server", await c.evaluate(async (sp) => {
+      const k = JSON.parse(localStorage.getItem("ra_cloud") || "{}").access_token;
+      const r = await fetch("https://htggywpbbaceijxiixyf.supabase.co/rest/v1/rpc/academy_pull", { method: "POST", headers: { authorization: "Bearer " + k, "content-type": "application/json", apikey: "x" }, body: JSON.stringify({ p_space: sp, p_since: 0 }) });
+      return r.status >= 400;
+    }, mock.spaces.find((x) => x.center_id === 2).id));
+
+    await a.goto(B + "/centers/");
+    await a.waitForSelector('[data-testid="center-row"]', { timeout: 15000 });
+    check("combined report lists every center", (await a.$$('[data-testid="center-row"]')).length === 2 && (await a.textContent('[data-testid="center-total"]')).includes("المجموع"));
+
+    const errs = [...a.errors, ...b.errors, ...t.errors, ...p.errors, ...c.errors];
     check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
   } catch (e) {
     console.error("✗ crashed:", e.message);

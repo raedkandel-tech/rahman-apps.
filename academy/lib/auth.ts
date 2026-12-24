@@ -1,6 +1,7 @@
 import { scrypt } from "scrypt-js";
 import { redirect } from "next/navigation";
 import { get, run } from "./db";
+import { dbKey, DEFAULT_DB } from "./space";
 
 export type Role = "admin" | "accountant" | "staff" | "teacher";
 export type User = {
@@ -41,7 +42,8 @@ export function can(user: User | null, perm: keyof typeof PERMISSIONS | string):
   return (PERMISSIONS[perm] ?? ["admin"]).includes(user.role);
 }
 
-const KEY = "ra_sid";
+// one sign-in per center database on this device
+const sidKey = () => { const k = dbKey(); return k === DEFAULT_DB ? "ra_sid" : `ra_sid@${k}`; };
 const enc = new TextEncoder();
 const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 const derive = async (pw: string, salt: string) => hex(await scrypt(enc.encode(pw), enc.encode(salt), 16384, 8, 1, 64));
@@ -64,15 +66,15 @@ export async function createSession(userId: number) {
   run("DELETE FROM sessions WHERE expires_at < ?", new Date().toISOString());
   run("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)", id, userId, expires.toISOString());
   run("UPDATE users SET last_login = datetime('now') WHERE id = ?", userId);
-  store()?.setItem(KEY, id);
+  store()?.setItem(sidKey(), id);
 }
 export async function destroySession() {
-  const sid = store()?.getItem(KEY);
+  const sid = store()?.getItem(sidKey());
   if (sid) run("DELETE FROM sessions WHERE id = ?", sid);
-  store()?.removeItem(KEY);
+  store()?.removeItem(sidKey());
 }
 export function currentUser(): User | null {
-  const sid = store()?.getItem(KEY);
+  const sid = store()?.getItem(sidKey());
   if (!sid) return null;
   const u = get<User & { expires_at: string }>(
     `SELECT u.id, u.name, u.username, u.role, u.teacher_id, s.expires_at

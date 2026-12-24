@@ -3,8 +3,9 @@ import { hasTable, restoreBytes, saveNow } from "@/lib/sqlite";
 import { get, run, logActivity } from "@/lib/db";
 import { createSession, destroySession, hashPassword, verifyPassword } from "@/lib/auth";
 import { str } from "@/lib/utils";
-import { cloud, cloudProfile, cloudSignIn, cloudSignOut, isCloudHash, localRoleFor, loginToEmail, makeCloudHash, parseCloudHash, type CloudLogin } from "@/lib/cloud";
-import { cloudSpace, mySpaces, openFromCloud } from "@/lib/cloudStore";
+import { cloud, cloudProfile, cloudSignIn, cloudSignOut, isCloudHash, loginToEmail, parseCloudHash, type CloudLogin } from "@/lib/cloud";
+import { linkLocal } from "@/lib/localLink";
+import { cloudSpace, mySpaces, switchTo } from "@/lib/cloudStore";
 
 export type LoginState = { error?: string };
 
@@ -45,25 +46,17 @@ async function enter(id: number): Promise<never> {
   redirect("/");
 }
 
-/** a fresh phone: the academy's data comes back from the server, then the account opens */
+/** a fresh phone: the center's data comes back from the server, then the account opens */
 async function finishCloud(r: Extract<CloudLogin, { ok: true }>, username: string, password: string | null): Promise<LoginState> {
   const fresh = get<{ c: number }>("SELECT COUNT(*) AS c FROM users")!.c === 0;
   if (fresh && !cloudSpace()) {
-    let restored = false;
-    try {
-      const spaces = await mySpaces();
-      if (spaces.length) { await openFromCloud(spaces[0]); restored = true; }
-    } catch (e) {
+    let spaces;
+    try { spaces = await mySpaces(); } catch (e) {
       return { error: "تم الدخول، لكن تعذّر تنزيل بيانات الأكاديمية: " + (e as Error).message };
     }
-    if (restored) {
-      // the whole page is redrawn with the new data: open it with a full navigation
-      const id = await linkLocal(r, username, password);
-      await createSession(id);
-      logActivity(id, "تسجيل دخول (جهاز جديد — نُزّلت البيانات من الخادم)");
-      await saveNow(); // written to the phone before the page reloads
-      window.location.replace("/");
-      return new Promise<LoginState>(() => {});
+    if (spaces.length) {
+      // the app reopens on the first center and signs this account in there (lib/cloudStore.ts)
+      await switchTo(spaces[0], { login: true });
     }
   }
   return enter(await linkLocal(r, username, password));
@@ -81,25 +74,6 @@ export async function googleFinish(): Promise<LoginState> {
     return { error: "هذا حساب طالب: يُستخدم في تطبيق «رفيق الحفظ»" };
   }
   return finishCloud(r, (u.email ?? "google").toLowerCase(), null);
-}
-
-/** Creates or refreshes the device copy of a school account and returns its local id. */
-async function linkLocal(r: Extract<CloudLogin, { ok: true }>, username: string, password: string | null): Promise<number> {
-  const linkedRow = get<{ id: number; password_hash: string }>("SELECT id, password_hash FROM users WHERE password_hash LIKE ?", `cloud|${r.id}|%`);
-  // Google: keep the password already saved on this device (for opening offline), if any
-  const localPart = password ? await hashPassword(password) : linkedRow ? parseCloudHash(linkedRow.password_hash).local : "";
-  const hash = makeCloudHash(r.id, linkedRow && !password ? parseCloudHash(linkedRow.password_hash).email : r.email, localPart);
-  const role = localRoleFor(r.roles, r.isFounder);
-  const linked = get<{ id: number }>("SELECT id FROM users WHERE password_hash LIKE ?", `cloud|${r.id}|%`);
-  if (linked) {
-    run("UPDATE users SET name = ?, role = ?, password_hash = ?, active = 1 WHERE id = ?", r.name, role, hash, linked.id);
-    return linked.id;
-  }
-  let uname = username;
-  if (get("SELECT 1 FROM users WHERE lower(username) = ?", uname)) uname = r.email;
-  if (get("SELECT 1 FROM users WHERE lower(username) = ?", uname)) uname = `${r.email}#${r.id.slice(0, 4)}`;
-  const ins = run("INSERT INTO users (name, username, password_hash, role) VALUES (?, ?, ?, ?)", r.name, uname, hash, role);
-  return Number(ins.lastInsertRowid);
 }
 
 export async function setupAction(_: LoginState, fd: FormData): Promise<LoginState> {

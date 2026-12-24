@@ -3,34 +3,52 @@
 const URL_ = "https://htggywpbbaceijxiixyf.supabase.co";
 
 function makeMock() {
-  const users = new Map(); // email -> { id, password, name, roles, founder }
+  const users = new Map(); // email -> { id, password, name, roles, founder, centers }
+  const centers = [{ id: 1, name: "مركز الرحمن" }, { id: 2, name: "أكاديمية الرحمن القرآنية أونلاين" }];
+  const stats = new Map(); // space -> { stats, at }
   const spaces = []; // { id, name, secret }
   const log = new Map(); // space -> Map(n -> d)
   const snaps = new Map(); // space -> [{ n, d, at }]
   const tokens = new Map(); // token -> user
   let uid = 0;
-  const addUser = (login, password, name, roles, founder = false) => {
+  const addUser = (login, password, name, roles, founder = false, scope = []) => {
     const email = login.includes("@") ? login : `${login}@rahman.app`;
-    users.set(email, { id: `00000000-0000-4000-8000-${String(++uid).padStart(12, "0")}`, email, password, name, roles, founder });
+    users.set(email, { id: `00000000-0000-4000-8000-${String(++uid).padStart(12, "0")}`, email, password, name, roles, founder, scope });
   };
   const b64u = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const jwt = (u) => `${b64u({ alg: "HS256", typ: "JWT" })}.${b64u({ sub: u.id, email: u.email, role: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
   const head = (s) => Math.max(0, ...[...(log.get(s)?.keys() ?? [])], ...(snaps.get(s) ?? []).map((x) => x.n));
-  const isMember = (u) => u && (u.founder || u.roles.includes("manager") || u.roles.includes("admin"));
+  const isMgr = (u) => !!u && (u.founder || u.roles.includes("manager"));
+  const can = (u, space) => {
+    if (!u) return false;
+    if (isMgr(u)) return true;
+    const s = spaces.find((x) => x.id === space);
+    return !!s && (u.roles.includes("admin") || u.roles.includes("examiner")) && u.scope.includes(s.center_id);
+  };
+  const deny = () => { throw new Error("لا تملك صلاحية الوصول إلى بيانات هذا المركز"); };
 
   const rpc = {
-    is_manager: (u) => !!u && (u.founder || u.roles.includes("manager")),
-    academy_mine: (u) => (isMember(u) ? spaces.map((s) => ({ ...s, head: head(s.id) })) : []),
+    is_manager: (u) => isMgr(u),
+    academy_mine: (u) => spaces.filter((s) => can(u, s.id)).map((s) => ({ ...s, head: head(s.id) })),
+    academy_free_centers: (u) => (isMgr(u) ? centers.filter((c) => !spaces.some((s) => s.center_id === c.id)) : []),
+    academy_stats_put: (u, a) => { if (!can(u, a.p_space)) deny(); stats.set(a.p_space, { stats: a.p_stats, at: new Date().toISOString() }); return null; },
+    academy_stats_all: (u) => {
+      if (!isMgr(u)) throw new Error("للمدير فقط");
+      return spaces.map((s) => ({ space_id: s.id, center_id: s.center_id, name: s.name, stats: stats.get(s.id)?.stats ?? {}, at: stats.get(s.id)?.at ?? null }));
+    },
     academy_create: (u, a) => {
-      if (!rpc.is_manager(u)) throw new Error("هذه العملية للمدير فقط");
+      if (!isMgr(u)) throw new Error("هذه العملية للمدير فقط");
+      const c = centers.find((x) => x.id === a.p_center);
+      if (!c) throw new Error("المركز غير موجود");
+      if (spaces.some((s) => s.center_id === c.id)) throw new Error("بيانات هذا المركز موجودة على الخادم مسبقاً");
       const id = `11111111-0000-4000-8000-${String(spaces.length + 1).padStart(12, "0")}`;
-      spaces.push({ id, name: a.p_name, secret: a.p_secret });
+      spaces.push({ id, name: c.name, secret: a.p_secret, center_id: c.id });
       log.set(id, new Map());
       snaps.set(id, []);
       return id;
     },
     academy_pull: (u, a) => {
-      if (!isMember(u)) throw new Error("لا تملك صلاحية الوصول إلى بيانات الأكاديمية");
+      if (!can(u, a.p_space)) deny();
       const L = log.get(a.p_space) ?? new Map();
       const h = head(a.p_space);
       const entries = [];
@@ -40,14 +58,14 @@ function makeMock() {
       return { entries, head: h, snap: sn.length ? Math.max(...sn.map((x) => x.n)) : -1, more: last < h };
     },
     academy_push: (u, a) => {
-      if (!isMember(u)) throw new Error("لا تملك صلاحية الوصول إلى بيانات الأكاديمية");
+      if (!can(u, a.p_space)) deny();
       const h = head(a.p_space);
       if (a.p_since !== h) return -1;
       log.get(a.p_space).set(h + 1, a.p_d);
       return h + 1;
     },
     academy_snap_put: (u, a) => {
-      if (!isMember(u)) throw new Error("لا تملك صلاحية الوصول إلى بيانات الأكاديمية");
+      if (!can(u, a.p_space)) deny();
       const sn = snaps.get(a.p_space);
       if (sn.length && a.p_n < Math.max(...sn.map((x) => x.n))) return null;
       const i = sn.findIndex((x) => x.n === a.p_n);
@@ -58,12 +76,12 @@ function makeMock() {
       return null;
     },
     academy_snap_get: (u, a) => {
-      if (!isMember(u)) throw new Error("لا تملك صلاحية الوصول إلى بيانات الأكاديمية");
+      if (!can(u, a.p_space)) deny();
       const sn = snaps.get(a.p_space) ?? [];
       const r = a.p_n == null ? sn[0] : sn.find((x) => x.n === a.p_n);
       return r ? [{ n: r.n, d: r.d, at: r.at }] : [];
     },
-    academy_snap_list: (u, a) => (snaps.get(a.p_space) ?? []).map(({ n, size, at, by_name }) => ({ n, size, at, by_name })),
+    academy_snap_list: (u, a) => !isMgr(u) ? deny() : (snaps.get(a.p_space) ?? []).map(({ n, size, at, by_name }) => ({ n, size, at, by_name })),
   };
 
   async function handle(route) {
@@ -106,6 +124,6 @@ function makeMock() {
     }
     return ok({ message: "not mocked: " + p }, 404);
   }
-  return { URL: URL_, handle, addUser, spaces, log, snaps };
+  return { URL: URL_, handle, addUser, spaces, log, snaps, stats };
 }
 module.exports = { makeMock };

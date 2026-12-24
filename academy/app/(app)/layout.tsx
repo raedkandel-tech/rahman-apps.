@@ -20,6 +20,7 @@ const NAV: (NavItem & { perm: string })[] = [
   { href: "/payroll", label: "رواتب المعلمين", icon: "payroll", group: "المالية", perm: "finance" },
   { href: "/finance", label: "التقارير المالية", icon: "chart", group: "المالية", perm: "finance" },
   { href: "/messages", label: "رسائل واتساب", icon: "whatsapp", group: "التواصل", perm: "messages" },
+  { href: "/centers", label: "التقرير المجمّع", icon: "chart", group: "النظام", perm: "users" },
   { href: "/accounts", label: "حسابات المدرسة", icon: "users", group: "النظام", perm: "users" },
   { href: "/log", label: "سجل العمليات", icon: "report", group: "النظام", perm: "users" },
   { href: "/settings", label: "الإعدادات", icon: "settings", group: "النظام", perm: "settings" },
@@ -41,7 +42,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     : NAV.filter((n) => can(user, n.perm)).map(({ perm: _p, ...n }) => n);
   return (
     <div className="min-h-screen">
-      <Sidebar items={items} academy={s.academy_name} user={user.name} roleLabel={ROLE_LABELS[user.role]} logout={logoutAction} />
+      <Sidebar items={items} academy={s.academy_name} user={user.name} roleLabel={ROLE_LABELS[user.role]} logout={logoutAction} manager={user.role === "admin"} />
       <main className="px-4 py-6 sm:px-8 lg:mr-64 lg:py-8">
         <div className="mx-auto max-w-7xl">{children}</div>
       </main>

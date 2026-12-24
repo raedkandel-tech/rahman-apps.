@@ -1,4 +1,5 @@
 import { all, get, run, tx, openDb } from "./sqlite";
+import { dbKey } from "./space";
 export { all, get, run, tx };
 
 export const SCHEMA = `
@@ -293,7 +294,8 @@ function migrate() {
 }
 
 export const DB_NAME = "academy";
-export const openAppDb = () => openDb(DB_NAME, SCHEMA, seed);
+// each center has its own database on the device (see lib/space.ts)
+export const openAppDb = () => openDb(dbKey(), SCHEMA, seed);
 type Param = string | number | null;
 
 export function getSettings(): Record<string, string> {

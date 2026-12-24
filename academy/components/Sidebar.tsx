@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { I } from "./icons";
 import Logo from "./Logo";
+import CenterSwitch from "./CenterSwitch";
 
 export type NavItem = { href: string; label: string; icon: keyof typeof I; group: string };
 
@@ -13,12 +14,14 @@ export default function Sidebar({
   user,
   roleLabel,
   logout,
+  manager = false,
 }: {
   items: NavItem[];
   academy: string;
   user: string;
   roleLabel: string;
   logout: () => Promise<void>;
+  manager?: boolean;
 }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -50,6 +53,7 @@ export default function Sidebar({
             <p className="text-[11px] text-gold-300">القرآنية أونلاين</p>
           </div>
         </div>
+        <CenterSwitch manager={manager} />
         <nav className="flex-1 overflow-y-auto px-3 py-4">
           {groups.map((g) => (
             <div key={g} className="mb-4">
