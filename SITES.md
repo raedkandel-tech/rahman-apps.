@@ -6,6 +6,7 @@
 | رفيق الحفظ | rahman-apps | https://rahman-apps.raed-kandel.workers.dev | /rafiq |
 | طلاقة | rahman-talaqa | https://rahman-talaqa.raed-kandel.workers.dev | /talaqa |
 | حساباتي | rahman-hisabati | https://rahman-hisabati.raed-kandel.workers.dev | /hisabati |
+| موقع الأكاديمية (عام) | rahman-site | https://rahman-site.raed-kandel.workers.dev | /site |
 | متجري | rahman-matjari | https://rahman-matjari.raed-kandel.workers.dev | /matjari |
 
 - إعدادات كل مشروع: Build command `npm run build`، Deploy command `npx wrangler deploy`.

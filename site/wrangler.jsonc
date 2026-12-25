@@ -1,0 +1,6 @@
+// Cloudflare: the academy's public website (static files in public/)
+{
+  "name": "rahman-site",
+  "compatibility_date": "2026-01-01",
+  "assets": { "directory": "./public" }
+}

@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>أكاديمية الرحمن القرآنية — تعليم القرآن الكريم أونلاين</title>
+<meta name="description" content="أكاديمية الرحمن القرآنية: تعليم القرآن الكريم أونلاين للصغار والكبار — القراءة العربية السليمة، الضبط والإتقان، الحفظ، الإجازة بالسند المتصل، والقراءات العشر.">
+<meta name="theme-color" content="#123d2c">
+<meta property="og:title" content="أكاديمية الرحمن القرآنية — Al-Rahman Quran Academy">
+<meta property="og:description" content="تعليم القرآن الكريم أونلاين مع معلمين ومعلمات متقنين. Learn the Quran online.">
+<meta property="og:image" content="/logo.png">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="preload" href="/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:"Plex";font-weight:400;font-display:swap;src:url(/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:"Plex";font-weight:600;font-display:swap;src:url(/fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:"Plex";font-weight:700;font-display:swap;src:url(/fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:"Plex";font-weight:400;font-display:swap;src:url(/fonts/ibm-plex-sans-arabic-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:"Plex";font-weight:700;font-display:swap;src:url(/fonts/ibm-plex-sans-arabic-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:"Amiri";font-weight:700;font-display:swap;src:url(/fonts/amiri-arabic-700-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:"Amiri";font-weight:700;font-display:swap;src:url(/fonts/amiri-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+:root{--g9:#0c2c20;--g8:#123d2c;--g7:#184f38;--g6:#1f6345;--g1:#d5eadc;--g0:#eef6f1;--gold:#d4ab45;--gold2:#e3c470;--goldbg:#fbf6e9;--paper:#f7f4ec;--ink:#2b2722;--muted:#6b645a;--line:#e7e2d6}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;font-family:"Plex",Tahoma,Arial,sans-serif;background:var(--paper);color:var(--ink);line-height:1.8;-webkit-font-smoothing:antialiased}
+html[lang=ar] [lang=en],html[lang=en] [lang=ar]{display:none!important}
+a{color:inherit}
+img{max-width:100%;display:block}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 22px;border-radius:14px;font:inherit;font-weight:700;text-decoration:none;border:0;cursor:pointer;transition:transform .15s,background .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-2px)}
+.btn-gold{background:var(--gold);color:var(--g9);box-shadow:0 6px 18px rgba(212,171,69,.35)}
+.btn-gold:hover{background:var(--gold2)}
+.btn-line{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.45)}
+.btn-green{background:var(--g8);color:#fff}
+.btn-green:hover{background:var(--g7)}
+/* header */
+header{position:sticky;top:0;z-index:20;background:rgba(12,44,32,.96);backdrop-filter:blur(8px);color:#fff}
+.bar{display:flex;align-items:center;gap:16px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:700;white-space:nowrap}
+.brand img{width:38px;height:38px;border-radius:10px}
+.brand small{display:block;font-weight:400;font-size:11px;color:var(--g1);line-height:1.2}
+nav.links{display:flex;gap:4px;margin-inline-start:auto}
+nav.links a{padding:6px 12px;border-radius:10px;text-decoration:none;font-size:15px;color:#e8f1ec}
+nav.links a:hover{background:rgba(255,255,255,.1)}
+.lang{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer}
+.bar .btn{padding:8px 16px;font-size:14px}
+.menu{display:none;background:none;border:0;color:#fff;font-size:26px;cursor:pointer;padding:4px 8px}
+@media (max-width:860px){nav.links{display:none;position:absolute;top:64px;inset-inline:0;flex-direction:column;background:var(--g9);padding:10px 20px 18px}nav.links.open{display:flex}.menu{display:block;margin-inline-start:auto}.bar .btn{display:none}}
+/* hero */
+.hero{position:relative;overflow:hidden;color:#fff;background:radial-gradient(circle at 15% 20%,rgba(212,171,69,.18),transparent 40%),radial-gradient(circle at 85% 85%,rgba(79,152,115,.35),transparent 45%),linear-gradient(160deg,var(--g8),var(--g9))}
+.hero:before{content:"";position:absolute;inset:0;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cpath d='M40 4l10 16 18 2-12 14 4 18-20-8-20 8 4-18L12 22l18-2z' fill='none' stroke='%23fff' stroke-width='1.2'/%3E%3C/svg%3E")}
+.hero .wrap{position:relative;display:grid;grid-template-columns:1.25fr .75fr;gap:40px;align-items:center;padding-top:72px;padding-bottom:84px}
+.tag{display:inline-block;background:rgba(212,171,69,.18);color:var(--gold2);border:1px solid rgba(212,171,69,.4);padding:4px 14px;border-radius:99px;font-size:14px}
+.hero h1{font-family:"Amiri","Plex",serif;font-size:clamp(34px,5.4vw,58px);line-height:1.35;margin:16px 0 14px}
+html[lang=en] .hero h1{font-family:"Plex",sans-serif;font-size:clamp(30px,4.6vw,50px);line-height:1.2}
+.hero h1 em{font-style:normal;color:var(--gold2)}
+.hero p.lead{font-size:clamp(16px,2vw,19px);color:#dcebe2;max-width:600px;margin:0 0 26px}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.facts{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:30px;font-size:15px;color:#cfe3d8}
+.facts span:before{content:"✓";color:var(--gold);font-weight:700;margin-inline-end:6px}
+.emblem{justify-self:center;width:min(320px,70vw);aspect-ratio:1;border-radius:36px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);display:grid;place-items:center;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.emblem img{width:78%;border-radius:28px}
+@media (max-width:860px){.hero .wrap{grid-template-columns:1fr;padding-top:44px;padding-bottom:56px}.emblem{display:none}}
+/* sections */
+section{padding:76px 0}
+.head{text-align:center;max-width:680px;margin:0 auto 40px}
+.head .k{color:var(--gold);font-weight:700;font-size:14px;letter-spacing:.02em}
+.head h2{font-size:clamp(26px,3.6vw,36px);color:var(--g8);margin:6px 0 10px;line-height:1.35}
+.head p{color:var(--muted);margin:0}
+.grid{display:grid;gap:18px}
+.g3{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.card{background:#fff;border:1px solid var(--line);border-radius:22px;padding:24px;transition:transform .2s,box-shadow .2s,border-color .2s}
+.card:hover{transform:translateY(-4px);box-shadow:0 18px 40px rgba(18,61,44,.12);border-color:var(--g1)}
+.prog{display:flex;flex-direction:column}
+.prog .n{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--g0);color:var(--g7);font-weight:700;font-size:20px;margin-bottom:12px}
+.prog h3{margin:0 0 4px;color:var(--g8);font-size:20px}
+.prog .who{font-size:13px;color:var(--gold);font-weight:700;margin-bottom:8px}
+.prog p{margin:0 0 14px;color:var(--muted);font-size:15px;flex:1}
+.prog ul{margin:0 0 16px;padding-inline-start:18px;font-size:14px;color:var(--ink)}
+.prog .go{align-self:flex-start;font-size:14px;padding:9px 16px}
+.prog.star{background:linear-gradient(160deg,var(--g8),var(--g9));color:#fff;border-color:transparent}
+.prog.star h3{color:#fff}.prog.star p,.prog.star ul{color:#d5e6dc}.prog.star .n{background:rgba(212,171,69,.2);color:var(--gold2)}
+.alt{background:#fff;border-block:1px solid var(--line)}
+.why{display:flex;gap:14px;align-items:flex-start}
+.why .i{flex:none;width:48px;height:48px;border-radius:14px;background:var(--goldbg);display:grid;place-items:center;font-size:24px}
+.why h3{margin:0 0 4px;font-size:17px;color:var(--g8)}
+.why p{margin:0;color:var(--muted);font-size:15px}
+.steps{counter-reset:s}
+.step{position:relative;padding-top:56px}
+.step:before{counter-increment:s;content:counter(s);position:absolute;top:18px;inset-inline-start:24px;width:30px;height:30px;border-radius:50%;background:var(--gold);color:var(--g9);font-weight:700;display:grid;place-items:center}
+.step h3{margin:0 0 4px;font-size:17px;color:var(--g8)}
+.step p{margin:0;color:var(--muted);font-size:15px}
+/* prices */
+.price{text-align:center;display:flex;flex-direction:column}
+.price h3{margin:0;color:var(--g8);font-size:18px}
+.price .amt{font-size:34px;font-weight:700;color:var(--g7);margin:10px 0 0;line-height:1.2}
+.price .per{color:var(--muted);font-size:14px;margin-bottom:12px}
+.price .ask{font-size:18px;font-weight:700;color:var(--g7);margin:14px 0}
+.price ul{list-style:none;padding:0;margin:0 0 16px;font-size:14px;color:var(--muted);flex:1}
+.price li{padding:4px 0;border-bottom:1px dashed var(--line)}
+.note{text-align:center;color:var(--muted);font-size:14px;margin-top:18px}
+/* register */
+.reg{display:grid;grid-template-columns:.9fr 1.1fr;gap:26px;align-items:start}
+@media (max-width:860px){.reg{grid-template-columns:1fr}}
+.side{background:linear-gradient(160deg,var(--g8),var(--g9));color:#fff;border-radius:24px;padding:28px}
+.side h3{margin:0 0 8px;font-size:22px}
+.side p{color:#d5e6dc;margin:0 0 18px}
+.side .row{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid rgba(255,255,255,.12)}
+.side .row b{display:block}
+.side .row span{color:#cfe3d8;font-size:14px}
+.side .ic{width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.08);display:grid;place-items:center;font-size:20px;flex:none}
+form.card{padding:28px}
+form .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:560px){form .two{grid-template-columns:1fr}}
+label{display:block;font-size:14px;font-weight:600;color:var(--g8);margin-bottom:6px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;padding:11px 14px;border:1px solid #d6d0c2;border-radius:12px;background:#fdfcf9;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--g1);border-color:var(--g6)}
+.f{margin-bottom:14px}
+.err{background:#fef2f2;color:#b91c1c;border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:12px;display:none}
+form .btn{width:100%;padding:14px;font-size:17px}
+.wa{background:#1fa855;color:#fff}.wa:hover{background:#1a9149}
+/* faq */
+details{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:700;color:var(--g8);list-style:none;display:flex;justify-content:space-between;gap:12px}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";color:var(--gold);font-size:22px;line-height:1}
+details[open] summary:after{content:"−"}
+details p{margin:10px 0 0;color:var(--muted)}
+.faq{max-width:780px;margin:0 auto}
+/* footer */
+footer{background:var(--g9);color:#cfe3d8;padding:40px 0 28px;font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between;align-items:center}
+footer a{color:var(--gold2);text-decoration:none}
+.float{position:fixed;bottom:18px;inset-inline-end:18px;z-index:30;width:58px;height:58px;border-radius:50%;background:#1fa855;display:grid;place-items:center;box-shadow:0 10px 26px rgba(0,0,0,.25);transition:transform .15s}
+.float:hover{transform:scale(1.07)}
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .6s,transform .6s}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="#top"><img src="/logo.png" alt="" width="38" height="38">
+      <span><span lang="ar">أكاديمية الرحمن القرآنية</span><span lang="en">Al-Rahman Quran Academy</span>
+      <small lang="ar">تعليم القرآن الكريم أونلاين</small><small lang="en">Learn the Quran online</small></span></a>
+    <button class="menu" aria-label="القائمة" onclick="document.querySelector('nav.links').classList.toggle('open')">☰</button>
+    <nav class="links" onclick="if(event.target.tagName==='A')this.classList.remove('open')">
+      <a href="#programs"><span lang="ar">البرامج</span><span lang="en">Programs</span></a>
+      <a href="#why"><span lang="ar">لماذا نحن</span><span lang="en">Why us</span></a>
+      <a href="#prices"><span lang="ar">الأسعار</span><span lang="en">Prices</span></a>
+      <a href="#faq"><span lang="ar">أسئلة شائعة</span><span lang="en">FAQ</span></a>
+      <a href="#register"><span lang="ar">التسجيل</span><span lang="en">Register</span></a>
+    </nav>
+    <button class="lang" id="lang" data-testid="lang"><span lang="ar">English</span><span lang="en">العربية</span></button>
+    <a class="btn btn-gold" href="#register"><span lang="ar">سجّل الآن</span><span lang="en">Register now</span></a>
+  </div>
+</header>
+
+<main id="top">
+<section class="hero" style="padding:0">
+  <div class="wrap">
+    <div>
+      <span class="tag"><span lang="ar">أونلاين · للصغار والكبار · معلمون ومعلمات</span><span lang="en">Online · Children &amp; adults · Male &amp; female teachers</span></span>
+      <h1 lang="ar">تعلّم القرآن الكريم<br><em>من بيتك</em>، بإتقان وسند</h1>
+      <h1 lang="en">Learn the Holy Quran <em>from home</em>, with mastery and an unbroken chain</h1>
+      <p class="lead" lang="ar">من أول حرف في القراءة العربية السليمة، إلى الحفظ والإتقان، وحتى الإجازة بالسند المتصل والقراءات العشر. حلقات فردية مباشرة مع معلم متقن، بمواعيد تناسبك أينما كنت.</p>
+      <p class="lead" lang="en">From the very first letter to memorization and mastery, all the way to an ijazah with a connected chain and the ten Qira'at. Live one-to-one lessons with a qualified teacher, at times that suit you wherever you live.</p>
+      <div class="cta">
+        <a class="btn btn-gold" href="#register"><span lang="ar">احجز مقعدك الآن</span><span lang="en">Book your place</span></a>
+        <a class="btn btn-line" href="#programs"><span lang="ar">تعرّف على البرامج</span><span lang="en">See the programs</span></a>
+      </div>
+      <div class="facts">
+        <span lang="ar">حلقات مباشرة أونلاين</span><span lang="en">Live online lessons</span>
+        <span lang="ar">معلمات للأخوات والبنات</span><span lang="en">Female teachers for women &amp; girls</span>
+        <span lang="ar">تقرير شهري لولي الأمر</span><span lang="en">Monthly report for parents</span>
+      </div>
+    </div>
+    <div class="emblem"><img src="/logo.png" alt="شعار أكاديمية الرحمن القرآنية" width="250" height="250"></div>
+  </div>
+</section>
+
+<section id="programs">
+  <div class="wrap">
+    <div class="head reveal">
+      <div class="k"><span lang="ar">برامجنا</span><span lang="en">Our programs</span></div>
+      <h2 lang="ar">خمس مراحل، من الحرف إلى السند</h2><h2 lang="en">Five stages, from the letter to the chain</h2>
+      <p lang="ar">يبدأ كل طالب من مستواه الحقيقي، وينتقل إلى المرحلة التالية حين يتقن ما قبلها.</p>
+      <p lang="en">Every student starts at their real level, and moves on once the stage before is mastered.</p>
+    </div>
+    <div class="grid g3" id="progs"></div>
+  </div>
+</section>
+
+<section id="why" class="alt">
+  <div class="wrap">
+    <div class="head reveal">
+      <div class="k"><span lang="ar">لماذا أكاديمية الرحمن؟</span><span lang="en">Why Al-Rahman?</span></div>
+      <h2 lang="ar">تعليم متقن، ومتابعة لا تتوقف</h2><h2 lang="en">Careful teaching, steady follow-up</h2>
+    </div>
+    <div class="grid g3">
+      <div class="card why reveal"><div class="i">🎙️</div><div><h3 lang="ar">حلقة مباشرة مع معلم</h3><h3 lang="en">A live teacher</h3><p lang="ar">يسمعك المعلم ويصحّح لك كلمة بكلمة، لا دروس مسجّلة.</p><p lang="en">Your teacher listens and corrects you word by word. No recorded lessons.</p></div></div>
+      <div class="card why reveal"><div class="i">🧕</div><div><h3 lang="ar">معلمات للأخوات</h3><h3 lang="en">Female teachers</h3><p lang="ar">قسم للذكور وقسم للإناث، ومعلمات متقنات للأخوات والبنات.</p><p lang="en">Separate sections for men and women, with qualified female teachers.</p></div></div>
+      <div class="card why reveal"><div class="i">🕰️</div><div><h3 lang="ar">مواعيد تناسبك</h3><h3 lang="en">Times that suit you</h3><p lang="ar">نرتّب الموعد على توقيت بلدك، أينما كنت في العالم.</p><p lang="en">We schedule by your own time zone, wherever you are.</p></div></div>
+      <div class="card why reveal"><div class="i">📊</div><div><h3 lang="ar">تقرير لولي الأمر</h3><h3 lang="en">Reports for parents</h3><p lang="ar">رابط خاص يرى فيه ولي الأمر حضور ابنه وحفظه ومراجعته كل شهر.</p><p lang="en">A private link where parents see attendance, memorization and revision every month.</p></div></div>
+      <div class="card why reveal"><div class="i">📱</div><div><h3 lang="ar">تطبيق «رفيق الحفظ»</h3><h3 lang="en">The «Rafiq» app</h3><p lang="ar">لطلابنا: يسمّع الطالب بين الحلقات، ويرسل تسميعه إلى شيخه ليصحّحه.</p><p lang="en">For our students: recite between lessons and send it to your teacher for correction.</p></div></div>
+      <div class="card why reveal"><div class="i">📜</div><div><h3 lang="ar">إجازة بالسند المتصل</h3><h3 lang="en">Ijazah with a chain</h3><p lang="ar">لمن أتمّ الحفظ والإتقان: إجازة بسند متصل إلى النبي ﷺ.</p><p lang="en">For those who complete memorization: an ijazah with a chain back to the Prophet ﷺ.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="head reveal">
+      <div class="k"><span lang="ar">كيف تبدأ؟</span><span lang="en">How to start</span></div>
+      <h2 lang="ar">أربع خطوات فقط</h2><h2 lang="en">Just four steps</h2>
+    </div>
+    <div class="grid g4 steps">
+      <div class="card step reveal"><h3 lang="ar">املأ نموذج التسجيل</h3><h3 lang="en">Fill in the form</h3><p lang="ar">دقيقة واحدة، فيصلنا طلبك على واتساب.</p><p lang="en">One minute, and your request reaches us on WhatsApp.</p></div>
+      <div class="card step reveal"><h3 lang="ar">نحدّد مستواك</h3><h3 lang="en">We check your level</h3><p lang="ar">نتعرّف على مستوى الطالب لنضعه في البرنامج المناسب.</p><p lang="en">We get to know the student's level to place them well.</p></div>
+      <div class="card step reveal"><h3 lang="ar">نختار المعلم والموعد</h3><h3 lang="en">Teacher &amp; time</h3><p lang="ar">معلم أو معلمة، في الأيام والساعات التي تناسبك.</p><p lang="en">A male or female teacher, on the days and hours you like.</p></div>
+      <div class="card step reveal"><h3 lang="ar">تبدأ رحلتك</h3><h3 lang="en">Your journey begins</h3><p lang="ar">حلقاتك المباشرة، مع متابعة وتقرير شهري.</p><p lang="en">Live lessons, follow-up and a monthly report.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="prices" class="alt">
+  <div class="wrap">
+    <div class="head reveal">
+      <div class="k"><span lang="ar">الأسعار</span><span lang="en">Prices</span></div>
+      <h2 lang="ar">رسوم شهرية واضحة</h2><h2 lang="en">Clear monthly fees</h2>
+      <p lang="ar">بالدولار الأمريكي، وتُدفع شهرياً.</p><p lang="en">In US dollars, paid monthly.</p>
+    </div>
+    <div class="grid g3" id="price-list"></div>
+    <p class="note" lang="ar">لخصم الإخوة، أو لخطة تناسب ظرفك، تواصل معنا على واتساب.</p>
+    <p class="note" lang="en">For sibling discounts, or a plan that suits your situation, message us on WhatsApp.</p>
+  </div>
+</section>
+
+<section id="register">
+  <div class="wrap">
+    <div class="head reveal">
+      <div class="k"><span lang="ar">التسجيل</span><span lang="en">Register</span></div>
+      <h2 lang="ar">سجّل الآن، ونتواصل معك</h2><h2 lang="en">Register now, we'll get in touch</h2>
+    </div>
+    <div class="reg">
+      <div class="side reveal">
+        <h3 lang="ar">نحن بانتظارك</h3><h3 lang="en">We're waiting for you</h3>
+        <p lang="ar">املأ النموذج فتنفتح لك محادثة واتساب فيها طلبك جاهزاً، اضغط «إرسال» فقط.</p>
+        <p lang="en">Fill in the form and a WhatsApp chat opens with your request ready. Just press send.</p>
+        <div class="row"><div class="ic">💬</div><div><b lang="ar">واتساب</b><b lang="en">WhatsApp</b><span dir="ltr" id="wa-num"></span></div></div>
+        <div class="row"><div class="ic">🌍</div><div><b lang="ar">أونلاين بالكامل</b><b lang="en">Fully online</b><span lang="ar">من أي بلد في العالم</span><span lang="en">From any country</span></div></div>
+        <div class="row"><div class="ic">👨‍👩‍👧</div><div><b lang="ar">للعائلة كلها</b><b lang="en">For the whole family</b><span lang="ar">أطفال، شباب، كبار، رجال ونساء</span><span lang="en">Children, youth, adults, men and women</span></div></div>
+      </div>
+      <form class="card reveal" id="form" novalidate data-testid="register-form">
+        <div class="err" id="err"></div>
+        <div class="two">
+          <div class="f"><label for="name"><span lang="ar">اسم الطالب *</span><span lang="en">Student's name *</span></label><input id="name" autocomplete="name" required maxlength="80"></div>
+          <div class="f"><label for="age"><span lang="ar">العمر *</span><span lang="en">Age *</span></label><input id="age" inputmode="numeric" required maxlength="3"></div>
+        </div>
+        <div class="two">
+          <div class="f"><label for="gender"><span lang="ar">الطالب *</span><span lang="en">Student is *</span></label>
+            <select id="gender" required><option value=""></option><option value="m" data-ar="ذكر" data-en="Male"></option><option value="f" data-ar="أنثى" data-en="Female"></option></select></div>
+          <div class="f"><label for="country"><span lang="ar">البلد *</span><span lang="en">Country *</span></label><input id="country" autocomplete="country-name" required maxlength="40"></div>
+        </div>
+        <div class="f"><label for="program"><span lang="ar">البرنامج *</span><span lang="en">Program *</span></label><select id="program" required></select></div>
+        <div class="f"><label for="time"><span lang="ar">الوقت المناسب للحلقة</span><span lang="en">Preferred lesson time</span></label>
+          <select id="time"><option value="" data-ar="أي وقت" data-en="Any time"></option><option data-ar="صباحاً" data-en="Morning"></option><option data-ar="بعد الظهر" data-en="Afternoon"></option><option data-ar="مساءً" data-en="Evening"></option></select></div>
+        <div class="f"><label for="notes"><span lang="ar">ملاحظات (اختياري)</span><span lang="en">Notes (optional)</span></label><textarea id="notes" rows="3" maxlength="400"></textarea></div>
+        <button class="btn wa" type="submit" data-testid="send">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1s-.5-.1-.7.1-.8 1-.9 1.2-.3.2-.6.1a8.2 8.2 0 0 1-4-3.5c-.3-.5.3-.5.9-1.6.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.6 3.6 0 0 0-1.1 2.7 6.3 6.3 0 0 0 1.3 3.3 14.4 14.4 0 0 0 5.5 4.9c2 .9 2.8.9 3.8.8a3.2 3.2 0 0 0 2.1-1.5 2.6 2.6 0 0 0 .2-1.5c-.1-.1-.3-.2-.6-.3zM12 21.8a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4A9.8 9.8 0 1 1 12 21.8zm8.4-18.2A11.8 11.8 0 0 0 1.9 17.9L.2 24l6.3-1.6a11.8 11.8 0 0 0 5.6 1.4A11.8 11.8 0 0 0 20.4 3.6z"/></svg>
+          <span lang="ar">أرسل طلب التسجيل عبر واتساب</span><span lang="en">Send my request on WhatsApp</span>
+        </button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section id="faq" class="alt">
+  <div class="wrap">
+    <div class="head reveal">
+      <div class="k"><span lang="ar">أسئلة شائعة</span><span lang="en">FAQ</span></div>
+      <h2 lang="ar">قبل أن تسأل</h2><h2 lang="en">Before you ask</h2>
+    </div>
+    <div class="faq">
+      <details><summary><span lang="ar">كيف تُقام الحلقات؟</span><span lang="en">How do lessons take place?</span></summary><p lang="ar">أونلاين بالصوت والصورة، حلقة مباشرة مع المعلم، من الجوال أو الكمبيوتر.</p><p lang="en">Online, live with the teacher by audio and video, from a phone or a computer.</p></details>
+      <details><summary><span lang="ar">لا أعرف القراءة جيداً، هل أستطيع البدء؟</span><span lang="en">I can't read Arabic well. Can I start?</span></summary><p lang="ar">نعم. برنامج «القراءة العربية السليمة» يبدأ معك من الحروف، صغيراً كنت أو كبيراً.</p><p lang="en">Yes. The «Correct Arabic Reading» program starts with you from the letters, for children and adults alike.</p></details>
+      <details><summary><span lang="ar">هل توجد معلمات للنساء والبنات؟</span><span lang="en">Are there female teachers?</span></summary><p lang="ar">نعم، للأخوات والبنات معلمات متقنات في قسم الإناث.</p><p lang="en">Yes, women and girls study with qualified female teachers.</p></details>
+      <details><summary><span lang="ar">كيف أعرف تقدّم ابني؟</span><span lang="en">How do I follow my child's progress?</span></summary><p lang="ar">يصلك رابط خاص فيه تقرير شهري: الحضور، والحفظ، والمراجعة، وملاحظات المعلم.</p><p lang="en">You receive a private link with a monthly report: attendance, memorization, revision and the teacher's notes.</p></details>
+      <details><summary><span lang="ar">كيف أدفع الرسوم؟</span><span lang="en">How do I pay?</span></summary><p lang="ar">نتفق معك على طريقة الدفع المناسبة لبلدك عند التسجيل على واتساب.</p><p lang="en">We agree on a payment method that works in your country when you register on WhatsApp.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div style="display:flex;align-items:center;gap:10px"><img src="/logo.png" alt="" width="40" height="40" style="border-radius:10px"><div><b lang="ar">أكاديمية الرحمن القرآنية</b><b lang="en">Al-Rahman Quran Academy</b><br><span lang="ar">تعليم القرآن الكريم أونلاين</span><span lang="en">Learning the Quran online</span></div></div>
+    <div><a href="#register"><span lang="ar">التسجيل</span><span lang="en">Register</span></a> · <a id="wa-foot" target="_blank" rel="noopener">WhatsApp</a></div>
+    <div>© <span id="year"></span> <span lang="ar">أكاديمية الرحمن القرآنية</span><span lang="en">Al-Rahman Quran Academy</span></div>
+  </div>
+</footer>
+
+<a class="float" id="wa-float" target="_blank" rel="noopener" aria-label="WhatsApp" data-testid="wa-float"><svg width="30" height="30" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1s-.5-.1-.7.1-.8 1-.9 1.2-.3.2-.6.1a8.2 8.2 0 0 1-4-3.5c-.3-.5.3-.5.9-1.6.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.6 3.6 0 0 0-1.1 2.7 6.3 6.3 0 0 0 1.3 3.3 14.4 14.4 0 0 0 5.5 4.9c2 .9 2.8.9 3.8.8a3.2 3.2 0 0 0 2.1-1.5 2.6 2.6 0 0 0 .2-1.5c-.1-.1-.3-.2-.6-.3zM12 21.8a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4A9.8 9.8 0 1 1 12 21.8zm8.4-18.2A11.8 11.8 0 0 0 1.9 17.9L.2 24l6.3-1.6a11.8 11.8 0 0 0 5.6 1.4A11.8 11.8 0 0 0 20.4 3.6z"/></svg></a>
+
+<script>
+/* ================= عدّل هنا: رقم واتساب والأسعار =================
+   السعر بالدولار شهرياً. اتركه null ليظهر «تواصل معنا للسعر».        */
+const WHATSAPP = "963930065181";
+const PRICES = {
+  rashidi: null,
+  itqan: null,
+  hifz: null,
+  ijaza: null,
+  qiraat: null,
+};
+/* ================================================================== */
+
+const PROGRAMS = [
+  { id: "rashidi", ar: "القراءة العربية السليمة", en: "Correct Arabic Reading",
+    whoAr: "الرشيدي · للصغار والمبتدئين", whoEn: "Rashidi method · children & beginners",
+    dAr: "تأسيس القراءة من الحروف ومخارجها وحركاتها، حتى يقرأ الطالب المصحف وحده قراءة صحيحة.",
+    dEn: "Building reading from the letters, their sounds and vowels, until the student reads the Mushaf correctly on their own.",
+    lAr: ["الحروف ومخارجها", "الحركات والمدود والتنوين", "القراءة من المصحف"], lEn: ["Letters and their sounds", "Vowels, madd and tanween", "Reading from the Mushaf"] },
+  { id: "itqan", ar: "الضبط والإتقان", en: "Precision & Mastery",
+    whoAr: "لمن يقرأ ويريد الإتقان", whoEn: "For readers who want mastery",
+    dAr: "تصحيح التلاوة وضبطها بأحكام التجويد تطبيقاً عملياً، حتى تقرأ كما أُنزل.",
+    dEn: "Correcting and refining recitation with the rules of tajweed in practice, so you recite as it was revealed.",
+    lAr: ["أحكام التجويد تطبيقاً", "تصحيح الأخطاء الخفية", "الوقف والابتداء"], lEn: ["Tajweed applied", "Fixing subtle mistakes", "Stopping and starting"] },
+  { id: "hifz", ar: "الحفظ الغيبي", en: "Memorization",
+    whoAr: "للصغار والكبار", whoEn: "Children & adults",
+    dAr: "خطة حفظ تناسب وقتك وقدرتك، مع مراجعة منتظمة تحفظ ما حفظت.",
+    dEn: "A memorization plan that fits your time and ability, with steady revision that keeps what you learned.",
+    lAr: ["خطة حفظ شخصية", "مراجعة قريبة وبعيدة", "اختبارات دورية"], lEn: ["A personal plan", "Near and far revision", "Regular tests"] },
+  { id: "ijaza", ar: "الإجازة بالسند المتصل", en: "Ijazah with a Connected Chain",
+    whoAr: "لمن أتمّ الحفظ", whoEn: "For those who completed memorization", star: true,
+    dAr: "قراءة الختمة كاملة على شيخ مجاز، ونيل الإجازة بسند متصل إلى النبي ﷺ.",
+    dEn: "Reciting the whole Quran to a licensed sheikh, and receiving an ijazah with a chain back to the Prophet ﷺ.",
+    lAr: ["ختمة كاملة على الشيخ", "سند متصل", "شهادة إجازة"], lEn: ["A full recitation to the sheikh", "A connected chain", "Ijazah certificate"] },
+  { id: "qiraat", ar: "القراءات العشر", en: "The Ten Qira'at",
+    whoAr: "للمتقدمين", whoEn: "Advanced",
+    dAr: "دراسة القراءات المتواترة وأصولها وتطبيقها، للمجازين والمتقنين.",
+    dEn: "Studying the mutawatir readings, their principles and their practice, for those already licensed and precise.",
+    lAr: ["أصول القراءات", "التطبيق على الشيخ", "إجازة في القراءات"], lEn: ["Principles of the readings", "Practice with the sheikh", "Ijazah in the readings"] },
+];
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const both = (ar, en, tag = "span") => `<${tag} lang="ar">${esc(ar)}</${tag}><${tag} lang="en">${esc(en)}</${tag}>`;
+const waUrl = (text) => `https://wa.me/${WHATSAPP}` + (text ? `?text=${encodeURIComponent(text)}` : "");
+
+$("#progs").innerHTML = PROGRAMS.map((p, i) => `
+  <article class="card prog reveal${p.star ? " star" : ""}">
+    <div class="n">${i + 1}</div>
+    ${both(p.ar, p.en, "h3")}
+    <div class="who">${both(p.whoAr, p.whoEn)}</div>
+    ${both(p.dAr, p.dEn, "p")}
+    <ul lang="ar">${p.lAr.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><ul lang="en">${p.lEn.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+    <a class="btn ${p.star ? "btn-gold" : "btn-green"} go" href="#register" data-pick="${p.id}">${both("سجّل في البرنامج", "Join this program")}</a>
+  </article>`).join("");
+
+$("#price-list").innerHTML = PROGRAMS.map((p) => {
+  const v = PRICES[p.id];
+  const amount = v == null
+    ? `<div class="ask">${both("تواصل معنا للسعر", "Ask us for the price")}</div>`
+    : `<div class="amt">$${esc(v)}</div><div class="per">${both("شهرياً", "per month")}</div>`;
+  return `<div class="card price reveal">${both(p.ar, p.en, "h3")}${amount}
+    <ul lang="ar">${p.lAr.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><ul lang="en">${p.lEn.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+    <a class="btn btn-green" href="#register" data-pick="${p.id}">${both("سجّل الآن", "Register")}</a></div>`;
+}).join("");
+
+function fillSelects() {
+  const en = document.documentElement.lang === "en";
+  const prog = $("#program"), keep = prog.value;
+  prog.innerHTML = `<option value="">${en ? "Choose a program" : "اختر البرنامج"}</option>` + PROGRAMS.map((p) => `<option value="${p.id}">${esc(en ? p.en : p.ar)}</option>`).join("");
+  prog.value = keep;
+  document.querySelectorAll("option[data-ar]").forEach((o) => (o.textContent = en ? o.dataset.en : o.dataset.ar));
+  $("#gender").options[0].textContent = en ? "Choose" : "اختر";
+}
+function setLang(l) {
+  const h = document.documentElement;
+  h.lang = l; h.dir = l === "en" ? "ltr" : "rtl";
+  document.title = l === "en" ? "Al-Rahman Quran Academy — Learn the Quran online" : "أكاديمية الرحمن القرآنية — تعليم القرآن الكريم أونلاين";
+  try { localStorage.setItem("lang", l); } catch {}
+  fillSelects();
+}
+$("#lang").onclick = () => setLang(document.documentElement.lang === "en" ? "ar" : "en");
+let first = "ar";
+try { first = localStorage.getItem("lang") || "ar"; } catch {}
+if (location.hash === "#en") first = "en";
+setLang(first);
+
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("[data-pick]");
+  if (a) $("#program").value = a.dataset.pick;
+});
+
+$("#wa-num").textContent = "+" + WHATSAPP;
+$("#wa-foot").href = $("#wa-float").href = waUrl(document.documentElement.lang === "en" ? "Assalamu alaikum, I'd like to ask about the academy" : "السلام عليكم، أريد الاستفسار عن الأكاديمية");
+$("#year").textContent = new Date().getFullYear();
+
+$("#form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const en = document.documentElement.lang === "en";
+  const v = (id) => $("#" + id).value.trim();
+  const missing = ["name", "age", "gender", "country", "program"].filter((id) => !v(id));
+  const err = $("#err");
+  if (missing.length || !/^\d{1,2}$/.test(v("age"))) {
+    err.textContent = missing.length ? (en ? "Please fill in the required fields (*)" : "يرجى تعبئة الحقول المطلوبة (*)") : (en ? "Please write the age as a number" : "اكتب العمر بالأرقام");
+    err.style.display = "block";
+    $("#" + (missing[0] || "age")).focus();
+    return;
+  }
+  err.style.display = "none";
+  const p = PROGRAMS.find((x) => x.id === v("program"));
+  const sel = (id) => $("#" + id).selectedOptions[0]?.textContent || "";
+  const lines = en
+    ? ["Assalamu alaikum, I'd like to register at Al-Rahman Quran Academy:", `Student: ${v("name")}`, `Age: ${v("age")}`, `Student is: ${sel("gender")}`, `Country: ${v("country")}`, `Program: ${p.en}`, `Preferred time: ${sel("time")}`]
+    : ["السلام عليكم، أرغب بالتسجيل في أكاديمية الرحمن القرآنية:", `اسم الطالب: ${v("name")}`, `العمر: ${v("age")}`, `الجنس: ${sel("gender")}`, `البلد: ${v("country")}`, `البرنامج: ${p.ar}`, `الوقت المناسب: ${sel("time")}`];
+  if (v("notes")) lines.push((en ? "Notes: " : "ملاحظات: ") + v("notes"));
+  window.open(waUrl(lines.join("\n")), "_blank", "noopener");
+});
+
+const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { x.target.classList.add("in"); io.unobserve(x.target); } }), { threshold: 0.12 }) : null;
+document.querySelectorAll(".reveal").forEach((el) => (io ? io.observe(el) : el.classList.add("in")));
+</script>
+</body>
+</html>
