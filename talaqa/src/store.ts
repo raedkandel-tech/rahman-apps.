@@ -1,6 +1,11 @@
 import { useSyncExternalStore } from "react";
 
 export type StepResult = { stars: number; score: number; at: string };
+/** one measured speaking turn (for the fluency chart) */
+export type Talk = { at: string; unit: string; secs: number; words: number; wpm: number; fillers: number; pauses: number; score: number };
+/** spaced review: a phrase's box (0..6) and the day it is due */
+export type Card = { box: number; due: string };
+const GAPS = [1, 2, 4, 7, 15, 30, 60];
 export type State = {
   v: 1;
   /** first name (kept for older backups; the same as first) */
@@ -22,7 +27,9 @@ export type State = {
   daily: { date: string; xp: number };
   history: Record<string, number>; // date -> xp
   badges: string[];
-  settings: { rate: number; voice: string; sounds: boolean; autoplay: boolean; accent: "us" | "uk"; lang: "ar" | "en"; ipa: boolean; offline: string[] };
+  settings: { rate: number; voice: string; sounds: boolean; autoplay: boolean; accent: "us" | "uk"; lang: "ar" | "en"; ipa: boolean; offline: string[]; hideAr: boolean };
+  talks: Talk[];
+  cards: Record<string, Card>;
   lastBackup: string;
 };
 
@@ -56,7 +63,9 @@ const fresh = (): State => ({
   daily: { date: today(), xp: 0 },
   history: {},
   badges: [],
-  settings: { rate: 1, voice: "", sounds: true, autoplay: true, accent: "us", lang: "ar", ipa: true, offline: [] },
+  settings: { rate: 1, voice: "", sounds: true, autoplay: true, accent: "us", lang: "ar", ipa: true, offline: [], hideAr: false },
+  talks: [],
+  cards: {},
   lastBackup: "",
 });
 
@@ -87,6 +96,11 @@ function save() {
   subs.forEach((f) => f());
 }
 
+/** Called after every change (used by the automatic backup). */
+export function subscribe(f: () => void) {
+  subs.add(f);
+  return () => subs.delete(f);
+}
 export function getState() {
   return state;
 }
@@ -154,6 +168,10 @@ export const BADGES: Record<string, { icon: string; name: string; nameEn: string
   KB1: { icon: "🦁", name: "مغامر B1", nameEn: "Adventurer B1", desc: "أتممت محادثة الصغار B1", descEn: "Finished Kids' Conversation B1" },
   KB2: { icon: "📖", name: "راوي القصص B2", nameEn: "Storyteller B2", desc: "أتممت محادثة الصغار B2", descEn: "Finished Kids' Conversation B2" },
   KC1: { icon: "🔬", name: "مفكّر صغير C1", nameEn: "Young thinker C1", desc: "أتممت محادثة الصغار C1", descEn: "Finished Kids' Conversation C1" },
+  FW1: { icon: "🗣️", name: "لا أتوقف", nameEn: "Keep talking", desc: "أتممت الأسبوع الأول من كورس الطلاقة", descEn: "Finished week 1 of the fluency course" },
+  FW2: { icon: "🎶", name: "كأهل اللغة", nameEn: "Sounding natural", desc: "أتممت الأسبوع الثاني من كورس الطلاقة", descEn: "Finished week 2 of the fluency course" },
+  FW3: { icon: "⚡", name: "سريع البديهة", nameEn: "Quick thinker", desc: "أتممت الأسبوع الثالث من كورس الطلاقة", descEn: "Finished week 3 of the fluency course" },
+  FW4: { icon: "🎓", name: "متحدث طليق", nameEn: "Fluent speaker", desc: "أتممت كورس الطلاقة في 30 يوماً", descEn: "Finished Fluency in 30 Days" },
   KC2: { icon: "🌍", name: "قائد صغير C2", nameEn: "Young leader C2", desc: "أتممت محادثة الصغار حتى C2", descEn: "Finished Kids' Conversation up to C2" },
 };
 
@@ -190,6 +208,35 @@ export function complete(key: string, score: number, stars: number, xp: number, 
     };
   });
   return state.badges.filter((x) => !before.includes(x));
+}
+
+const addDays = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+/** Saves a measured speaking turn. */
+export function addTalk(x: Omit<Talk, "at">) {
+  if (x.words < 3) return;
+  setState((s) => ({ ...s, talks: [...(s.talks || []), { ...x, at: new Date().toISOString() }].slice(-400) }));
+}
+/** Puts newly learned phrases into the review deck (due tomorrow). */
+export function addCards(en: string[]) {
+  setState((s) => {
+    const cards = { ...(s.cards || {}) };
+    let changed = false;
+    for (const e of en) if (!cards[e]) { cards[e] = { box: 0, due: addDays(1) }; changed = true; }
+    return changed ? { ...s, cards } : s;
+  });
+}
+export const dueCards = (s: State) => Object.entries(s.cards || {}).filter(([, c]) => c.due <= today()).map(([k]) => k);
+/** Knew it: the next review is further away. Forgot it: back to tomorrow. */
+export function gradeCard(en: string, knew: boolean) {
+  setState((s) => {
+    const c = s.cards[en] ?? { box: 0, due: today() };
+    const box = knew ? Math.min(GAPS.length - 1, c.box + 1) : 0;
+    return { ...s, cards: { ...s.cards, [en]: { box, due: addDays(knew ? GAPS[box] : 1) } } };
+  });
 }
 
 export function resetProgress() {

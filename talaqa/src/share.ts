@@ -360,13 +360,14 @@ export async function certificateImage(ci: CertInfo): Promise<Blob> {
   g.fillStyle = "#292524";
   g.font = font(44, 500);
   const tag = levelTag(lv);
-  const lvlAr = /^[ABC]\d$|^A0$/.test(tag) ? `المستوى ${tag} — ${lv.nameAr}` : `المرحلة ${tag} — ${lv.nameAr}`;
+  const week = lv.id.startsWith("FW");
+  const lvlAr = week ? lv.nameAr : /^[ABC]\d$|^A0$/.test(tag) ? `المستوى ${tag} — ${lv.nameAr}` : `المرحلة ${tag} — ${lv.nameAr}`;
   g.fillText(`قد ${f ? "أتمّت" : "أتمّ"} بنجاح ${lvlAr}`, W / 2, 850);
   g.fillText(`في برنامج ${p.title}`, W / 2, 920);
   g.direction = "ltr";
   g.font = font(32, 400);
   g.fillStyle = "#78716c";
-  const en = `has successfully completed ${/^[ABC]\d$|^A0$/.test(tag) ? `level ${tag}` : `stage ${tag}`} “${lv.name}” of the ${p.titleEn} program`;
+  const en = `has successfully completed ${week ? `“${lv.name}”` : `${/^[ABC]\d$|^A0$/.test(tag) ? `level ${tag}` : `stage ${tag}`} “${lv.name}”`} of the ${p.titleEn} program`;
   const enl = fit(g, en, W - 520, 2, 32, 24, 400);
   drawLines(g, enl.lines, W / 2, 1000, enl.size);
 

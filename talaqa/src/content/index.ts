@@ -16,6 +16,10 @@ import { D4 } from "./dawah4";
 import { D0, D5 } from "./dawah0";
 import { ENGLISH_LEVELS } from "./eng";
 import { KIDS_TALK_LEVELS } from "./kidstalk";
+import { FW1 } from "./fluency1";
+import { FW2 } from "./fluency2";
+import { FW3 } from "./fluency3";
+import { FW4 } from "./fluency4";
 
 export * from "./types";
 export { ALPHABET } from "./f1";
@@ -58,6 +62,21 @@ export const A0: Level = {
 export const FOUNDATION_IDS = ["F1", "F2", "F3", "F4", "A0"];
 
 export const PROGRAMS: Program[] = [
+  {
+    id: "fluency",
+    kids: false,
+    icon: "🚀",
+    title: "الطلاقة في 30 يوماً",
+    titleEn: "Fluency in 30 Days",
+    subtitle: "للمتقدمين (B2 فما فوق): محاكاة، 3 جولات كلام بالمؤقّت، وتقرير فوري عن سرعتك وتردّدك وعباراتك",
+    subtitleEn: "For advanced learners (B2+): shadowing, timed 3-round speaking, and an instant report on your speed, hesitation and phrases",
+    range: "30 يوماً",
+    pics: ["🎤", "⏱️", "📈", "🎓"],
+    theme: { c50: "#eff6ff", c100: "#dbeafe", c500: "#3b82f6", c600: "#2563eb", c700: "#1d4ed8", c900: "#1e3a8a", from: "#1e3a8a", to: "#7c3aed", bg: "#f5f7fc" },
+    levels: [FW1, FW2, FW3, FW4],
+    note: "يومياً 30–40 دقيقة: تعلّم العبارات ← المحاكاة ← 3 جولات كلام ← أسئلة سريعة. تحتاج ميكروفوناً وإنترنت للتقرير الصوتي.",
+    noteEn: "30–40 minutes a day: phrases → shadowing → 3 speaking rounds → quick questions. The speaking report needs the mic and internet.",
+  },
   {
     id: "kids",
     kids: true,
@@ -135,7 +154,7 @@ export const ALL_LEVELS: Level[] = [...new Map(PROGRAMS.flatMap((p) => p.levels)
 /** Short label of a level: "A1", "C2" or a stage number. */
 export const levelTag = (l: Level) => l.tag ?? l.id;
 
-export type StepKind = "learn" | "practice" | "dialogue" | "speak" | "letters" | "trace" | "spell" | "grammar" | "read" | "dictation";
+export type StepKind = "learn" | "practice" | "dialogue" | "speak" | "letters" | "trace" | "spell" | "grammar" | "read" | "dictation" | "shadow" | "talk";
 
 export const STEP_META: Record<StepKind, { ar: string; en: string; icon: string }> = {
   learn: { ar: "تعلّم", en: "Learn", icon: "📖" },
@@ -148,6 +167,8 @@ export const STEP_META: Record<StepKind, { ar: string; en: string; icon: string 
   dialogue: { ar: "محادثة", en: "Dialogue", icon: "💬" },
   speak: { ar: "تحدّث بحرية", en: "Speak", icon: "🎤" },
   dictation: { ar: "إملاء", en: "Dictation", icon: "🎧" },
+  shadow: { ar: "المحاكاة", en: "Shadowing", icon: "🔁" },
+  talk: { ar: "3 جولات كلام", en: "3 speaking rounds", icon: "⏱️" },
 };
 
 export function stepsFor(u: Unit): StepKind[] {
@@ -160,6 +181,8 @@ export function stepsFor(u: Unit): StepKind[] {
       return ["grammar", "practice", "dictation"];
     case "reading":
       return ["read", "practice", "dictation"];
+    case "fluency":
+      return ["learn", "shadow", "talk", "speak"].filter((k) => k !== "speak" || !!u.prompts?.length) as StepKind[];
     default:
       return ["learn", "practice", "dialogue", "speak"];
   }
@@ -219,6 +242,8 @@ export function allSpokenTexts(): string[] {
         u.reading?.questions.forEach((q) => (add(q.q), q.options.forEach(add)));
         u.dialogue?.lines.forEach((x) => add(x.en));
         u.prompts?.forEach((p) => (add(p.q), add(p.sample)));
+        u.shadow?.forEach(add);
+        if (u.talk) (add(u.talk.topic), add(u.talk.sample));
       }
   EXTRA_TEXTS.forEach(add);
   return [...out].filter((x) => x.trim());

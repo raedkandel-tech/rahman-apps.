@@ -124,3 +124,7 @@ body.kids .card { border-radius: 28px }
 body.kids .btn-primary, body.kids .btn-soft, body.kids .btn-gold { border-radius: 20px; min-height: 3.25rem; font-size: 1.05rem }
 @keyframes floaty { 0%,100% { transform: translateY(0) rotate(-4deg) } 50% { transform: translateY(-8px) rotate(4deg) } }
 .floaty { animation: floaty 4s ease-in-out infinite }
+
+/* «إخفاء الترجمة»: the Arabic translation is blurred until tapped */
+.hide-ar .tr:not(.show) { filter: blur(6px); cursor: pointer; user-select: none; }
+.hide-ar .tr:not(.show)::after { content: ""; }

@@ -7,6 +7,9 @@ import { getState } from "./store";
 import { AccentSwitch, Feedback, Ipa, RepeatMic, ShareBtn, SpeakBtn, TopBar } from "./ui";
 import { Pic } from "./pics";
 import { shareDialogue, sharePhrase } from "./shareui";
+import { analyse, startTalk } from "./fluency";
+import { AnalysisCard } from "./fluencyui";
+import { addTalk } from "./store";
 
 type Done = (score: number) => void;
 
@@ -49,7 +52,7 @@ export function Learn({ unit, onDone, onClose }: { unit: Unit; onDone: Done; onC
               {p.emoji && <Pic e={p.emoji} className="pop mx-auto mb-3 block h-28 w-28 drop-shadow-sm" />}
               <div className={`en font-bold leading-relaxed ${p.emoji ? "text-center text-4xl" : "text-2xl"}`}>{p.en}</div>
               <Ipa text={p.en} className={`mt-1 text-lg ${p.emoji ? "text-center" : ""}`} />
-              <div className={`ar mt-2 text-lg text-stone-600 ${p.emoji ? "text-center" : ""}`}>{p.ar}</div>
+              <div className={`ar tr mt-2 text-lg text-stone-600 ${p.emoji ? "text-center" : ""}`}>{p.ar}</div>
               <div className="mt-5 flex justify-center">
                 <SpeakBtn text={p.en} size="lg" />
               </div>
@@ -372,7 +375,7 @@ export function Dialogue({ unit, level, onDone, onClose }: { unit: Unit; level: 
               >
                 <div className={`mb-0.5 text-xs ${l.you ? "text-brand-100" : "text-stone-400"}`}>{l.you ? t("أنت", "You") : unit.dialogue!.partner}</div>
                 <div className="en">{l.en}</div>
-                {(showAr.has(i) || l.you) && <div className={`ar mt-1 text-sm ${l.you ? "text-brand-100" : "text-stone-500"}`}>{l.ar}</div>}
+                {(showAr.has(i) || l.you) && <div className={`ar tr mt-1 text-sm ${l.you ? "text-brand-100" : "text-stone-500"}`}>{l.ar}</div>}
               </button>
             </div>
           ))}
@@ -487,9 +490,15 @@ export function Speak({ unit, onDone, onClose }: { unit: Unit; onDone: Done; onC
   const [reveal, setReveal] = useState(false);
   const [aloud, setAloud] = useState(false);
   const [rates, setRates] = useState<number[]>([]);
+  const [secs, setSecs] = useState(0);
+  const talkRef = useRef<(() => Promise<void>) | null>(null);
+  const [pauses, setPauses] = useState(0);
   const p = unit.prompts![i];
+  const an = useMemo(() => (reveal ? analyse(text, { secs, pauses, targets: unit.talk?.targets, expectSecs: 30 }) : null), [reveal]); // eslint-disable-line
   useEffect(() => {
     setText("");
+    setSecs(0);
+    setPauses(0);
     setReveal(false);
     setAloud(false);
     setErr("");
@@ -501,6 +510,7 @@ export function Speak({ unit, onDone, onClose }: { unit: Unit; onDone: Done; onC
   useEffect(
     () => () => {
       stopSpeaking();
+      void talkRef.current?.();
       stopListening();
     },
     [],
@@ -509,6 +519,10 @@ export function Speak({ unit, onDone, onClose }: { unit: Unit; onDone: Done; onC
   const canReveal = wc >= 3 || aloud;
 
   const rate = (r: number) => {
+    if (an && an.words >= 3) {
+      addTalk({ unit: unit.id, secs: an.secs, words: an.words, wpm: an.wpm, fillers: an.fillers, pauses: an.pauses, score: an.score });
+      r = (r + an.score) / 2;
+    }
     const all = [...rates, r];
     setRates(all);
     if (i + 1 < unit.prompts!.length) setI(i + 1);
@@ -527,7 +541,7 @@ export function Speak({ unit, onDone, onClose }: { unit: Unit; onDone: Done; onC
             <SpeakBtn text={p.q} size="sm" slow={false} />
             <div className="flex-1">
               <div className="en text-xl font-bold">{p.q}</div>
-              <div className="ar mt-1 text-stone-500">{p.ar}</div>
+              <div className="ar tr mt-1 text-stone-500">{p.ar}</div>
             </div>
           </div>
         </div>
@@ -539,13 +553,17 @@ export function Speak({ unit, onDone, onClose }: { unit: Unit; onDone: Done; onC
                 type="button"
                 className={`grid h-20 w-20 place-items-center rounded-full text-4xl text-white ${listening ? "listening bg-rose-500" : "bg-rose-400"}`}
                 onClick={async () => {
-                  if (listening) return stopListening();
+                  if (listening) return talkRef.current?.();
                   setErr("");
                   setListening(true);
-                  const base = text ? text + " " : "";
-                  const r = await listen({ long: true, onPartial: (t) => setText(base + t) });
-                  setListening(false);
-                  if (r.error && !r.texts.length) setErr(listenErrorText(r.error));
+                  const t0 = Date.now();
+                  const c = startTalk({ base: text, onText: setText, onPauses: (n) => setPauses((x) => Math.max(x, n)), onError: (e) => setErr(listenErrorText(e)) });
+                  talkRef.current = async () => {
+                    const r = await c.stop();
+                    setSecs((x) => x + (Date.now() - t0) / 1000);
+                    if (r.text) setText(r.text);
+                    setListening(false);
+                  };
                 }}
               >
                 {listening ? "⏹" : "🎤"}
@@ -571,7 +589,7 @@ export function Speak({ unit, onDone, onClose }: { unit: Unit; onDone: Done; onC
             )}
           </div>
           {!reveal && (
-            <button type="button" className="btn-primary mt-4 w-full" disabled={!canReveal} onClick={() => setReveal(true)}>
+            <button type="button" className="btn-primary mt-4 w-full" disabled={!canReveal} onClick={async () => { if (listening) await talkRef.current?.(); setReveal(true); }}>
               {t("قارن بإجابة نموذجية", "Compare with a model answer")}
             </button>
           )}
@@ -579,7 +597,8 @@ export function Speak({ unit, onDone, onClose }: { unit: Unit; onDone: Done; onC
 
         {reveal && (
           <div className="card rise mt-4 p-5">
-            <div className="mb-2 font-bold text-emerald-700">✨ {t("إجابة نموذجية", "Model answer")}</div>
+            {an && an.words >= 3 && <AnalysisCard a={an} targets={unit.talk?.targets} />}
+            <div className="mb-2 mt-4 font-bold text-emerald-700">✨ {t("إجابة نموذجية", "Model answer")}</div>
             <div className="en leading-8">{p.sample}</div>
             <div className="mt-3 flex justify-center">
               <SpeakBtn text={p.sample} />

@@ -5,6 +5,8 @@ import { t } from "./i18n";
 import { rollDay, useStore } from "./store";
 import { applyTheme } from "./theme";
 import { ShareHost } from "./ui";
+import { ReviewPage } from "./fluencyui";
+import { useCloudBoot } from "./cloudui";
 
 function useHash() {
   const [h, setH] = useState(location.hash || "#/");
@@ -30,6 +32,7 @@ function useHash() {
 export default function App() {
   const s = useStore();
   const hash = useHash();
+  const [cloudMsg, clearCloud] = useCloudBoot();
   useEffect(() => {
     rollDay();
     const f = () => document.visibilityState === "visible" && rollDay();
@@ -39,8 +42,15 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = s.settings.lang;
     document.documentElement.dir = s.settings.lang === "en" ? "ltr" : "rtl";
+    document.documentElement.classList.toggle("hide-ar", !!s.settings.hideAr);
     document.title = s.settings.lang === "en" ? "Talaqa — Learn English" : "طلاقة — تعلّم الإنجليزية";
-  }, [s.settings.lang]);
+  }, [s.settings.lang, s.settings.hideAr]);
+  useEffect(() => {
+    // hidden translations show when tapped
+    const f = (e: Event) => (e.target as HTMLElement).closest?.(".tr")?.classList.toggle("show");
+    document.addEventListener("click", f);
+    return () => document.removeEventListener("click", f);
+  }, []);
 
   let parts = hash.replace(/^#\/?/, "").split("/");
   // links from version 2 (no program in the address)
@@ -58,6 +68,9 @@ export default function App() {
   } else if (parts[0] === "test") {
     page = <TestPage key={hash} progId={parts[1]} levelId={parts[2]} />;
     nav = false;
+  } else if (parts[0] === "review") {
+    page = <ReviewPage key={hash} />;
+    nav = false;
   } else if (parts[0] === "p") page = <ProgramHome key={parts[1]} progId={parts[1]} levelId={parts[2]} />;
   else if (parts[0] === "cert") page = <CertificatePage key={hash} progId={parts[1]} levelId={parts[2]} />;
   else if (parts[0] === "certs") page = <CertificatesList />;
@@ -70,6 +83,11 @@ export default function App() {
     <>
       {page}
       <ShareHost />
+      {cloudMsg && (
+        <div className={`fixed inset-x-4 top-4 z-50 mx-auto max-w-md rounded-2xl p-4 text-center font-bold shadow-lg ${cloudMsg.ok ? "bg-emerald-600 text-white" : "bg-red-600 text-white"}`} data-testid="cloud-toast" onClick={clearCloud}>
+          {cloudMsg.msg}
+        </div>
+      )}
       {nav && (
         <nav className="no-print fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
           <div className="mx-auto grid max-w-xl grid-cols-4">

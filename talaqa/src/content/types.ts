@@ -19,7 +19,7 @@ export type Rule = { title: string; titleEn: string; body: string; examples: Phr
 export type Question = { q: string; ar: string; options: string[]; answer: string };
 export type Reading = { title: string; sentences: Phrase[]; questions: Question[] };
 
-export type UnitKind = "conversation" | "letters" | "words" | "grammar" | "reading";
+export type UnitKind = "conversation" | "letters" | "words" | "grammar" | "reading" | "fluency";
 
 export type Unit = {
   id: string;
@@ -38,6 +38,10 @@ export type Unit = {
   dialogue?: { partner: string; scene: string; lines: Line[] };
   /** free speaking prompts with a model answer */
   prompts?: Prompt[];
+  /** fluency course: short natural passage, one sentence per item, to shadow (listen and repeat at once) */
+  shadow?: string[];
+  /** fluency course: one topic spoken three times, each round shorter (the 4-3-2 technique) */
+  talk?: { topic: string; ar: string; targets: string[]; sample: string };
 };
 
 export type Level = {
@@ -52,7 +56,7 @@ export type Level = {
   units: Unit[];
 };
 
-export type ProgramId = "kids" | "adults" | "talk" | "kidsTalk" | "dawah";
+export type ProgramId = "kids" | "adults" | "talk" | "kidsTalk" | "dawah" | "fluency";
 
 /** Colours of a program's interface (they replace the brand colours while it is open). */
 export type Theme = { c50: string; c100: string; c500: string; c600: string; c700: string; c900: string; from: string; to: string; bg: string };

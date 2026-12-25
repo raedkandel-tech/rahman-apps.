@@ -26,7 +26,9 @@ import { isEn, t } from "./i18n";
 import { Dialogue, Learn, Quiz, Speak } from "./lessons";
 import { Pic } from "./pics";
 import { prefetchAudio, speak } from "./speech";
-import { BADGES, complete, fullName, getState, normalize, replaceState, resetProgress, setState, today, useStore, type State } from "./store";
+import { CloudCard, GoogleButton } from "./cloudui";
+import { FluencyChart, Shadow, TalkRounds } from "./fluencyui";
+import { addCards, dueCards, BADGES, complete, fullName, getState, normalize, replaceState, resetProgress, setState, today, useStore, type State } from "./store";
 import { Bar, Confetti, go, openShare, ShareBtn, Stars } from "./ui";
 
 export const keyHref = (k: string, prog: string) => {
@@ -36,6 +38,7 @@ export const keyHref = (k: string, prog: string) => {
 const isCefr = (l: Level) => /^(A0|[ABC][12])$/.test(levelTag(l));
 /** "Level A1" for CEFR levels, "Stage 2" for the children's stages. */
 export function levelName(l: Level) {
+  if (l.id.startsWith("FW")) return t(`الأسبوع ${levelTag(l)}`, `Week ${levelTag(l)}`);
   return isCefr(l) ? t(`المستوى ${levelTag(l)}`, `Level ${levelTag(l)}`) : t(`المرحلة ${levelTag(l)}`, `Stage ${levelTag(l)}`);
 }
 const keyLabel = (k: string, prog: string) => {
@@ -132,9 +135,20 @@ export function Launcher() {
           </a>
         )}
 
+        {dueCards(s).length > 0 && (
+          <a href="#/review" className="card mt-4 flex items-center gap-3 p-4" data-testid="review-link">
+            <Pic e="🧠" className="h-12 w-12 shrink-0" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold">{t("مراجعة اليوم", "Today's review")}</span>
+              <span className="block text-sm text-stone-500">{t(`${Math.min(20, dueCards(s).length)} عبارة تعود إليك قبل أن تنساها`, `${Math.min(20, dueCards(s).length)} phrases, back before you forget them`)}</span>
+            </span>
+            <span className="rounded-full bg-brand-600 px-3 py-1 text-sm font-bold text-white">{Math.min(20, dueCards(s).length)}</span>
+          </a>
+        )}
+
         <h2 className="mb-3 mt-7 flex items-center justify-between">
           <span className="text-lg font-bold">{t("البرامج", "Programs")}</span>
-          <span className="text-xs text-stone-500">{t("5 برامج • من الصفر حتى C2", "5 programs • from zero to C2")}</span>
+          <span className="text-xs text-stone-500">{t(`${PROGRAMS.length} برامج • من الصفر حتى الطلاقة`, `${PROGRAMS.length} programs • from zero to fluency`)}</span>
         </h2>
         <div className="flex flex-col gap-4">
           {PROGRAMS.map((p) => (
@@ -399,7 +413,7 @@ export function ProgramHome({ progId, levelId }: { progId: string; levelId?: str
 /* ------------------------------------------------------------------ */
 type Outcome = { key: string; score: number; stars: number; xp: number; pass: boolean; badges: string[]; level?: string; title: string };
 
-const PASS: Record<StepKind | "test", number> = { learn: 0, practice: 0.6, dialogue: 0.5, speak: 0, letters: 0, trace: 0, spell: 0.6, grammar: 0, read: 0, dictation: 0.6, test: 0.8 };
+const PASS: Record<StepKind | "test", number> = { shadow: 0.4, talk: 0, learn: 0, practice: 0.6, dialogue: 0.5, speak: 0, letters: 0, trace: 0, spell: 0.6, grammar: 0, read: 0, dictation: 0.6, test: 0.8 };
 const NO_SCORE: string[] = ["learn", "letters", "grammar", "read"];
 const starsFor = (score: number) => (score >= 0.9 ? 3 : score >= 0.75 ? 2 : 1);
 
@@ -429,10 +443,9 @@ export function LessonPage({ progId, unitId, kind }: { progId: string; unitId: s
   if (!f || !stepsFor(f.unit).includes(kind)) return <NotFound />;
   const close = () => go(`#/p/${f.program.id}`);
   const title = `${t(STEP_META[kind].ar, STEP_META[kind].en)} — ${t(f.unit.titleAr, f.unit.title)}`;
-  const done = (score: number) => setOut(finish(key, kind, score, kind === "speak" ? 15 : 10, title));
+  const done = (score: number) => setOut(finish(key, kind, score, kind === "speak" || kind === "talk" ? 15 : 10, title));
   if (out) return <Result out={out} program={f.program} level={f.level} onRetry={() => (setOut(null), setRun(run + 1))} />;
   const k = `${key}-${run}`;
-  if (kind === "learn") return <Learn key={k} unit={f.unit} onDone={done} onClose={close} />;
   if (kind === "practice") return <Quiz key={k} questions={questions} onDone={done} onClose={close} />;
   if (kind === "dialogue") return <Dialogue key={k} unit={f.unit} level={f.level} onDone={done} onClose={close} />;
   if (kind === "letters") return <Letters key={k} unit={f.unit} onDone={done} onClose={close} />;
@@ -441,6 +454,15 @@ export function LessonPage({ progId, unitId, kind }: { progId: string; unitId: s
   if (kind === "grammar") return <Grammar key={k} unit={f.unit} onDone={done} onClose={close} />;
   if (kind === "read") return <Read key={k} unit={f.unit} onDone={done} onClose={close} />;
   if (kind === "dictation") return <Dictation key={k} items={f.unit.phrases} onDone={done} onClose={close} />;
+  if (kind === "shadow") return <Shadow key={k} unit={f.unit} onDone={done} onClose={close} />;
+  if (kind === "talk") return <TalkRounds key={k} unit={f.unit} onDone={done} onClose={close} />;
+  if (kind === "learn") {
+    const learned = (sc: number) => {
+      if (!f.program.kids) addCards(f.unit.phrases.map((p) => p.en));
+      done(sc);
+    };
+    return <Learn key={k} unit={f.unit} onDone={learned} onClose={close} />;
+  }
   return <Speak key={k} unit={f.unit} onDone={done} onClose={close} />;
 }
 
@@ -813,6 +835,10 @@ export function Profile() {
         </div>
       </div>
       <div className="card mt-4 p-4">
+        <div className="mb-3 font-bold">🎤 {t("طلاقتك في الكلام", "Your speaking fluency")}</div>
+        <FluencyChart talks={s.talks || []} />
+      </div>
+      <div className="card mt-4 p-4">
         <div className="mb-3 font-bold">{t("التقدّم في البرامج", "Progress by program")}</div>
         {PROGRAMS.map((p) => {
           const pp = programProgress(p, s.done);
@@ -1040,6 +1066,7 @@ export function Settings() {
           ▶ {t("جرّب الصوت", "Test the sound")}
         </button>
         <Toggle label={t("إظهار الكتابة الصوتية (IPA) بالنطق الأمريكي", "Show American IPA transcription")} on={s.settings.ipa} set={(v) => set({ ipa: v })} />
+        <Toggle label={t("إخفاء الترجمة العربية (تظهر عند لمسها) — للمتقدمين", "Hide the Arabic translation (tap to show) — for advanced learners")} on={!!s.settings.hideAr} set={(v) => set({ hideAr: v })} />
         <Toggle label={t("تشغيل الجمل تلقائياً", "Play sentences automatically")} on={s.settings.autoplay} set={(v) => set({ autoplay: v })} />
         <Toggle label={t("المؤثرات الصوتية", "Sound effects")} on={s.settings.sounds} set={(v) => set({ sounds: v })} />
       </div>
@@ -1071,6 +1098,7 @@ export function Settings() {
         )}
       </div>
 
+      <CloudCard />
       <div className="card mt-4 space-y-3 p-4">
         <div className="font-bold">💾 {t("النسخ الاحتياطي", "Backup")}</div>
         <p className="text-sm text-stone-500">{t("تقدّمك محفوظ على هذا الجوال فقط. احفظ نسخة في «الملفات» أو أرسلها لنفسك، لتستعيدها إذا غيّرت الجوال.", "Your progress is stored on this phone only. Save a copy to Files or send it to yourself, so you can restore it on a new phone.")}</p>
@@ -1190,7 +1218,7 @@ export function Onboarding() {
           </div>
           <img src="./icon-192.png" alt="" className="mx-auto h-24 w-24 rounded-3xl shadow-lg" />
           <h1 className="mt-5 text-3xl font-bold text-brand-900">{t("طلاقة", "Talaqa")}</h1>
-          <p className="mt-2 text-lg text-stone-600">{t("خمسة برامج لتعلّم الإنجليزية — للصغار والكبار، من الصفر حتى C2", "Five English programs — for kids and adults, from zero to C2")}</p>
+          <p className="mt-2 text-lg text-stone-600">{t("ستة برامج لتعلّم الإنجليزية — للصغار والكبار، من الصفر حتى الطلاقة", "Six English programs — for kids and adults, from zero to fluency")}</p>
           <div className="mt-6 space-y-2.5 text-start">
             {PROGRAMS.map((p) => (
               <div key={p.id} className="flex items-center gap-3 rounded-2xl p-3 text-white shadow-sm" style={{ background: grad(p) }}>
@@ -1213,6 +1241,9 @@ export function Onboarding() {
           <button type="button" className="btn-primary mt-6 w-full" onClick={() => setStep(1)}>
             {t("لنبدأ ←", "Let's go →")}
           </button>
+          <div className="mt-3">
+            <GoogleButton label={t("الدخول بجيميل (يعيد تقدّمك ويحفظه تلقائياً)", "Continue with Google (keeps your progress safe)")} />
+          </div>
         </div>
       )}
       {step === 1 && (
