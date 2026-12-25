@@ -17,6 +17,10 @@ export default function TxForm({ action, cats, wallets, today, init = {}, back, 
 }) {
   const [type, setType] = useState(init.type ?? "expense");
   const [wallet, setWallet] = useState<number | undefined>(init.wallet_id ?? wallets[0]?.id);
+  // the currency is chosen first; the wallets of that currency follow (a missing one is made on saving)
+  const [cur, setCur] = useState(curOk(wallets.find((w) => w.id === (init.wallet_id ?? wallets[0]?.id))?.currency));
+  const curWallets = wallets.filter((w) => curOk(w.currency) === cur);
+  const pickCur = (c: string) => { setCur(c); setWallet(wallets.find((w) => curOk(w.currency) === c)?.id); };
   const [to, setTo] = useState<number | undefined>(init.to_wallet_id ?? wallets.find((w) => w.id !== (init.wallet_id ?? wallets[0]?.id))?.id);
   const [cat, setCat] = useState<number | null>(init.category_id ?? null);
   const [more, setMore] = useState(!!init.note || (!!init.date && init.date !== today));
@@ -28,17 +32,28 @@ export default function TxForm({ action, cats, wallets, today, init = {}, back, 
     <form action={action} className="space-y-4" data-testid="tx-form">
       <input type="hidden" name="type" value={type} />
       <input type="hidden" name="wallet_id" value={wallet ?? ""} />
+      {type !== "transfer" && !wallet && <input type="hidden" name="new_currency" value={cur} />}
       {type === "transfer" ? <input type="hidden" name="to_wallet_id" value={to ?? ""} /> : <input type="hidden" name="category_id" value={cat ?? ""} />}
       {back && <input type="hidden" name="back" value={back} />}
       {init.bill_id && <input type="hidden" name="bill_id" value={init.bill_id} />}
       <div className="grid grid-cols-3 gap-1 rounded-xl bg-stone-100 p-1">
         {TYPES.map(([k, l, c]) => (
-          <button key={k} type="button" data-testid={`type-${k}`} onClick={() => { setType(k); setCat(null); }} className={`rounded-lg px-2 py-2.5 text-sm font-bold transition ${type === k ? `${c} text-white shadow` : "text-stone-600 hover:bg-white"}`}>{l}</button>
+          <button key={k} type="button" data-testid={`type-${k}`} onClick={() => { setType(k); setCat(null); if (k === "transfer" && !wallet) setWallet(wallets[0]?.id); }} className={`rounded-lg px-2 py-2.5 text-sm font-bold transition ${type === k ? `${c} text-white shadow` : "text-stone-600 hover:bg-white"}`}>{l}</button>
         ))}
       </div>
+      {type !== "transfer" && (
+        <div className="flex gap-2" data-testid="currency">
+          {Object.entries(CURRENCIES).map(([k, c]) => (
+            <button key={k} type="button" onClick={() => pickCur(k)} data-testid={`cur-${k}`}
+              className={`flex-1 rounded-xl border px-2 py-2 text-sm font-bold transition ${cur === k ? "border-brand-600 bg-brand-50 text-brand-900" : "border-stone-200 bg-white text-stone-500"}`}>
+              {c.symbol} <span className="font-normal">{c.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="relative">
         <input name="amount" defaultValue={init.amount ?? ""} inputMode="decimal" required placeholder="0" className="input py-4 text-center text-4xl font-extrabold" data-testid="amount" />
-        <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-lg text-stone-400">{sym(W)}</span>
+        <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-lg text-stone-400">{type === "transfer" ? sym(W) : CURRENCIES[cur].symbol}</span>
       </div>
 
       {type !== "transfer" && (
@@ -59,11 +74,16 @@ export default function TxForm({ action, cats, wallets, today, init = {}, back, 
         </div>
       )}
 
-      {wallets.length > 1 || type === "transfer" ? (
+      {type !== "transfer" && curWallets.length <= 1 && (
+        <p className="text-sm text-stone-500" data-testid="wallet-note">
+          {curWallets.length ? <>{type === "income" ? "تدخل إلى" : "تُدفع من"}: <b>{curWallets[0].name}</b></> : <>لا توجد محفظة بـ«{CURRENCIES[cur].label}»، ستُنشأ محفظة «{CURRENCIES[cur].label} نقداً» عند الحفظ.</>}
+        </p>
+      )}
+      {(type !== "transfer" && curWallets.length > 1) || type === "transfer" ? (
         <div>
           <p className="label">{type === "transfer" ? "من" : type === "income" ? "دخلت إلى" : "دفعت من"}</p>
           <div className="flex flex-wrap gap-2">
-            {wallets.map((w) => (
+            {(type === "transfer" ? wallets : curWallets).map((w) => (
               <button key={w.id} type="button" onClick={() => setWallet(w.id)} className={chip(wallet === w.id)} data-testid="wallet-chip">
                 {w.name} <span className="text-xs font-normal text-stone-400">{fmt(w.balance)} {sym(w)}</span>
               </button>

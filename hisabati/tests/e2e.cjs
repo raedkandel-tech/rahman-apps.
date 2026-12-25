@@ -101,7 +101,8 @@ async function main() {
     await p.click('[data-testid="btn-income"]');
     await p.fill('[data-testid="amount"]', "50");
     await p.locator('[data-testid="cat-tile"]', { hasText: "الراتب" }).click();
-    await p.locator('[data-testid="wallet-chip"]', { hasText: "دولار نقداً" }).click();
+    await p.click('[data-testid="cur-USD"]');
+    check("choosing the dollar sends it to the dollar wallet", (await p.textContent('[data-testid="wallet-note"]')).includes("دولار نقداً"));
     await p.click('[data-testid="tx-form"] button[type="submit"]');
     await p.waitForSelector('[data-testid="balance-card"]');
     check("income in dollars", (await total("USD")).includes("250"), await total("USD"));
@@ -145,7 +146,7 @@ async function main() {
     // gold: buy 3 grams with 300$ (needs dollars first)
     await go("/add/?type=income", '[data-testid="amount"]');
     await p.fill('[data-testid="amount"]', "400");
-    await p.locator('[data-testid="wallet-chip"]', { hasText: "دولار نقداً" }).click();
+    await p.click('[data-testid="cur-USD"]');
     await p.click('[data-testid="tx-form"] button[type="submit"]');
     await p.waitForSelector('[data-testid="balance-card"]');
     await go("/add/?type=transfer", '[data-testid="amount"]');

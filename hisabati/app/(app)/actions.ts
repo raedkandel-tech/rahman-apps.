@@ -1,7 +1,7 @@
 import { redirect } from "@/lib/nav";
 import { requireUser } from "@/lib/auth";
 import { get, run } from "@/lib/db";
-import { num, optInt, optStr, str, today } from "@/lib/utils";
+import { CURRENCIES, num, optInt, optStr, str, today } from "@/lib/utils";
 
 function safeBack(fd: FormData, def: string) {
   const b = str(fd, "back");
@@ -12,7 +12,16 @@ const withMsg = (url: string, k: "ok" | "err", m: string) => `${url}${url.includ
 function readTx(fd: FormData) {
   const type = str(fd, "type");
   const amount = num(fd, "amount");
-  const wallet = optInt(fd, "wallet_id");
+  let wallet = optInt(fd, "wallet_id");
+  // a currency with no wallet yet: its cash wallet is made now (income and expense only)
+  const nc = str(fd, "new_currency");
+  if (!wallet && (type === "income" || type === "expense") && CURRENCIES[nc] && amount > 0) {
+    wallet = get<{ id: number }>("SELECT id FROM wallets WHERE currency = ? AND active = 1 ORDER BY sort LIMIT 1", nc)?.id ?? null;
+    if (!wallet) {
+      run("INSERT INTO wallets (name, kind, currency, opening_balance, sort) VALUES (?, 'cash', ?, 0, (SELECT COALESCE(MAX(sort),0)+1 FROM wallets))", `${CURRENCIES[nc].label} نقداً`, nc);
+      wallet = get<{ id: number }>("SELECT MAX(id) AS id FROM wallets")!.id;
+    }
+  }
   const to = optInt(fd, "to_wallet_id");
   const cat = optInt(fd, "category_id");
   if (!["income", "expense", "transfer"].includes(type)) return { error: "نوع غير صالح" };
