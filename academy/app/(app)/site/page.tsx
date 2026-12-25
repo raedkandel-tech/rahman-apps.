@@ -119,25 +119,32 @@ export default function SitePage() {
           </Section>
 
           <Section title="الأسعار">
-            <p className="px-5 pt-4 text-sm text-stone-500">يرى كل زائر جدولاً واحداً حسب مكانه: من في سوريا يرى أسعار سوريا فقط، ومن خارجها يرى أسعار الخارج فقط.</p>
+            <p className="px-5 pt-4 text-sm text-stone-500">الأسعار الآن واحدة للجميع. إن جعلت أسعار «خارج سوريا» مختلفة، يرى كل زائر جدولاً واحداً حسب مكانه.</p>
             <div className="grid gap-6 p-5 lg:grid-cols-2">
-              {(["world", "syria", "worldAdv", "syriaAdv"] as PriceKey[]).map((key) => {
+              {(["syria", "world"] as PriceKey[]).map((key) => {
                 const list = site.prices[key];
                 const put = (l: typeof list) => set({ prices: { ...site.prices, [key]: l } });
                 return (
                   <div key={key} className="space-y-2 rounded-xl border border-stone-200 p-4" data-testid={`prices-${key}`}>
-                    <p className="font-bold text-brand-900">{PRICE_LABELS[key]}</p>
+                    <p className="font-bold text-brand-900">{PRICE_LABELS[key]}: القراءة والإتقان والحفظ</p>
                     {list.map((p, i) => (
                       <div key={i} className="flex flex-wrap items-end gap-2">
                         <Field label="حصص في الشهر"><input type="number" min={1} max={60} className="input w-24" value={p.lessons} required
                           onChange={(e) => put(list.map((x, j) => (j === i ? { ...x, lessons: +e.target.value } : x)))} /></Field>
                         <Field label="السعر $"><input type="number" min={0} step="0.5" className="input w-24" value={p.usd} required data-testid="plan-usd"
                           onChange={(e) => put(list.map((x, j) => (j === i ? { ...x, usd: +e.target.value } : x)))} /></Field>
+                        <span className="pb-2 text-xs text-stone-500">الإجازة {p.usd + site.extra.ijaza}$ · القراءات {p.usd + site.extra.qiraat}$</span>
                         <button type="button" className="btn-ghost btn-sm text-red-600" disabled={list.length < 2} onClick={() => put(list.filter((_, j) => j !== i))}>حذف</button>
                       </div>))}
                     <button type="button" className="btn-ghost btn-sm" onClick={() => put([...list, { lessons: 20, usd: list[list.length - 1]?.usd ?? 0 }])}>+ خطة</button>
                   </div>);
               })}
+            </div>
+            <div className="flex flex-wrap gap-4 px-5 pb-5">
+              <Field label="زيادة الإجازة على كل خطة $"><input type="number" min={0} step="0.5" className="input w-28" value={site.extra.ijaza} data-testid="extra-ijaza"
+                onChange={(e) => set({ extra: { ...site.extra, ijaza: +e.target.value } })} /></Field>
+              <Field label="زيادة القراءات العشر على كل خطة $"><input type="number" min={0} step="0.5" className="input w-28" value={site.extra.qiraat} data-testid="extra-qiraat"
+                onChange={(e) => set({ extra: { ...site.extra, qiraat: +e.target.value } })} /></Field>
             </div>
           </Section>
 

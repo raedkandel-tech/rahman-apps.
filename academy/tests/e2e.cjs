@@ -394,7 +394,7 @@ async function main() {
     await a.locator('[data-testid="plan-usd"]').first().fill("25");
     await a.click('[data-testid="site-save"]');
     await a.waitForFunction(() => document.body.innerText.includes("تم الحفظ"), null, { timeout: 15000 });
-    check("the website's prices are changed from the academy", mock.site.config?.prices?.world?.[0]?.usd === 25 && mock.site.config?.prices?.syriaAdv?.[2]?.usd === 30);
+    check("the website's prices are changed from the academy", mock.site.config?.prices?.syria?.[0]?.usd === 25 && mock.site.config?.prices?.world?.[2]?.usd === 40 && mock.site.config?.extra?.qiraat === 10);
 
     const errs = [...a.errors, ...b.errors, ...t.errors, ...p.errors, ...c.errors, ...d.errors, ...e.errors, ...g.errors];
     check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));

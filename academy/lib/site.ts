@@ -2,16 +2,15 @@
 import { cloud } from "./cloud";
 
 export type Plan = { lessons: number; usd: number };
-export type PriceKey = "syria" | "world" | "syriaAdv" | "worldAdv";
-export const PRICE_LABELS: Record<PriceKey, string> = {
-  world: "خارج سوريا: القراءة والإتقان والحفظ", syria: "داخل سوريا: القراءة والإتقان والحفظ",
-  worldAdv: "خارج سوريا: الإجازة والقراءات العشر", syriaAdv: "داخل سوريا: الإجازة والقراءات العشر",
-};
+export type PriceKey = "syria" | "world";
+export const PRICE_LABELS: Record<PriceKey, string> = { syria: "داخل سوريا", world: "خارج سوريا" };
 export type ProgramText = { show: boolean; ar: string; en: string; dAr: string; dEn: string };
 export type SiteSettings = {
   whatsapp: string;
   /** by the student's place of residence; *Adv = the ijazah and the ten qira'at */
   prices: Record<PriceKey, Plan[]>;
+  /** dollars added to every plan for these programs */
+  extra: { ijaza: number; qiraat: number };
   programs: Record<string, ProgramText>;
   notice: { ar: string; en: string };
 };
@@ -21,11 +20,10 @@ export const PROGRAM_IDS = ["rashidi", "itqan", "hifz", "ijaza", "qiraat"] as co
 export const DEFAULT_SITE: SiteSettings = {
   whatsapp: "963930065181",
   prices: {
-    syria: [{ lessons: 8, usd: 10 }, { lessons: 12, usd: 15 }, { lessons: 16, usd: 20 }],
-    world: [{ lessons: 8, usd: 25 }, { lessons: 12, usd: 35 }, { lessons: 16, usd: 45 }],
-    syriaAdv: [{ lessons: 8, usd: 15 }, { lessons: 12, usd: 22 }, { lessons: 16, usd: 30 }],
-    worldAdv: [{ lessons: 8, usd: 35 }, { lessons: 12, usd: 50 }, { lessons: 16, usd: 65 }],
+    syria: [{ lessons: 8, usd: 20 }, { lessons: 12, usd: 30 }, { lessons: 16, usd: 40 }],
+    world: [{ lessons: 8, usd: 20 }, { lessons: 12, usd: 30 }, { lessons: 16, usd: 40 }],
   },
+  extra: { ijaza: 5, qiraat: 10 },
   programs: {
     rashidi: { show: true, ar: "القراءة العربية السليمة", en: "Correct Arabic Reading", dAr: "تأسيس القراءة من الحروف ومخارجها وحركاتها، حتى يقرأ الطالب المصحف وحده قراءة صحيحة.", dEn: "Building reading from the letters, their sounds and vowels, until the student reads the Mushaf correctly on their own." },
     itqan: { show: true, ar: "الضبط والإتقان", en: "Precision & Mastery", dAr: "تصحيح التلاوة وضبطها بأحكام التجويد تطبيقاً عملياً، حتى تقرأ كما أُنزل.", dEn: "Correcting and refining recitation with the rules of tajweed in practice, so you recite as it was revealed." },
@@ -47,6 +45,7 @@ export function mergeSite(stored: Partial<SiteSettings> | null | undefined): Sit
       const l = s.prices?.[k];
       return [k, Array.isArray(l) && l.length ? l : DEFAULT_SITE.prices[k]];
     })) as Record<PriceKey, Plan[]>,
+    extra: { ...DEFAULT_SITE.extra, ...(s.extra ?? {}) },
     programs,
     notice: { ...DEFAULT_SITE.notice, ...(s.notice ?? {}) },
   };
