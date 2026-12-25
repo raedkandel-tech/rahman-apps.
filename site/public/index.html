@@ -98,6 +98,7 @@ section{padding:76px 0}
 .price h3{margin:0;color:var(--g8);font-size:18px}
 .price .amt{font-size:34px;font-weight:700;color:var(--g7);margin:10px 0 0;line-height:1.2}
 .price .per{color:var(--muted);font-size:14px;margin-bottom:12px}
+.price.mid{border:2px solid var(--gold);box-shadow:0 14px 34px rgba(212,171,69,.2)}
 .price .ask{font-size:18px;font-weight:700;color:var(--g7);margin:14px 0}
 .price ul{list-style:none;padding:0;margin:0 0 16px;font-size:14px;color:var(--muted);flex:1}
 .price li{padding:4px 0;border-bottom:1px dashed var(--line)}
@@ -233,11 +234,11 @@ footer a{color:var(--gold2);text-decoration:none}
     <div class="head reveal">
       <div class="k"><span lang="ar">الأسعار</span><span lang="en">Prices</span></div>
       <h2 lang="ar">رسوم شهرية واضحة</h2><h2 lang="en">Clear monthly fees</h2>
-      <p lang="ar">بالدولار الأمريكي، وتُدفع شهرياً.</p><p lang="en">In US dollars, paid monthly.</p>
+      <p lang="ar">السعر نفسه لكل البرامج، ويتغيّر بعدد الحصص في الشهر فقط. بالدولار الأمريكي.</p><p lang="en">The same price for every program; it depends only on the number of lessons a month. In US dollars.</p>
     </div>
     <div class="grid g3" id="price-list"></div>
-    <p class="note" lang="ar">لخصم الإخوة، أو لخطة تناسب ظرفك، تواصل معنا على واتساب.</p>
-    <p class="note" lang="en">For sibling discounts, or a plan that suits your situation, message us on WhatsApp.</p>
+    <p class="note" lang="ar">لأي سؤال عن الأسعار أو طريقة الدفع، تواصل معنا على واتساب.</p>
+    <p class="note" lang="en">For any question about prices or payment, message us on WhatsApp.</p>
   </div>
 </section>
 
@@ -268,6 +269,7 @@ footer a{color:var(--gold2);text-decoration:none}
           <div class="f"><label for="country"><span lang="ar">البلد *</span><span lang="en">Country *</span></label><input id="country" autocomplete="country-name" required maxlength="40"></div>
         </div>
         <div class="f"><label for="program"><span lang="ar">البرنامج *</span><span lang="en">Program *</span></label><select id="program" required></select></div>
+        <div class="f"><label for="plan"><span lang="ar">عدد الحصص في الشهر</span><span lang="en">Lessons per month</span></label><select id="plan"></select></div>
         <div class="f"><label for="time"><span lang="ar">الوقت المناسب للحلقة</span><span lang="en">Preferred lesson time</span></label>
           <select id="time"><option value="" data-ar="أي وقت" data-en="Any time"></option><option data-ar="صباحاً" data-en="Morning"></option><option data-ar="بعد الظهر" data-en="Afternoon"></option><option data-ar="مساءً" data-en="Evening"></option></select></div>
         <div class="f"><label for="notes"><span lang="ar">ملاحظات (اختياري)</span><span lang="en">Notes (optional)</span></label><textarea id="notes" rows="3" maxlength="400"></textarea></div>
@@ -309,15 +311,13 @@ footer a{color:var(--gold2);text-decoration:none}
 
 <script>
 /* ================= عدّل هنا: رقم واتساب والأسعار =================
-   السعر بالدولار شهرياً. اتركه null ليظهر «تواصل معنا للسعر».        */
+   الأسعار واحدة لكل البرامج: عدد الحصص في الشهر، والسعر بالدولار.   */
 const WHATSAPP = "963930065181";
-const PRICES = {
-  rashidi: null,
-  itqan: null,
-  hifz: null,
-  ijaza: null,
-  qiraat: null,
-};
+const PLANS = [
+  { lessons: 8, usd: 20 },
+  { lessons: 12, usd: 30 },
+  { lessons: 16, usd: 40 },
+];
 /* ================================================================== */
 
 const PROGRAMS = [
@@ -363,14 +363,15 @@ $("#progs").innerHTML = PROGRAMS.map((p, i) => `
     <a class="btn ${p.star ? "btn-gold" : "btn-green"} go" href="#register" data-pick="${p.id}">${both("سجّل في البرنامج", "Join this program")}</a>
   </article>`).join("");
 
-$("#price-list").innerHTML = PROGRAMS.map((p) => {
-  const v = PRICES[p.id];
-  const amount = v == null
-    ? `<div class="ask">${both("تواصل معنا للسعر", "Ask us for the price")}</div>`
-    : `<div class="amt">$${esc(v)}</div><div class="per">${both("شهرياً", "per month")}</div>`;
-  return `<div class="card price reveal">${both(p.ar, p.en, "h3")}${amount}
-    <ul lang="ar">${p.lAr.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><ul lang="en">${p.lEn.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
-    <a class="btn btn-green" href="#register" data-pick="${p.id}">${both("سجّل الآن", "Register")}</a></div>`;
+const WEEK_AR = { 2: "حصتان في الأسبوع", 3: "3 حصص في الأسبوع", 4: "4 حصص في الأسبوع" };
+const planAr = (x) => `${x.lessons} ${x.lessons <= 10 ? "حصص" : "حصة"} شهرياً`, planEn = (x) => `${x.lessons} lessons a month`;
+$("#price-list").innerHTML = PLANS.map((x, i) => {
+  const w = x.lessons / 4, per = +(x.usd / x.lessons).toFixed(2);
+  return `<div class="card price reveal${i === 1 ? " mid" : ""}">${both(planAr(x), planEn(x), "h3")}
+    <div class="amt">$${esc(x.usd)}</div><div class="per">${both("شهرياً", "per month")}</div>
+    <ul lang="ar"><li>${esc(WEEK_AR[w] || w + " حصص في الأسبوع")}</li><li>${per}$ للحصة الواحدة</li><li>لكل البرامج الخمسة</li></ul>
+    <ul lang="en"><li>${w} lessons a week</li><li>$${per} per lesson</li><li>Any of the five programs</li></ul>
+    <a class="btn ${i === 1 ? "btn-gold" : "btn-green"}" href="#register" data-plan="${x.lessons}">${both("اختر هذه الخطة", "Choose this plan")}</a></div>`;
 }).join("");
 
 function fillSelects() {
@@ -378,6 +379,9 @@ function fillSelects() {
   const prog = $("#program"), keep = prog.value;
   prog.innerHTML = `<option value="">${en ? "Choose a program" : "اختر البرنامج"}</option>` + PROGRAMS.map((p) => `<option value="${p.id}">${esc(en ? p.en : p.ar)}</option>`).join("");
   prog.value = keep;
+  const plan = $("#plan"), keepPlan = plan.value;
+  plan.innerHTML = `<option value="">${en ? "Not sure yet" : "لم أحدد بعد"}</option>` + PLANS.map((x) => `<option value="${x.lessons}">${esc(en ? planEn(x) + " — $" + x.usd : planAr(x) + " — " + x.usd + "$")}</option>`).join("");
+  plan.value = keepPlan;
   document.querySelectorAll("option[data-ar]").forEach((o) => (o.textContent = en ? o.dataset.en : o.dataset.ar));
   $("#gender").options[0].textContent = en ? "Choose" : "اختر";
 }
@@ -397,6 +401,8 @@ setLang(first);
 document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-pick]");
   if (a) $("#program").value = a.dataset.pick;
+  const b = e.target.closest("[data-plan]");
+  if (b) $("#plan").value = b.dataset.plan;
 });
 
 $("#wa-num").textContent = "+" + WHATSAPP;
@@ -419,8 +425,8 @@ $("#form").addEventListener("submit", (e) => {
   const p = PROGRAMS.find((x) => x.id === v("program"));
   const sel = (id) => $("#" + id).selectedOptions[0]?.textContent || "";
   const lines = en
-    ? ["Assalamu alaikum, I'd like to register at Al-Rahman Quran Academy:", `Student: ${v("name")}`, `Age: ${v("age")}`, `Student is: ${sel("gender")}`, `Country: ${v("country")}`, `Program: ${p.en}`, `Preferred time: ${sel("time")}`]
-    : ["السلام عليكم، أرغب بالتسجيل في أكاديمية الرحمن القرآنية:", `اسم الطالب: ${v("name")}`, `العمر: ${v("age")}`, `الجنس: ${sel("gender")}`, `البلد: ${v("country")}`, `البرنامج: ${p.ar}`, `الوقت المناسب: ${sel("time")}`];
+    ? ["Assalamu alaikum, I'd like to register at Al-Rahman Quran Academy:", `Student: ${v("name")}`, `Age: ${v("age")}`, `Student is: ${sel("gender")}`, `Country: ${v("country")}`, `Program: ${p.en}`, `Plan: ${sel("plan")}`, `Preferred time: ${sel("time")}`]
+    : ["السلام عليكم، أرغب بالتسجيل في أكاديمية الرحمن القرآنية:", `اسم الطالب: ${v("name")}`, `العمر: ${v("age")}`, `الجنس: ${sel("gender")}`, `البلد: ${v("country")}`, `البرنامج: ${p.ar}`, `الخطة: ${sel("plan")}`, `الوقت المناسب: ${sel("time")}`];
   if (v("notes")) lines.push((en ? "Notes: " : "ملاحظات: ") + v("notes"));
   window.open(waUrl(lines.join("\n")), "_blank", "noopener");
 });
