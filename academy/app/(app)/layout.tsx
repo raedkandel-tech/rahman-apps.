@@ -20,6 +20,7 @@ const NAV: (NavItem & { perm: string })[] = [
   { href: "/payroll", label: "رواتب المعلمين", icon: "payroll", group: "المالية", perm: "finance" },
   { href: "/finance", label: "التقارير المالية", icon: "chart", group: "المالية", perm: "finance" },
   { href: "/messages", label: "رسائل واتساب", icon: "whatsapp", group: "التواصل", perm: "messages" },
+  { href: "/site", label: "الموقع وطلبات التسجيل", icon: "home", group: "التواصل", perm: "users" },
   { href: "/centers", label: "التقرير المجمّع", icon: "chart", group: "النظام", perm: "users" },
   { href: "/accounts", label: "حسابات المدرسة", icon: "users", group: "النظام", perm: "users" },
   { href: "/log", label: "سجل العمليات", icon: "report", group: "النظام", perm: "users" },

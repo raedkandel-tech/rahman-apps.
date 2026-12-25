@@ -362,6 +362,21 @@ async function main() {
     await g.waitForSelector('[data-testid="center-current"]', { timeout: 30000 });
     check("an administrator of the girls' section gets only that section", (await g.textContent('[data-testid="center-current"]')).includes("إناث") && (await g.$$('[data-testid="center-option"]')).length === 0);
 
+    // the public website: its registration requests and settings (supabase/013_site.sql)
+    mock.site.reqs.push({ id: 1, created_at: new Date().toISOString(), name: "طالب من الموقع", age: 10, gender: "m", phone: "905551112233", country: "تركيا", program: "hifz", plan: 12, pref_time: "مساءً", pay_method: "paypal", notes: null, lang: "ar", status: "new", staff_note: null });
+    await a.goto(B + "/site/");
+    await a.waitForSelector('[data-testid="requests"]', { timeout: 20000 });
+    body = await text(a);
+    check("the website's registration requests are listed in the academy", body.includes("طالب من الموقع") && body.includes("الحفظ الغيبي") && body.includes("PayPal"));
+    await a.selectOption('[data-testid="req-status"]', "contacted");
+    await a.waitForFunction(() => document.body.innerText.includes("تم تحديث الحالة"), null, { timeout: 15000 });
+    check("a request's state is saved", mock.site.reqs[0].status === "contacted");
+    await a.click('[data-testid="tab-settings"]');
+    await a.locator('[data-testid="plan-usd"]').first().fill("25");
+    await a.click('[data-testid="site-save"]');
+    await a.waitForFunction(() => document.body.innerText.includes("تم الحفظ"), null, { timeout: 15000 });
+    check("the website's prices are changed from the academy", mock.site.config?.plans?.[0]?.usd === 25 && mock.site.config?.shamcash?.account === "1760259286050109");
+
     const errs = [...a.errors, ...b.errors, ...t.errors, ...p.errors, ...c.errors, ...d.errors, ...e.errors, ...g.errors];
     check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
   } catch (e) {
