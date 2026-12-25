@@ -64,6 +64,25 @@ async function main() {
     await a.waitForURL(/invoices\/view/);
     check("invoice follows the student's currency", (await a.textContent("article")).includes("ل.س 150,000"));
 
+    // a payment recorded in the wrong currency is corrected afterwards
+    await a.goto(B + `/payments/?new=1&student=${sid}`);
+    await a.selectOption('select[name="invoice_id"]', "");
+    await a.selectOption('select[name="student_id"]', sid);
+    await a.fill('input[name="amount"]', "50");
+    await a.selectOption('select[name="currency"]', "USD");
+    await a.click("text=حفظ وإصدار سند قبض");
+    await a.waitForURL(/payments\/view/);
+    await a.click('[data-testid="pay-edit"]');
+    await a.waitForSelector('[data-testid="pay-edit-form"]');
+    const pf = a.locator('[data-testid="pay-edit-form"]');
+    await pf.locator('input[name="receipt_no"]').fill("R-EDIT-1");
+    await pf.locator('input[name="amount"]').fill("75000");
+    await pf.locator('select[name="currency"]').selectOption("SYP");
+    await pf.locator("button[type=submit]").click();
+    await a.waitForFunction(() => document.body.innerText.includes("تم حفظ التعديل"), null, { timeout: 15000 });
+    const art = await a.textContent("article");
+    check("a payment's number, amount and currency can be edited", art.includes("ل.س 75,000") && art.includes("R-EDIT-1"), art.slice(0, 160));
+
     /* ---------- structured report, suggestion, progress ---------- */
     await a.goto(B + `/reports/?new=1&student=${sid}`);
     await a.selectOption('[data-testid="mem-sura"]', "2");
@@ -363,11 +382,11 @@ async function main() {
     check("an administrator of the girls' section gets only that section", (await g.textContent('[data-testid="center-current"]')).includes("إناث") && (await g.$$('[data-testid="center-option"]')).length === 0);
 
     // the public website: its registration requests and settings (supabase/013_site.sql)
-    mock.site.reqs.push({ id: 1, created_at: new Date().toISOString(), name: "طالب من الموقع", age: 10, gender: "m", phone: "905551112233", country: "تركيا", program: "hifz", plan: 12, pref_time: "مساءً", pay_method: "paypal", notes: null, lang: "ar", status: "new", staff_note: null });
+    mock.site.reqs.push({ id: 1, created_at: new Date().toISOString(), name: "طالب من الموقع", age: 10, gender: "m", phone: "905551112233", country: "تركيا", program: "hifz", plan: 12, pref_time: "مساءً", pay_method: null, email: "student@gmail.com", notes: null, lang: "ar", status: "new", staff_note: null });
     await a.goto(B + "/site/");
     await a.waitForSelector('[data-testid="requests"]', { timeout: 20000 });
     body = await text(a);
-    check("the website's registration requests are listed in the academy", body.includes("طالب من الموقع") && body.includes("الحفظ الغيبي") && body.includes("PayPal") && body.includes("خارج سوريا"));
+    check("the website's registration requests are listed in the academy", body.includes("طالب من الموقع") && body.includes("الحفظ الغيبي") && body.includes("student@gmail.com") && body.includes("خارج سوريا"));
     await a.selectOption('[data-testid="req-status"]', "contacted");
     await a.waitForFunction(() => document.body.innerText.includes("تم تحديث الحالة"), null, { timeout: 15000 });
     check("a request's state is saved", mock.site.reqs[0].status === "contacted");
@@ -375,7 +394,7 @@ async function main() {
     await a.locator('[data-testid="plan-usd"]').first().fill("25");
     await a.click('[data-testid="site-save"]');
     await a.waitForFunction(() => document.body.innerText.includes("تم الحفظ"), null, { timeout: 15000 });
-    check("the website's prices are changed from the academy", mock.site.config?.prices?.world?.[0]?.usd === 25 && mock.site.config?.prices?.syriaAdv?.[2]?.usd === 30 && mock.site.config?.shamcash?.account === "1760259286050109");
+    check("the website's prices are changed from the academy", mock.site.config?.prices?.world?.[0]?.usd === 25 && mock.site.config?.prices?.syriaAdv?.[2]?.usd === 30);
 
     const errs = [...a.errors, ...b.errors, ...t.errors, ...p.errors, ...c.errors, ...d.errors, ...e.errors, ...g.errors];
     check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));

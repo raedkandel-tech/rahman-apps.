@@ -106,16 +106,7 @@ section{padding:76px 0}
 .price ul{list-style:none;padding:0;margin:0 0 16px;font-size:14px;color:var(--muted);flex:1}
 .price li{padding:4px 0;border-bottom:1px dashed var(--line)}
 .notice{background:var(--gold);color:var(--g9);text-align:center;font-weight:700;padding:10px 16px;font-size:15px}
-.pay .card{display:flex;flex-direction:column;gap:10px}
-.pay h3{margin:0;color:var(--g8);font-size:19px}
-.pay .where{font-size:13px;font-weight:700;color:var(--gold)}
-.acct{display:flex;align-items:center;gap:8px;background:var(--paper);border:1px dashed #cfc6b0;border-radius:12px;padding:10px 12px}
-.acct code{flex:1;font-size:18px;font-weight:700;color:var(--g8);letter-spacing:.04em;word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace}
-.acct button{border:0;background:var(--g8);color:#fff;border-radius:9px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
-.pay ol{margin:0;padding-inline-start:20px;color:var(--muted);font-size:14px}
-.pay .row2{display:flex;gap:8px;flex-wrap:wrap}
-.pay .row2 select{flex:1;min-width:150px}
-.pp{background:#ffc439;color:#111}.pp:hover{background:#f2b52a}
+.privacy{font-size:13px;color:var(--muted);margin:12px 0 0;text-align:center}
 .done{background:#ecfdf3;color:#166534;border-radius:12px;padding:12px 14px;font-size:15px;margin-top:12px;display:none}
 .note{text-align:center;color:var(--muted);font-size:14px;margin-top:18px}
 /* register */
@@ -169,7 +160,6 @@ footer a{color:var(--gold2);text-decoration:none}
       <a href="#programs"><span lang="ar">البرامج</span><span lang="en">Programs</span></a>
       <a href="#why"><span lang="ar">لماذا نحن</span><span lang="en">Why us</span></a>
       <a href="#prices"><span lang="ar">الأسعار</span><span lang="en">Prices</span></a>
-      <a href="#payment"><span lang="ar">الدفع</span><span lang="en">Payment</span></a>
       <a href="#faq"><span lang="ar">أسئلة شائعة</span><span lang="en">FAQ</span></a>
       <a href="#register"><span lang="ar">التسجيل</span><span lang="en">Register</span></a>
     </nav>
@@ -193,7 +183,7 @@ footer a{color:var(--gold2);text-decoration:none}
         <a class="btn btn-line" href="#programs"><span lang="ar">تعرّف على البرامج</span><span lang="en">See the programs</span></a>
       </div>
       <div class="facts">
-        <span lang="ar">حلقات مباشرة أونلاين</span><span lang="en">Live online lessons</span>
+        <span lang="ar">حصة فردية 20 دقيقة: الطالب والمعلم وحدهما</span><span lang="en">20-minute one-to-one lessons</span>
         <span lang="ar">معلمات للأخوات والبنات</span><span lang="en">Female teachers for women &amp; girls</span>
         <span lang="ar">تقرير شهري لولي الأمر</span><span lang="en">Monthly report for parents</span>
       </div>
@@ -251,7 +241,7 @@ footer a{color:var(--gold2);text-decoration:none}
     <div class="head reveal">
       <div class="k"><span lang="ar">الأسعار</span><span lang="en">Prices</span></div>
       <h2 lang="ar">رسوم شهرية واضحة</h2><h2 lang="en">Clear monthly fees</h2>
-      <p lang="ar">بالدولار الأمريكي، حسب عدد الحصص في الشهر.</p><p lang="en">In US dollars, by the number of lessons a month.</p>
+      <p lang="ar">كل حصة 20 دقيقة، فردية: الطالب والمعلم وحدهما. الأسعار بالدولار الأمريكي حسب عدد الحصص في الشهر.</p><p lang="en">Every lesson is 20 minutes, one-to-one with the teacher. Prices in US dollars by lessons a month.</p>
     </div>
     <div class="grid g3" id="price-list"></div>
     <h3 class="adv-h"><span lang="ar">الإجازة بالسند المتصل والقراءات العشر</span><span lang="en">Ijazah and the Ten Qira'at</span></h3>
@@ -259,17 +249,6 @@ footer a{color:var(--gold2);text-decoration:none}
     <p class="note" id="region-note"></p>
     <p class="note" lang="ar">لأي سؤال عن الأسعار أو طريقة الدفع، تواصل معنا على واتساب.</p>
     <p class="note" lang="en">For any question about prices or payment, message us on WhatsApp.</p>
-  </div>
-</section>
-
-<section id="payment">
-  <div class="wrap">
-    <div class="head reveal">
-      <div class="k"><span lang="ar">طرق الدفع</span><span lang="en">How to pay</span></div>
-      <h2 lang="ar">ادفع من داخل سوريا أو من خارجها</h2><h2 lang="en">Pay from inside or outside Syria</h2>
-      <p lang="ar">بعد الدفع أرسل لنا صورة الإيصال على واتساب ليُثبَّت اشتراكك.</p><p lang="en">After paying, send us the receipt on WhatsApp to confirm your place.</p>
-    </div>
-    <div class="grid g3 pay" id="pay-list"></div>
   </div>
 </section>
 
@@ -291,12 +270,12 @@ footer a{color:var(--gold2);text-decoration:none}
       <form class="card reveal" id="form" novalidate data-testid="register-form">
         <div class="err" id="err"></div>
         <div class="two">
-          <div class="f"><label for="name"><span lang="ar">اسم الطالب *</span><span lang="en">Student's name *</span></label><input id="name" autocomplete="name" required maxlength="80"></div>
+          <div class="f"><label for="name"><span lang="ar">اسم الطالب الثلاثي *</span><span lang="en">Student's full name (three parts) *</span></label><input id="name" autocomplete="name" required maxlength="80" placeholder="الاسم، اسم الأب، الكنية"></div>
           <div class="f"><label for="age"><span lang="ar">العمر *</span><span lang="en">Age *</span></label><input id="age" inputmode="numeric" required maxlength="3"></div>
         </div>
         <div class="two">
           <div class="f"><label for="phone"><span lang="ar">رقم واتساب *</span><span lang="en">WhatsApp number *</span></label><input id="phone" dir="ltr" inputmode="tel" autocomplete="tel" required maxlength="22" placeholder="+963 9xx xxx xxx"></div>
-          <div class="f"><label for="pay"><span lang="ar">طريقة الدفع</span><span lang="en">Payment method</span></label><select id="pay"></select></div>
+          <div class="f"><label for="email"><span lang="ar">البريد (Gmail) *</span><span lang="en">Email (Gmail) *</span></label><input id="email" type="email" dir="ltr" inputmode="email" autocomplete="email" required maxlength="120" placeholder="name@gmail.com"></div>
         </div>
         <div class="two">
           <div class="f"><label for="gender"><span lang="ar">الطالب *</span><span lang="en">Student is *</span></label>
@@ -312,6 +291,8 @@ footer a{color:var(--gold2);text-decoration:none}
           <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1s-.5-.1-.7.1-.8 1-.9 1.2-.3.2-.6.1a8.2 8.2 0 0 1-4-3.5c-.3-.5.3-.5.9-1.6.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.6 3.6 0 0 0-1.1 2.7 6.3 6.3 0 0 0 1.3 3.3 14.4 14.4 0 0 0 5.5 4.9c2 .9 2.8.9 3.8.8a3.2 3.2 0 0 0 2.1-1.5 2.6 2.6 0 0 0 .2-1.5c-.1-.1-.3-.2-.6-.3zM12 21.8a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4A9.8 9.8 0 1 1 12 21.8zm8.4-18.2A11.8 11.8 0 0 0 1.9 17.9L.2 24l6.3-1.6a11.8 11.8 0 0 0 5.6 1.4A11.8 11.8 0 0 0 20.4 3.6z"/></svg>
           <span lang="ar">أرسل طلب التسجيل عبر واتساب</span><span lang="en">Send my request on WhatsApp</span>
         </button>
+        <p class="privacy" lang="ar">🔒 بياناتك تصل إلى إدارة الأكاديمية فقط، لا نشاركها مع أي أحد، وتُستخدم للتواصل معك بشأن التسجيل فقط.</p>
+        <p class="privacy" lang="en">🔒 Your details reach the academy's management only. We never share them, and use them only to contact you about registering.</p>
         <div class="done" id="done" data-testid="done"><span lang="ar">✓ وصلنا طلبك وحُفظ عندنا. إن لم تُفتح واتساب فسنتواصل معك على رقمك.</span><span lang="en">✓ We received and saved your request. If WhatsApp did not open, we will contact you on your number.</span></div>
       </form>
     </div>
@@ -325,11 +306,12 @@ footer a{color:var(--gold2);text-decoration:none}
       <h2 lang="ar">قبل أن تسأل</h2><h2 lang="en">Before you ask</h2>
     </div>
     <div class="faq">
+      <details><summary><span lang="ar">كم مدة الحصة؟ وهل هي فردية؟</span><span lang="en">How long is a lesson? Is it one-to-one?</span></summary><p lang="ar">الحصة 20 دقيقة، فردية تماماً: الطالب والمعلم وحدهما، فيأخذ الطالب الوقت كله.</p><p lang="en">Each lesson is 20 minutes and fully one-to-one: just the student and the teacher.</p></details>
       <details><summary><span lang="ar">كيف تُقام الحلقات؟</span><span lang="en">How do lessons take place?</span></summary><p lang="ar">أونلاين بالصوت والصورة، حلقة مباشرة مع المعلم، من الجوال أو الكمبيوتر.</p><p lang="en">Online, live with the teacher by audio and video, from a phone or a computer.</p></details>
       <details><summary><span lang="ar">لا أعرف القراءة جيداً، هل أستطيع البدء؟</span><span lang="en">I can't read Arabic well. Can I start?</span></summary><p lang="ar">نعم. برنامج «القراءة العربية السليمة» يبدأ معك من الحروف، صغيراً كنت أو كبيراً.</p><p lang="en">Yes. The «Correct Arabic Reading» program starts with you from the letters, for children and adults alike.</p></details>
       <details><summary><span lang="ar">هل توجد معلمات للنساء والبنات؟</span><span lang="en">Are there female teachers?</span></summary><p lang="ar">نعم، للأخوات والبنات معلمات متقنات في قسم الإناث.</p><p lang="en">Yes, women and girls study with qualified female teachers.</p></details>
       <details><summary><span lang="ar">كيف أعرف تقدّم ابني؟</span><span lang="en">How do I follow my child's progress?</span></summary><p lang="ar">يصلك رابط خاص فيه تقرير شهري: الحضور، والحفظ، والمراجعة، وملاحظات المعلم.</p><p lang="en">You receive a private link with a monthly report: attendance, memorization, revision and the teacher's notes.</p></details>
-      <details><summary><span lang="ar">كيف أدفع الرسوم؟</span><span lang="en">How do I pay?</span></summary><p lang="ar">نتفق معك على طريقة الدفع المناسبة لبلدك عند التسجيل على واتساب.</p><p lang="en">We agree on a payment method that works in your country when you register on WhatsApp.</p></details>
+      <details><summary><span lang="ar">كيف أدفع الرسوم؟</span><span lang="en">How do I pay?</span></summary><p lang="ar">بعد التسجيل نتواصل معك على واتساب، ونتفق معك على طريقة الدفع المناسبة لبلدك.</p><p lang="en">We agree on a payment method that works in your country when you register on WhatsApp.</p></details>
     </div>
   </div>
 </section>
@@ -363,8 +345,6 @@ const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZon
 const FORCED = new URLSearchParams(location.search).get("r");
 let REGION = FORCED === "sy" ? "syria" : FORCED === "world" ? "world" : TZ === "Asia/Damascus" ? "syria" : "world";
 const plansFor = (adv) => PRICES[REGION + (adv ? "Adv" : "")];
-let SHAM = { account: "1760259286050109", name: "" };
-let PAYPAL = { email: "abdulah.aldebbi@icloud.com", me: "" };
 let NOTICE = { ar: "", en: "" };
 
 const PROGRAMS = [
@@ -403,10 +383,6 @@ const waUrl = (text) => `https://wa.me/${WHATSAPP}` + (text ? `?text=${encodeURI
 const shownPrograms = () => PROGRAMS.filter((p) => p.show !== false);
 const planAr = (x) => `${x.lessons} ${x.lessons <= 10 ? "حصص" : "حصة"} شهرياً`, planEn = (x) => `${x.lessons} lessons a month`;
 const WEEK_AR = { 1: "حصة في الأسبوع", 2: "حصتان في الأسبوع" };
-const paypalUrl = (x) => PAYPAL.me
-  ? `https://paypal.me/${encodeURIComponent(PAYPAL.me)}/${x.usd}USD`
-  : "https://www.paypal.com/cgi-bin/webscr?" + new URLSearchParams({ cmd: "_xclick", business: PAYPAL.email, item_name: `Al-Rahman Quran Academy — ${x.lessons} lessons/month`, amount: String(x.usd), currency_code: "USD", no_shipping: "1" });
-
 function render() {
 $("#progs").innerHTML = shownPrograms().map((p, i) => `
   <article class="card prog reveal${p.star ? " star" : ""}">
@@ -422,8 +398,8 @@ const priceCard = (x, i, adv) => {
   const w = +(x.lessons / 4).toFixed(1), per = +(x.usd / x.lessons).toFixed(2);
   return `<div class="card price reveal${i === 1 ? " mid" : ""}">${both(planAr(x), planEn(x), "h3")}
     <div class="amt">$${esc(x.usd)}</div><div class="per">${both("شهرياً", "per month")}</div>
-    <ul lang="ar"><li>${esc(WEEK_AR[w] || w + " حصص في الأسبوع")}</li><li>${per}$ للحصة الواحدة</li>${adv ? "" : "<li>القراءة، الإتقان، الحفظ</li>"}</ul>
-    <ul lang="en"><li>${w} lessons a week</li><li>$${per} per lesson</li>${adv ? "" : "<li>Reading, mastery, memorization</li>"}</ul>
+    <ul lang="ar"><li>${esc(WEEK_AR[w] || w + " حصص في الأسبوع")}</li><li>${per}$ للحصة الواحدة</li><li>الحصة 20 دقيقة، فردية مع المعلم</li>${adv ? "" : "<li>القراءة، الإتقان، الحفظ</li>"}</ul>
+    <ul lang="en"><li>${w} lessons a week</li><li>$${per} per lesson</li><li>20-minute one-to-one lesson</li>${adv ? "" : "<li>Reading, mastery, memorization</li>"}</ul>
     <a class="btn ${i === 1 && !adv ? "btn-gold" : "btn-green"}" href="#register" data-plan="${x.lessons}" data-adv="${adv ? 1 : 0}">${both("اختر هذه الخطة", "Choose this plan")}</a></div>`;
 };
 $("#price-list").innerHTML = plansFor(false).map((x, i) => priceCard(x, i, false)).join("");
@@ -433,32 +409,6 @@ $(".adv-h").hidden = !showAdv;
 $("#region-note").innerHTML = REGION === "world"
   ? both("السعر حسب بلد إقامة الطالب. مقيم داخل سوريا؟ راسلنا على واتساب.", "Prices follow the student's country of residence.")
   : both("السعر حسب بلد إقامة الطالب.", "Prices follow the student's country of residence.");
-
-const ppPlans = () => [...plansFor(false).map((x) => ({ ...x, adv: false })), ...(showAdv ? plansFor(true).map((x) => ({ ...x, adv: true })) : [])];
-const planOptions = () => ppPlans().map((x, i) => `<option value="${i}">${esc(planAr(x))}${x.adv ? " (إجازة/قراءات)" : ""} — ${esc(x.usd)}$</option>`).join("");
-const copyBtn = (v) => `<button type="button" data-copy="${esc(v)}">${both("نسخ", "Copy")}</button>`;
-const cards = [];
-if (SHAM.account) cards.push(`<div class="card reveal" data-testid="pay-sham">
-    <div class="where">${both("داخل سوريا", "Inside Syria")}</div>
-    <h3>${both("شام كاش", "Sham Cash")}</h3>
-    <div class="acct"><code dir="ltr">${esc(SHAM.account)}</code>${copyBtn(SHAM.account)}</div>
-    ${SHAM.name ? `<div>${both("باسم: ", "Name: ")}<b>${esc(SHAM.name)}</b></div>` : ""}
-    <ol lang="ar"><li>افتح تطبيق شام كاش واختر «تحويل».</li><li>الصق رقم الحساب وحوّل رسوم خطتك الشهرية.</li><li>أرسل صورة الإيصال على واتساب.</li></ol>
-    <ol lang="en"><li>Open the Sham Cash app and choose "Transfer".</li><li>Paste the account number and send your monthly fee.</li><li>Send the receipt on WhatsApp.</li></ol>
-    <a class="btn btn-green" target="_blank" rel="noopener" data-receipt="sham">${both("أرسل الإيصال على واتساب", "Send the receipt on WhatsApp")}</a></div>`);
-if (PAYPAL.email || PAYPAL.me) cards.push(`<div class="card reveal" data-testid="pay-paypal">
-    <div class="where">${both("خارج سوريا", "Outside Syria")}</div>
-    <h3>PayPal</h3>
-    ${PAYPAL.email ? `<div class="acct"><code dir="ltr" style="font-size:15px">${esc(PAYPAL.email)}</code>${copyBtn(PAYPAL.email)}</div>` : ""}
-    <ol lang="ar"><li>اختر خطتك ثم اضغط «ادفع عبر PayPal».</li><li>أكمل الدفع بحسابك أو ببطاقتك.</li><li>أرسل صورة الإيصال على واتساب.</li></ol>
-    <ol lang="en"><li>Choose your plan, then press "Pay with PayPal".</li><li>Complete the payment with your account or card.</li><li>Send the receipt on WhatsApp.</li></ol>
-    <div class="row2"><select id="pp-plan" aria-label="plan">${planOptions()}</select>
-    <a class="btn pp" id="pp-go" target="_blank" rel="noopener" data-testid="pp-go">${both("ادفع عبر PayPal", "Pay with PayPal")}</a></div>
-    <a class="btn btn-green" target="_blank" rel="noopener" data-receipt="paypal">${both("أرسل الإيصال على واتساب", "Send the receipt on WhatsApp")}</a></div>`);
-$("#payment").hidden = !cards.length;
-$("#pay-list").innerHTML = cards.join("");
-const pp = $("#pp-plan");
-if (pp) { const list = ppPlans(); pp.value = String(Math.min(1, list.length - 1)); const go = () => ($("#pp-go").href = paypalUrl(list[+pp.value])); pp.onchange = go; go(); }
 
 const nb = $("#notice"), nt = NOTICE.ar || NOTICE.en;
 nb.hidden = !nt;
@@ -475,12 +425,6 @@ function fillSelects() {
   const plan = $("#plan"), keepPlan = plan.value;
   plan.innerHTML = `<option value="">${en ? "Not sure yet" : "لم أحدد بعد"}</option>` + plansFor(ADV.includes(prog.value)).map((x) => `<option value="${x.lessons}">${esc(en ? planEn(x) + " — $" + x.usd : planAr(x) + " — " + x.usd + "$")}</option>`).join("");
   plan.value = keepPlan;
-  const pay = $("#pay"), keepPay = pay.value;
-  pay.innerHTML = `<option value="">${en ? "Not sure yet" : "لم أحدد بعد"}</option>` +
-    (SHAM.account ? `<option value="shamcash">${en ? "Sham Cash (inside Syria)" : "شام كاش (داخل سوريا)"}</option>` : "") +
-    (PAYPAL.email || PAYPAL.me ? `<option value="paypal">${en ? "PayPal (outside Syria)" : "PayPal (خارج سوريا)"}</option>` : "");
-  pay.value = keepPay;
-  document.querySelectorAll("[data-receipt]").forEach((a) => (a.href = waUrl(en ? "Assalamu alaikum, here is my payment receipt for Al-Rahman Quran Academy (" + (a.dataset.receipt === "sham" ? "Sham Cash" : "PayPal") + "):" : "السلام عليكم، هذا إيصال دفع رسوم أكاديمية الرحمن القرآنية (" + (a.dataset.receipt === "sham" ? "شام كاش" : "PayPal") + "):")));
   $("#wa-foot").href = $("#wa-float").href = waUrl(en ? "Assalamu alaikum, I'd like to ask about the academy" : "السلام عليكم، أريد الاستفسار عن الأكاديمية");
   document.querySelectorAll("option[data-ar]").forEach((o) => (o.textContent = en ? o.dataset.en : o.dataset.ar));
   $("#gender").options[0].textContent = en ? "Choose" : "اختر";
@@ -512,8 +456,6 @@ rpc("site_config").then((r) => (r.ok ? r.json() : null)).then((c) => {
   if (/^\d{8,15}$/.test(c.whatsapp || "")) WHATSAPP = c.whatsapp;
   const ok = (l) => (Array.isArray(l) ? l : []).filter((x) => x && +x.lessons > 0 && +x.usd >= 0).map((x) => ({ lessons: +x.lessons, usd: +x.usd }));
   for (const k of Object.keys(PRICES)) { const l = ok(c.prices && c.prices[k]); if (l.length) PRICES[k] = l; }
-  if (c.shamcash) SHAM = { account: String(c.shamcash.account || ""), name: String(c.shamcash.name || "") };
-  if (c.paypal) PAYPAL = { email: String(c.paypal.email || ""), me: String(c.paypal.me || "") };
   if (c.notice) NOTICE = { ar: String(c.notice.ar || ""), en: String(c.notice.en || "") };
   for (const p of PROGRAMS) {
     const o = c.programs && c.programs[p.id];
@@ -536,11 +478,6 @@ document.addEventListener("click", (e) => {
     fillSelects();
     $("#plan").value = b.dataset.plan;
   }
-  const c = e.target.closest("[data-copy]");
-  if (c) {
-    const done = () => { const t = c.innerHTML; c.textContent = document.documentElement.lang === "en" ? "Copied ✓" : "تم النسخ ✓"; setTimeout(() => (c.innerHTML = t), 1500); };
-    (navigator.clipboard ? navigator.clipboard.writeText(c.dataset.copy) : Promise.reject()).then(done, () => prompt("", c.dataset.copy));
-  }
 });
 
 $("#year").textContent = new Date().getFullYear();
@@ -549,30 +486,33 @@ $("#form").addEventListener("submit", (e) => {
   e.preventDefault();
   const en = document.documentElement.lang === "en";
   const v = (id) => $("#" + id).value.trim();
-  const missing = ["name", "age", "phone", "gender", "country", "program"].filter((id) => !v(id));
+  const missing = ["name", "age", "phone", "email", "gender", "country", "program"].filter((id) => !v(id));
+  const email = v("email").toLowerCase();
   const err = $("#err");
   let phone = v("phone").replace(/[^\d+]/g, "").replace(/^\+/, "").replace(/^00/, "");
   if (/^09\d{8}$/.test(phone)) phone = "963" + phone.slice(1); // a Syrian number written locally
   const bad = missing.length ? (en ? "Please fill in the required fields (*)" : "يرجى تعبئة الحقول المطلوبة (*)")
+    : v("name").split(/\s+/).filter(Boolean).length < 3 ? (en ? "Please write the student's full name: name, father's name, family name" : "اكتب اسم الطالب الثلاثي: الاسم واسم الأب والكنية")
     : !/^\d{1,2}$/.test(v("age")) ? (en ? "Please write the age as a number" : "اكتب العمر بالأرقام")
-    : !/^\d{8,15}$/.test(phone) ? (en ? "Please write the WhatsApp number with the country code" : "اكتب رقم واتساب مع رمز الدولة") : "";
+    : !/^\d{8,15}$/.test(phone) ? (en ? "Please write the WhatsApp number with the country code" : "اكتب رقم واتساب مع رمز الدولة")
+    : !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(email) ? (en ? "Please check the email address" : "تأكد من البريد الإلكتروني") : "";
   if (bad) {
     err.textContent = bad;
     err.style.display = "block";
-    $("#" + (missing[0] || (bad.includes("WhatsApp") || bad.includes("واتساب") ? "phone" : "age"))).focus();
+    $("#" + (missing[0] || (/WhatsApp|واتساب/.test(bad) ? "phone" : /mail|البريد/.test(bad) ? "email" : /name|الثلاثي/.test(bad) ? "name" : "age"))).focus();
     return;
   }
   err.style.display = "none";
   const p = PROGRAMS.find((x) => x.id === v("program"));
   const sel = (id) => $("#" + id).selectedOptions[0]?.textContent || "";
   const lines = en
-    ? ["Assalamu alaikum, I'd like to register at Al-Rahman Quran Academy:", `Student: ${v("name")}`, `Age: ${v("age")}`, `Student is: ${sel("gender")}`, `Country: ${v("country")}`, `Program: ${p.en}`, `Plan: ${sel("plan")}`, `Payment: ${sel("pay")}`, `Preferred time: ${sel("time")}`, `WhatsApp: +${phone}`]
-    : ["السلام عليكم، أرغب بالتسجيل في أكاديمية الرحمن القرآنية:", `اسم الطالب: ${v("name")}`, `العمر: ${v("age")}`, `الجنس: ${sel("gender")}`, `البلد: ${v("country")}`, `البرنامج: ${p.ar}`, `الخطة: ${sel("plan")}`, `الدفع: ${sel("pay")}`, `الوقت المناسب: ${sel("time")}`, `واتساب: +${phone}`];
+    ? ["Assalamu alaikum, I'd like to register at Al-Rahman Quran Academy:", `Student: ${v("name")}`, `Age: ${v("age")}`, `Student is: ${sel("gender")}`, `Country: ${v("country")}`, `Program: ${p.en}`, `Plan: ${sel("plan")}`, `Preferred time: ${sel("time")}`, `WhatsApp: +${phone}`, `Email: ${email}`]
+    : ["السلام عليكم، أرغب بالتسجيل في أكاديمية الرحمن القرآنية:", `اسم الطالب: ${v("name")}`, `العمر: ${v("age")}`, `الجنس: ${sel("gender")}`, `البلد: ${v("country")}`, `البرنامج: ${p.ar}`, `الخطة: ${sel("plan")}`, `الوقت المناسب: ${sel("time")}`, `واتساب: +${phone}`, `البريد: ${email}`];
   if (v("notes")) lines.push((en ? "Notes: " : "ملاحظات: ") + v("notes"));
   // WhatsApp first (opened straight from the click, so no blocker stops it), then the academy's list
   window.open(waUrl(lines.join("\n")), "_blank", "noopener");
   rpc("site_submit", { p: { name: v("name"), age: v("age"), phone, gender: v("gender"), country: v("country"), program: v("program"),
-    plan: v("plan"), time: sel("time"), pay: v("pay"), notes: v("notes"), lang: en ? "en" : "ar" } }, true)
+    plan: v("plan"), time: sel("time"), email, notes: v("notes"), lang: en ? "en" : "ar" } }, true)
     .then((r) => { if (r.ok) $("#done").style.display = "block"; }).catch(() => {});
 });
 

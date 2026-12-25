@@ -49,7 +49,7 @@ function makeMock() {
     },
     admin_set_apps: (u, a) => { if (!isMgr(u)) throw new Error("غير مسموح: للمدير فقط"); const t = byId(a.p_user); if (t) t.apps = a.p_apps; return null; },
     site_config: () => site.config,
-    site_submit: (u, a) => { const p = a.p; site.reqs.push({ id: site.reqs.length + 1, created_at: new Date().toISOString(), name: p.name, age: +p.age || null, gender: p.gender || null, phone: String(p.phone).replace(/\D/g, ""), country: p.country || null, program: p.program || null, plan: +p.plan || null, pref_time: p.time || null, pay_method: p.pay || null, notes: p.notes || null, lang: p.lang, status: "new", staff_note: null }); return site.reqs.length; },
+    site_submit: (u, a) => { const p = a.p; site.reqs.push({ id: site.reqs.length + 1, created_at: new Date().toISOString(), name: p.name, age: +p.age || null, gender: p.gender || null, phone: String(p.phone).replace(/\D/g, ""), country: p.country || null, program: p.program || null, plan: +p.plan || null, pref_time: p.time || null, pay_method: p.pay || null, email: p.email || null, notes: p.notes || null, lang: p.lang, status: "new", staff_note: null }); return site.reqs.length; },
     admin_site_save: (u, a) => { if (!isMgr(u)) throw new Error("غير مسموح: للمدير فقط"); site.config = a.p; return null; },
     admin_site_requests: (u) => (!isMgr(u) ? (() => { throw new Error("غير مسموح: للمدير فقط"); })() : [...site.reqs].reverse()),
     admin_site_request_set: (u, a) => { if (!isMgr(u)) throw new Error("غير مسموح: للمدير فقط"); const r = site.reqs.find((x) => x.id === a.p_id); if (r) { r.status = a.p_status; r.staff_note = a.p_note; } return null; },

@@ -40,3 +40,33 @@ export async function deletePayment(id: number) {
   logActivity(u.id, `حذف دفعة ${p.receipt_no}`, "payments", id, `${p.name} — ${p.amount} ${p.currency} — ${p.date}`);
   redirect(`/payments?ok=${encodeURIComponent("تم حذف الدفعة")}`);
 }
+
+/** change a recorded payment: its number, amount, currency, method, date, reference, notes or invoice */
+export async function updatePayment(id: number, fd: FormData) {
+  const u = await requireUser("finance");
+  const old = get<{ receipt_no: string; invoice_id: number | null; student_id: number; amount: number; currency: string; method: string; date: string }>(
+    "SELECT receipt_no, invoice_id, student_id, amount, currency, method, date FROM payments WHERE id = ?", id);
+  if (!old) redirect("/payments");
+  const back = (m: string) => redirect(`/payments/view?id=${id}&edit=1&err=${encodeURIComponent(m)}`);
+  const receipt = str(fd, "receipt_no").trim();
+  const amount = num(fd, "amount");
+  const invoiceId = optInt(fd, "invoice_id");
+  if (!receipt) back("اكتب رقم السند");
+  if (amount <= 0) back("أدخل مبلغاً صحيحاً");
+  if (get("SELECT 1 FROM payments WHERE receipt_no = ? AND id <> ?", receipt, id)) back("رقم السند مستخدم في دفعة أخرى");
+  let cur = curOf(str(fd, "currency") || old!.currency);
+  if (invoiceId) {
+    const inv = get<{ c: string; s: number }>("SELECT currency AS c, student_id AS s FROM invoices WHERE id = ?", invoiceId);
+    if (!inv || inv.s !== old!.student_id) back("الفاتورة لا تخص هذا الطالب");
+    if (curOf(inv!.c) !== cur) back("عملة الدفعة يجب أن تطابق عملة الفاتورة، أو اختر «دفعة بدون فاتورة»");
+    cur = curOf(inv!.c);
+  }
+  tx(() => {
+    run("UPDATE payments SET receipt_no = ?, invoice_id = ?, amount = ?, currency = ?, method = ?, reference = ?, date = ?, notes = ? WHERE id = ?",
+      receipt, invoiceId, amount, cur, str(fd, "method") || old!.method, optStr(fd, "reference"), str(fd, "date") || old!.date, optStr(fd, "notes"), id);
+    if (old!.invoice_id) refreshInvoiceStatus(old!.invoice_id);
+    if (invoiceId && invoiceId !== old!.invoice_id) refreshInvoiceStatus(invoiceId);
+  });
+  logActivity(u.id, `تعديل دفعة ${receipt}`, "payments", id, `كانت: ${old!.receipt_no} — ${old!.amount} ${old!.currency} — ${old!.method} — ${old!.date}`);
+  redirect(`/payments/view?id=${id}&ok=${encodeURIComponent("تم حفظ التعديل")}`);
+}

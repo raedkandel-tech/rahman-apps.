@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { requireUser } from "@/lib/auth";
 import { cloudError, cloudMe } from "@/lib/cloud";
 import {
-  PAY_LABELS, PRICE_LABELS, PROGRAM_IDS, regionOf, type PriceKey, STATUS_LABELS, deleteRequest, loadRequests, loadSite, saveSite, setRequest,
+  PRICE_LABELS, PROGRAM_IDS, regionOf, type PriceKey, STATUS_LABELS, deleteRequest, loadRequests, loadSite, saveSite, setRequest,
   type RequestStatus, type SiteRequest, type SiteSettings,
 } from "@/lib/site";
 import { Badge, Field, PageHeader, Section, TableWrap } from "@/components/ui";
@@ -77,7 +77,7 @@ export default function SitePage() {
           {!shown.length ? <p className="p-6 text-center text-sm text-stone-500">لا توجد طلبات بعد. كل من يملأ نموذج التسجيل في الموقع يظهر هنا.</p> : (
             <TableWrap>
               <table className="table" data-testid="requests">
-                <thead><tr><th>التاريخ</th><th>الطالب</th><th>واتساب</th><th>البلد</th><th>البرنامج</th><th>الخطة</th><th>الدفع</th><th>الحالة</th><th>ملاحظة</th><th></th></tr></thead>
+                <thead><tr><th>التاريخ</th><th>الطالب</th><th>واتساب</th><th>البلد</th><th>البرنامج</th><th>الخطة</th><th>البريد</th><th>الحالة</th><th>ملاحظة</th><th></th></tr></thead>
                 <tbody>{shown.map((r) => (
                   <tr key={r.id}>
                     <td className="whitespace-nowrap text-xs">{date(r.created_at)}</td>
@@ -88,7 +88,7 @@ export default function SitePage() {
                     <td>{r.country ?? "—"}</td>
                     <td>{programName(r.program)}</td>
                     <td className="whitespace-nowrap">{r.plan ? `${r.plan} حصة` : "—"}</td>
-                    <td>{r.pay_method ? PAY_LABELS[r.pay_method] ?? r.pay_method : "—"}</td>
+                    <td>{r.email ? <a href={`mailto:${r.email}`} className="link text-xs" dir="ltr">{r.email}</a> : "—"}</td>
                     <td>
                       <select className="input w-auto py-1 text-sm" value={r.status} disabled={busy} data-testid="req-status"
                         onChange={(e) => act(() => setRequest(r.id, e.target.value as RequestStatus, r.staff_note ?? ""), "تم تحديث الحالة")}>
@@ -138,17 +138,6 @@ export default function SitePage() {
                     <button type="button" className="btn-ghost btn-sm" onClick={() => put([...list, { lessons: 20, usd: list[list.length - 1]?.usd ?? 0 }])}>+ خطة</button>
                   </div>);
               })}
-            </div>
-          </Section>
-
-          <Section title="طرق الدفع">
-            <div className="grid gap-4 p-5 sm:grid-cols-2">
-              <Field label="رقم حساب شام كاش (داخل سوريا)"><input className="input" dir="ltr" value={site.shamcash.account} onChange={(e) => set({ shamcash: { ...site.shamcash, account: e.target.value.trim() } })} /></Field>
-              <Field label="اسم صاحب حساب شام كاش (اختياري)"><input className="input" value={site.shamcash.name} onChange={(e) => set({ shamcash: { ...site.shamcash, name: e.target.value } })} /></Field>
-              <Field label="بريد PayPal (خارج سوريا)"><input className="input" dir="ltr" type="email" value={site.paypal.email} onChange={(e) => set({ paypal: { ...site.paypal, email: e.target.value.trim() } })} /></Field>
-              <Field label="اسم رابط PayPal.me (اختياري، أفضل إن وُجد)"><input className="input" dir="ltr" placeholder="مثال: AlRahmanAcademy" value={site.paypal.me}
-                onChange={(e) => set({ paypal: { ...site.paypal, me: e.target.value.replace(/^https?:\/\/(www\.)?paypal\.me\//i, "").replace(/[^\w.-]/g, "") } })} /></Field>
-              <p className="text-xs text-stone-500 sm:col-span-2">اترك الحقل فارغاً ليختفي طريق الدفع من الموقع.</p>
             </div>
           </Section>
 

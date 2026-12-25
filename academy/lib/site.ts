@@ -12,8 +12,6 @@ export type SiteSettings = {
   whatsapp: string;
   /** by the student's place of residence; *Adv = the ijazah and the ten qira'at */
   prices: Record<PriceKey, Plan[]>;
-  shamcash: { account: string; name: string };
-  paypal: { email: string; me: string };
   programs: Record<string, ProgramText>;
   notice: { ar: string; en: string };
 };
@@ -28,8 +26,6 @@ export const DEFAULT_SITE: SiteSettings = {
     syriaAdv: [{ lessons: 8, usd: 15 }, { lessons: 12, usd: 22 }, { lessons: 16, usd: 30 }],
     worldAdv: [{ lessons: 8, usd: 35 }, { lessons: 12, usd: 50 }, { lessons: 16, usd: 65 }],
   },
-  shamcash: { account: "1760259286050109", name: "" },
-  paypal: { email: "abdulah.aldebbi@icloud.com", me: "" },
   programs: {
     rashidi: { show: true, ar: "القراءة العربية السليمة", en: "Correct Arabic Reading", dAr: "تأسيس القراءة من الحروف ومخارجها وحركاتها، حتى يقرأ الطالب المصحف وحده قراءة صحيحة.", dEn: "Building reading from the letters, their sounds and vowels, until the student reads the Mushaf correctly on their own." },
     itqan: { show: true, ar: "الضبط والإتقان", en: "Precision & Mastery", dAr: "تصحيح التلاوة وضبطها بأحكام التجويد تطبيقاً عملياً، حتى تقرأ كما أُنزل.", dEn: "Correcting and refining recitation with the rules of tajweed in practice, so you recite as it was revealed." },
@@ -51,8 +47,6 @@ export function mergeSite(stored: Partial<SiteSettings> | null | undefined): Sit
       const l = s.prices?.[k];
       return [k, Array.isArray(l) && l.length ? l : DEFAULT_SITE.prices[k]];
     })) as Record<PriceKey, Plan[]>,
-    shamcash: { ...DEFAULT_SITE.shamcash, ...(s.shamcash ?? {}) },
-    paypal: { ...DEFAULT_SITE.paypal, ...(s.paypal ?? {}) },
     programs,
     notice: { ...DEFAULT_SITE.notice, ...(s.notice ?? {}) },
   };
@@ -60,12 +54,11 @@ export function mergeSite(stored: Partial<SiteSettings> | null | undefined): Sit
 
 export type RequestStatus = "new" | "contacted" | "enrolled" | "cancelled";
 export const STATUS_LABELS: Record<RequestStatus, string> = { new: "جديد", contacted: "تم التواصل", enrolled: "سُجّل", cancelled: "ملغى" };
-export const PAY_LABELS: Record<string, string> = { shamcash: "شام كاش", paypal: "PayPal", later: "لاحقاً" };
 /** from the WhatsApp number: +963 lives in Syria */
 export const regionOf = (phone: string) => (phone.startsWith("963") ? "داخل سوريا" : "خارج سوريا");
 export type SiteRequest = {
   id: number; created_at: string; name: string; age: number | null; gender: "m" | "f" | null; phone: string;
-  country: string | null; program: string | null; plan: number | null; pref_time: string | null; pay_method: string | null;
+  country: string | null; program: string | null; plan: number | null; pref_time: string | null; pay_method: string | null; email?: string | null;
   notes: string | null; lang: string | null; status: RequestStatus; staff_note: string | null;
 };
 
