@@ -26,8 +26,11 @@ export type Center = { id: number; name: string; has_male: boolean; has_female: 
 export type Scope = { center_id: number; section: "male" | "female" };
 export type Account = {
   id: string; full_name: string; username: string | null; phone: string | null; gender: "male" | "female" | null;
-  is_founder: boolean; active: boolean; created_at: string; roles: CloudRole[]; scopes: Scope[];
+  is_founder: boolean; active: boolean; created_at: string; roles: CloudRole[]; scopes: Scope[]; apps: AppId[];
 };
+/** the other apps an account may open (supabase/012_app_access.sql); the academy itself goes by the roles */
+export type AppId = "rafiq" | "talaqa" | "hisabati";
+export const APP_LABELS: Record<AppId, string> = { rafiq: "رفيق الحفظ", talaqa: "طلاقة", hisabati: "حساباتي" };
 export const SECTION_LABELS = { male: "ذكور", female: "إناث" } as const;
 
 /** "ahmad" -> ahmad@rahman.app ; a full email stays as it is. */
@@ -117,10 +120,13 @@ export async function loadAccounts(): Promise<{ centers: Center[]; accounts: Acc
   ]);
   const err = centers.error || profiles.error || roles.error || scopes.error;
   if (err) throw new Error(err.message);
+  const access = await c.rpc("admin_app_access"); // before 012 is installed: nobody has other apps
+  const apps = (access.data ?? []) as { user_id: string; app: AppId }[];
   const accounts = (profiles.data ?? []).map((p) => ({
     ...p,
     roles: (roles.data ?? []).filter((r) => r.user_id === p.id).map((r) => r.role as CloudRole),
     scopes: (scopes.data ?? []).filter((s) => s.user_id === p.id).map((s) => ({ center_id: s.center_id, section: s.section })),
+    apps: apps.filter((a) => a.user_id === p.id).map((a) => a.app),
   })) as Account[];
   return { centers: (centers.data ?? []) as Center[], accounts };
 }
@@ -143,6 +149,7 @@ export const createAccount = (a: { login: string; password: string; full_name: s
   call("admin_create_user", { p_login: a.login, p_password: a.password, p_full_name: a.full_name, p_roles: a.roles, p_scopes: a.scopes, p_phone: a.phone || null, p_gender: a.gender || null });
 export const updateAccount = (id: string, a: { full_name: string; roles: CloudRole[]; scopes: Scope[]; phone?: string; gender?: string }) =>
   call("admin_update_user", { p_user: id, p_full_name: a.full_name, p_roles: a.roles, p_scopes: a.scopes, p_phone: a.phone || null, p_gender: a.gender || null });
+export const setAccountApps = (id: string, apps: AppId[]) => call("admin_set_apps", { p_user: id, p_apps: apps });
 export const setAccountActive = (id: string, active: boolean) => call("admin_set_active", { p_user: id, p_active: active });
 export const deleteAccount = (id: string) => call("admin_delete_user", { p_user: id });
 export const setAccountPassword = (id: string, password: string) => call("admin_set_password", { p_user: id, p_password: password });

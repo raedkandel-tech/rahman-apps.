@@ -4,7 +4,7 @@ import { requireUser, hashPassword } from "@/lib/auth";
 import { all, get, run, logActivity } from "@/lib/db";
 import {
   CLOUD_ROLE_LABELS, SECTION_LABELS, cloudError, cloudMe, cloudSignIn, createAccount, deleteAccount, isCloudHash,
-  loadAccounts, makeCloudHash, setAccountActive, setAccountPassword, updateAccount,
+  loadAccounts, makeCloudHash, setAccountActive, setAccountApps, APP_LABELS, type AppId, setAccountPassword, updateAccount,
   type Account, type Center, type CloudRole, type Scope,
 } from "@/lib/cloud";
 import { Badge, Field, PageHeader, Section, TableWrap } from "@/components/ui";
@@ -18,8 +18,8 @@ function normPhone(p: string) {
   return d;
 }
 
-type Form = { id?: string; full_name: string; login: string; password: string; phone: string; gender: string; roles: CloudRole[]; scopes: Scope[] };
-const EMPTY: Form = { full_name: "", login: "", password: "", phone: "", gender: "", roles: ["teacher"], scopes: [] };
+type Form = { id?: string; full_name: string; login: string; password: string; phone: string; gender: string; roles: CloudRole[]; scopes: Scope[]; apps: AppId[] };
+const EMPTY: Form = { full_name: "", login: "", password: "", phone: "", gender: "", roles: ["teacher"], scopes: [], apps: ["rafiq"] };
 const newPassword = () => {
   const d = "23456789", a = "abcdefghjkmnpqrstuvwxyz";
   const r = (s: string) => s[crypto.getRandomValues(new Uint32Array(1))[0] % s.length];
@@ -84,17 +84,19 @@ export default function AccountsPage() {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!form.full_name.trim()) return setMsg({ err: "اكتب الاسم" });
-    if (!form.roles.length) return setMsg({ err: "اختر دوراً واحداً على الأقل" });
+    // no role: an account for the other apps only (طلاقة، حساباتي…), outside the academy
+    if (!form.roles.length && !form.apps.length) return setMsg({ err: "اختر دوراً في الأكاديمية أو تطبيقاً واحداً على الأقل" });
     const managerOnly = form.roles.length === 1 && form.roles[0] === "manager";
-    if (!form.scopes.length && !managerOnly) return setMsg({ err: "اختر المركز والقسم الذي يعمل فيه" });
+    if (form.roles.length && !form.scopes.length && !managerOnly) return setMsg({ err: "اختر المركز والقسم الذي يعمل فيه" });
     form.phone = normPhone(form.phone);
     if (form.id) {
-      if (await act(() => updateAccount(form.id!, form), "تم حفظ التعديلات")) setForm({ ...EMPTY, password: newPassword() });
+      const f = { ...form };
+      if (await act(async () => { await updateAccount(f.id!, f); await setAccountApps(f.id!, f.apps); }, "تم حفظ التعديلات")) setForm({ ...EMPTY, password: newPassword() });
       return;
     }
     if (!/^[a-z0-9._-]{3,}$/i.test(form.login) && !form.login.includes("@")) return setMsg({ err: "اسم الدخول: أحرف إنجليزية أو أرقام، 3 على الأقل، بدون مسافات" });
     const f = { ...form };
-    if (await act(() => createAccount(f), `تم إنشاء حساب ${f.full_name}`)) {
+    if (await act(async () => { const id = (await createAccount(f)) as string; await setAccountApps(id, f.apps); }, `تم إنشاء حساب ${f.full_name}`)) {
       setSent({ name: f.full_name, login: f.login.toLowerCase(), password: f.password, phone: f.phone });
       setForm({ ...EMPTY, password: newPassword() });
     }
@@ -165,6 +167,12 @@ export default function AccountsPage() {
               <label key={r} className="flex items-center gap-1.5"><input type="checkbox" checked={form.roles.includes(r)} onChange={() => toggleRole(r)} />{CLOUD_ROLE_LABELS[r]}</label>
             ))}</div>
           </Field>
+          <Field label="التطبيقات الأخرى التي يفتحها">
+            <div className="flex flex-wrap gap-3 text-sm" data-testid="apps">{(Object.keys(APP_LABELS) as AppId[]).map((k) => (
+              <label key={k} className="flex items-center gap-1.5"><input type="checkbox" checked={form.apps.includes(k)} onChange={() => setForm((f) => ({ ...f, apps: f.apps.includes(k) ? f.apps.filter((x) => x !== k) : [...f.apps, k] }))} />{APP_LABELS[k]}</label>
+            ))}</div>
+            <p className="mt-1 text-xs text-stone-500">الأكاديمية نفسها تُفتح بالأدوار أعلاه. حساب لطلاقة أو حساباتي فقط: أزل كل الأدوار.</p>
+          </Field>
           <Field label="المركز والقسم">
             <div className="space-y-1.5 text-sm">{centers.filter((c) => c.active).map((c) => (
               <div key={c.id} className="flex flex-wrap items-center gap-3">
@@ -184,17 +192,18 @@ export default function AccountsPage() {
         <div className="lg:col-span-2">
           <Section title={`الحسابات (${accounts.length})`}>
             <TableWrap><table className="table">
-              <thead><tr><th>الاسم</th><th>الأدوار</th><th>المركز والقسم</th><th>الحالة</th><th></th></tr></thead>
+              <thead><tr><th>الاسم</th><th>الأدوار</th><th>المركز والقسم</th><th>التطبيقات</th><th>الحالة</th><th></th></tr></thead>
               <tbody>{accounts.map((a) => (
                 <tr key={a.id}>
                   <td><b>{a.full_name || "—"}</b><div className="text-xs text-stone-400" dir="ltr" style={{ textAlign: "right" }}>{a.username ?? (a.is_founder ? "المؤسس" : "")}</div>{linkedTo.get(a.id) && <div className="text-xs text-emerald-700">مرتبط بـ {linkedTo.get(a.id)}</div>}</td>
                   <td className="text-xs">{a.is_founder ? <Badge tone="gold">المؤسس</Badge> : a.roles.map((r) => CLOUD_ROLE_LABELS[r]).join("، ")}</td>
                   <td className="text-xs">{a.roles.includes("manager") || a.is_founder ? "كل المراكز" : a.scopes.map((s) => `${centerName(s.center_id)} (${SECTION_LABELS[s.section]})`).join("، ") || "—"}</td>
+                  <td className="text-xs">{a.is_founder ? "كلها" : a.apps.map((x) => APP_LABELS[x]).join("، ") || "—"}</td>
                   <td>{a.active ? <Badge tone="green">فعّال</Badge> : <Badge tone="red">معطّل</Badge>}</td>
                   <td className="whitespace-nowrap text-left">{(a.is_founder || a.id === myId) && <div className="flex justify-end">
-                    <button className="btn-ghost btn-sm" disabled={busy} onClick={() => { setSent(null); setForm({ id: a.id, full_name: a.full_name, login: a.username ?? "", password: "", phone: a.phone ?? "", gender: a.gender ?? "", roles: a.roles.length ? a.roles : ["manager"], scopes: a.scopes }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>تعديل اسمي</button>
+                    <button className="btn-ghost btn-sm" disabled={busy} onClick={() => { setSent(null); setForm({ id: a.id, full_name: a.full_name, login: a.username ?? "", password: "", phone: a.phone ?? "", gender: a.gender ?? "", roles: a.roles.length ? a.roles : ["manager"], scopes: a.scopes, apps: a.apps }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>تعديل اسمي</button>
                   </div>}{!a.is_founder && a.id !== myId && <div className="flex flex-wrap justify-end gap-1">
-                    <button className="btn-ghost btn-sm" disabled={busy} onClick={() => { setSent(null); setForm({ id: a.id, full_name: a.full_name, login: a.username ?? "", password: "", phone: a.phone ?? "", gender: a.gender ?? "", roles: a.roles, scopes: a.scopes }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>تعديل</button>
+                    <button className="btn-ghost btn-sm" disabled={busy} onClick={() => { setSent(null); setForm({ id: a.id, full_name: a.full_name, login: a.username ?? "", password: "", phone: a.phone ?? "", gender: a.gender ?? "", roles: a.roles, scopes: a.scopes, apps: a.apps }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>تعديل</button>
                     <button className="btn-ghost btn-sm" disabled={busy} onClick={() => setPw(pw?.id === a.id ? null : { id: a.id, value: newPassword() })}>كلمة مرور</button>
                     {a.phone && <a className="btn-ghost btn-sm" href={waLink({ name: a.full_name, login: a.username ?? "", phone: a.phone })} target="_blank" rel="noreferrer">واتساب</a>}
                     <button className="btn-ghost btn-sm" disabled={busy} onClick={() => act(() => setAccountActive(a.id, !a.active), a.active ? "تم تعطيل الحساب" : "تم تفعيل الحساب")}>{a.active ? "تعطيل" : "تفعيل"}</button>

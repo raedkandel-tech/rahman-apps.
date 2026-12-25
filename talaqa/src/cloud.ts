@@ -85,6 +85,13 @@ export async function finishGoogle(): Promise<{ ok: boolean; msg: string }> {
   return { ok: true, msg: "رُبط حساب Google ✓ تقدّمك يُحفظ تلقائياً" };
 }
 
+/** After signing in at the lock screen with a password: link the backup once (as after Google). */
+export async function linkIfNeeded() {
+  if (new URLSearchParams(location.search).get("via") === "google") return; // finished by useCloudBoot
+  const me = await googleUser();
+  if (me && linkedUid() !== me.id) await finishGoogle();
+}
+
 /** After every change: send a copy a few seconds later (and when the app is hidden). */
 let timer: ReturnType<typeof setTimeout> | undefined, pending = false, started = false;
 const flush = async () => {

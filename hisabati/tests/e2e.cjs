@@ -27,8 +27,16 @@ function makeCloud() {
       }
       if (p === "/auth/v1/user") return json(user);
       if (p === "/auth/v1/logout") return route.fulfill({ status: 204 });
-      if (p === "/auth/v1/token") return json({ access_token: "tok", refresh_token: "ref", expires_in: 3600, token_type: "bearer", user });
       const body = req.postDataJSON?.() ?? {};
+      if (p === "/auth/v1/token") {
+        if (u.searchParams.get("grant_type") === "password") {
+          if (body.password !== "secret1") return json({ error: "invalid_grant", error_description: "Invalid login credentials" }, 400);
+          const tok = body.email === "raed@rahman.app" ? "tok" : "tok-x";
+          return json({ access_token: tok, refresh_token: "ref", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, token_type: "bearer", user });
+        }
+        return json({ access_token: "tok", refresh_token: "ref", expires_in: 3600, token_type: "bearer", user });
+      }
+      if (p === "/rest/v1/rpc/my_access") return json({ ok: req.headers()["authorization"] === "Bearer tok", name: "" });
       if (p === "/rest/v1/rpc/hisabati_backup_put") {
         puts++;
         if (body.p_keep_old && store.has("latest")) store.set("old", store.get("latest"));
@@ -59,6 +67,15 @@ async function main() {
     const total = async (c) => plain(await p.innerText(`[data-testid="total-${c}"]`));
 
     await p.goto(B + "/login/");
+    await p.waitForSelector('[data-testid="access-gate"]', { timeout: 15000 });
+    check("the app opens only with an account", !(await p.isVisible('input[name="confirm"]')));
+    await p.fill('[data-testid="gate-login"]', "someone");
+    await p.fill('[data-testid="gate-password"]', "secret1");
+    await p.click('[data-testid="gate-submit"]');
+    await p.waitForSelector('[data-testid="gate-msg"]');
+    check("an account without this app is refused", (await p.innerText('[data-testid="gate-msg"]')).includes("غير مصرّح"));
+    await p.fill('[data-testid="gate-login"]', "raed");
+    await p.click('[data-testid="gate-submit"]');
     check("login offers Google first", !!(await p.waitForSelector('[data-testid="google-login"]', { timeout: 15000 }).catch(() => null)));
     await p.click("summary:has-text('بلا جيميل')");
     await p.fill('input[name="name"]', "رائد");
@@ -193,7 +210,7 @@ async function main() {
     const q = await ctx2.newPage();
     q.on("pageerror", (e) => errors.push("B: " + e.message));
     await q.goto(B + "/login/");
-    await q.click('[data-testid="google-login"]');
+    await q.click('[data-testid="gate-google"]');
     await q.waitForSelector('[data-testid="balance-card"]', { timeout: 30000 }).catch(async () => console.log("DEBUG2", q.url(), (await q.innerText("body")).slice(0, 400), errors));
     const sypB = plain(await q.innerText('[data-testid="total-SYP"]'));
     check("new phone: data back after Google sign-in", sypB === sypA && (await q.innerText("main")).includes("مواصلات"), `${sypA} | ${sypB}`);

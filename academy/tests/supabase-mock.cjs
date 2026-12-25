@@ -46,6 +46,8 @@ function makeMock() {
       addUser(a.p_login, a.p_password, a.p_full_name, a.p_roles, false, []);
       return users.get(email).id;
     },
+    admin_set_apps: (u, a) => { if (!isMgr(u)) throw new Error("غير مسموح: للمدير فقط"); const t = byId(a.p_user); if (t) t.apps = a.p_apps; return null; },
+    admin_app_access: (u) => (!isMgr(u) ? deny() : [...users.values()].flatMap((x) => (x.apps || []).map((app) => ({ user_id: x.id, app })))),
     academy_teacher_set: (u, a) => {
       if (!can(u, a.p_space)) deny();
       const i = tlinks.findIndex((x) => x.space_id === a.p_space && x.teacher_id === a.p_teacher);

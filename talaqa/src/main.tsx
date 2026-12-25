@@ -1,11 +1,15 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { AccessGate } from "./access";
+import { cloud, googleSignIn, linkIfNeeded } from "./cloud";
 import "./index.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <AccessGate cfg={{ app: "talaqa", title: "طلاقة", color: "#2563eb", client: cloud, google: googleSignIn, after: linkIfNeeded }}>
+      <App />
+    </AccessGate>
   </StrictMode>,
 );
 

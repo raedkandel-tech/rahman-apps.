@@ -1,6 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { AccessGate } from "./access";
+import { cloud, ensureMe, googleSignIn, signIn } from "./cloud";
 import { prepareEngine } from "./asr/engine";
 import "./index.css";
 import { applyLang } from "./i18n";
@@ -10,7 +12,9 @@ applyLang();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <AccessGate cfg={{ app: "rafiq", title: "رفيق الحفظ", color: "#0f766e", client: cloud, google: googleSignIn, password: signIn, after: ensureMe }}>
+      <App />
+    </AccessGate>
   </StrictMode>,
 );
 

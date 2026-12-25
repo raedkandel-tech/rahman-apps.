@@ -32,20 +32,29 @@ const FAKE_MIC = () => {
 };
 
 function makeCloud() {
-  const store = new Map(); let puts = 0;
-  const user = { id: "11111111-2222-3333-4444-555555555555", email: "learner@gmail.com", aud: "authenticated", role: "authenticated", app_metadata: { provider: "google" }, user_metadata: { full_name: "Ahmad Saleh" }, identities: [] };
-  const session = () => ({ access_token: "tok", refresh_token: "ref", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, token_type: "bearer", user });
+  const store = new Map(); let puts = 0; const deny = new Set();
+  const mk = (id, email, name) => ({ id, email, aud: "authenticated", role: "authenticated", app_metadata: { provider: "google" }, user_metadata: { full_name: name }, identities: [] });
+  const users = { learner: mk("11111111-2222-3333-4444-555555555555", "learner@gmail.com", "Ahmad Saleh"), stranger: mk("99999999-2222-3333-4444-555555555555", "stranger@gmail.com", "Stranger") };
+  const session = (who) => ({ access_token: "tok-" + who, refresh_token: "ref-" + who, expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, token_type: "bearer", user: users[who] });
   return {
-    puts: () => puts, store,
+    puts: () => puts, store, deny,
     async handle(route) {
       const req = route.request(), u = new URL(req.url()), p = u.pathname;
       const json = (b, status = 200) => route.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(b) });
       if (req.method() === "OPTIONS") return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
       if (p === "/auth/v1/authorize") return route.fulfill({ status: 302, headers: { location: `${u.searchParams.get("redirect_to")}&code=abc123` } });
-      if (p === "/auth/v1/token") return json(session());
-      if (p === "/auth/v1/user") return json(user);
-      if (p === "/auth/v1/logout") return route.fulfill({ status: 204 });
       const body = req.postDataJSON?.() ?? {};
+      const who = ((req.headers()["authorization"] || "").match(/tok-(\w+)/) || [])[1];
+      if (p === "/auth/v1/token") {
+        if (u.searchParams.get("grant_type") === "password") {
+          const w = (body.email || "").split("@")[0];
+          return users[w] && body.password === "secret1" ? json(session(w)) : json({ error: "invalid_grant", error_description: "Invalid login credentials" }, 400);
+        }
+        return json(session("learner"));
+      }
+      if (p === "/auth/v1/user") return json(users[who] || users.learner);
+      if (p === "/auth/v1/logout") return route.fulfill({ status: 204 });
+      if (p === "/rest/v1/rpc/my_access") return json({ ok: who === "learner" && !deny.has(who), name: "" });
       if (p === "/rest/v1/rpc/app_backup_put") { puts++; store.set(body.p_app, body.p_data); return json(new Date().toISOString()); }
       if (p === "/rest/v1/rpc/app_backup_get") return json(store.has(body.p_app) ? [{ data: store.get(body.p_app), updated_at: new Date().toISOString() }] : []);
       return json({ message: "not mocked " + p }, 404);
@@ -70,10 +79,20 @@ async function main() {
 
     // start
     await p.goto(B + "/");
-    check("first screen offers Google", await p.isVisible('[data-testid="google-login"]'));
-    await p.click("text=لنبدأ");
-    await p.fill('[data-name="first"]', "أحمد");
-    await p.click("[data-begin]");
+    await p.waitForSelector('[data-testid="access-gate"]');
+    check("the app opens only with an account", await p.isVisible('[data-testid="gate-google"]') && !(await p.isVisible("text=لنبدأ")));
+    await p.fill('[data-testid="gate-login"]', "stranger");
+    await p.fill('[data-testid="gate-password"]', "secret1");
+    await p.click('[data-testid="gate-submit"]');
+    await p.waitForSelector('[data-testid="gate-msg"]');
+    check("an account without this app is refused", (await p.innerText('[data-testid="gate-msg"]')).includes("غير مصرّح"));
+    await p.fill('[data-testid="gate-login"]', "learner");
+    await p.fill('[data-testid="gate-password"]', "wrong!!");
+    await p.click('[data-testid="gate-submit"]');
+    await p.waitForFunction(() => document.querySelector('[data-testid="gate-msg"]')?.textContent?.includes("غير صحيحة"));
+    check("a wrong password is refused", true);
+    await p.fill('[data-testid="gate-password"]', "secret1");
+    await p.click('[data-testid="gate-submit"]');
     await p.waitForSelector("text=الطلاقة في 30 يوماً");
     check("the 30-day course is on the home screen", true);
 
@@ -171,11 +190,9 @@ async function main() {
     check("translation is blurred until tapped", blur.includes("blur") && after === "none", `${blur} / ${after}`);
 
     // Google: link, then the progress travels to a new phone
-    await p.goto(B + "/#/settings");
-    await p.click('[data-testid="cloud-card"] [data-testid="google-login"]');
-    await p.waitForSelector('[data-testid="cloud-toast"]', { timeout: 20000 });
-    check("linking Google saves a copy", cloud.puts() >= 1 && cloud.store.has("talaqa"), await p.innerText('[data-testid="cloud-toast"]'));
+    check("signing in links the automatic backup", cloud.puts() >= 1 && cloud.store.has("talaqa"), String(cloud.puts()));
     const before = cloud.puts();
+    await p.goto(B + "/#/settings");
     await p.goto(B + "/#/lesson/fluency/fl-02/learn");
     await p.click("text=ابدأ التعلّم");
     for (let i = 0; i < 8; i++) await p.click("button.btn-primary.flex-1");
@@ -188,7 +205,7 @@ async function main() {
     const q = await ctx2.newPage();
     q.on("pageerror", (e) => errors.push("B: " + e.message));
     await q.goto(B + "/");
-    await q.click('[data-testid="google-login"]');
+    await q.click('[data-testid="gate-google"]');
     await q.waitForSelector('[data-testid="cloud-toast"]', { timeout: 20000 });
     const sB = await q.evaluate(() => JSON.parse(localStorage.getItem("talaqa:v1")));
     check("new phone: progress back after Google sign-in", sB.started && sB.done["fl-02:learn"] && (sB.talks || []).length >= 3);
@@ -202,6 +219,11 @@ async function main() {
     await p.goto(B + "/#/p/fluency");
     await sleep(500);
     check("course home opens on week 1", (await p.innerText("body")).includes("الأسبوع 1"));
+    // the account is stopped (or the app taken off it): the app closes at the next opening
+    cloud.deny.add("learner");
+    await p.reload();
+    await p.waitForSelector('[data-testid="access-gate"]', { timeout: 10000 }).catch(() => {});
+    check("a stopped account is locked out at the next opening", await p.isVisible('[data-testid="access-gate"]'));
     check("no page errors", errors.length === 0, errors.slice(0, 3).join(" | "));
   } finally {
     await br.close();

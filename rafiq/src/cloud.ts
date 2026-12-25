@@ -9,7 +9,7 @@ const KEY = "sb_publishable_WOwSV06zfqirtdkJ0xptcA_56C9D2za"; // public key: the
 const DOMAIN = "rahman.app";
 
 let client: SupabaseClient | null = null;
-export const cloud = () => (client ??= createClient(URL, KEY, { auth: { storageKey: "rafiq_cloud", persistSession: true, autoRefreshToken: true } }));
+export const cloud = () => (client ??= createClient(URL, KEY, { auth: { storageKey: "rafiq_cloud", persistSession: true, autoRefreshToken: true, flowType: "pkce" } }));
 
 export type Me = { id: string; name: string; roles: string[]; reviewer: boolean; student: boolean };
 const ME_KEY = "rafiq:me";
@@ -43,12 +43,19 @@ export async function signIn(login: string, password: string): Promise<string | 
   try {
     const { data, error } = await cloud().auth.signInWithPassword({ email: loginToEmail(login), password });
     if (error) return /banned/i.test(error.message) ? L("هذا الحساب موقوف، راجع إدارة المدرسة", "This account is suspended; contact the school") : /invalid/i.test(error.message) ? L("اسم المستخدم أو كلمة المرور غير صحيحة", "Wrong username or password") : error.message;
-    const uid = data.user!.id;
+    const err = await loadMe(data.user!.id, login);
+    if (err) await cloud().auth.signOut();
+    return err;
+  } catch {
+    return L("لا يوجد اتصال بالإنترنت", "No internet connection");
+  }
+}
+
+/** the account's name and roles (after a password or Google sign-in) */
+async function loadMe(uid: string, login: string): Promise<string | null> {
+  try {
     const [p, r] = await Promise.all([cloud().from("profiles").select("full_name, username, active").eq("id", uid).single(), cloud().from("user_roles").select("role").eq("user_id", uid)]);
-    if (p.error) {
-      await cloud().auth.signOut();
-      return L("تعذّرت قراءة بيانات الحساب من الخادم", "Could not read the account from the server");
-    }
+    if (p.error) return L("تعذّرت قراءة بيانات الحساب من الخادم", "Could not read the account from the server");
     const roles = (r.data ?? []).map((x) => x.role as string);
     setMe({
       id: uid,
@@ -62,6 +69,18 @@ export async function signIn(login: string, password: string): Promise<string | 
     return L("لا يوجد اتصال بالإنترنت", "No internet connection");
   }
 }
+/** the lock screen: Google, and the roles of an account that came back from Google */
+export async function googleSignIn() {
+  const { error } = await cloud().auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname + "?via=google" } });
+  if (error) throw new Error(error.message);
+}
+export async function ensureMe() {
+  const q = new URLSearchParams(location.search);
+  if (q.get("via") || q.get("code")) history.replaceState(null, "", location.pathname + location.hash);
+  const u = (await cloud().auth.getSession()).data.session?.user;
+  if (u && getMe()?.id !== u.id) await loadMe(u.id, (u.email ?? "").split("@")[0]);
+}
+
 export async function signOut() {
   try {
     await cloud().auth.signOut();
