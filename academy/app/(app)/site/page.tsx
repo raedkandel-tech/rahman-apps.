@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { requireUser } from "@/lib/auth";
 import { cloudError, cloudMe } from "@/lib/cloud";
 import {
-  PAY_LABELS, PROGRAM_IDS, STATUS_LABELS, deleteRequest, loadRequests, loadSite, saveSite, setRequest,
+  PAY_LABELS, PRICE_LABELS, PROGRAM_IDS, regionOf, type PriceKey, STATUS_LABELS, deleteRequest, loadRequests, loadSite, saveSite, setRequest,
   type RequestStatus, type SiteRequest, type SiteSettings,
 } from "@/lib/site";
 import { Badge, Field, PageHeader, Section, TableWrap } from "@/components/ui";
@@ -83,7 +83,8 @@ export default function SitePage() {
                     <td className="whitespace-nowrap text-xs">{date(r.created_at)}</td>
                     <td><b>{r.name}</b><div className="text-xs text-stone-500">{r.gender === "f" ? "أنثى" : r.gender === "m" ? "ذكر" : ""}{r.age ? ` · ${r.age} سنة` : ""}{r.pref_time ? ` · ${r.pref_time}` : ""}</div>
                       {r.notes && <div className="mt-1 max-w-xs text-xs text-stone-600">«{r.notes}»</div>}</td>
-                    <td><a href={waTo(r)} target="_blank" rel="noreferrer" className="link" dir="ltr">+{r.phone}</a></td>
+                    <td><a href={waTo(r)} target="_blank" rel="noreferrer" className="link" dir="ltr">+{r.phone}</a>
+                      <div><Badge tone={r.phone.startsWith("963") ? "green" : "blue"}>{regionOf(r.phone)}</Badge></div></td>
                     <td>{r.country ?? "—"}</td>
                     <td>{programName(r.program)}</td>
                     <td className="whitespace-nowrap">{r.plan ? `${r.plan} حصة` : "—"}</td>
@@ -117,17 +118,26 @@ export default function SitePage() {
             </div>
           </Section>
 
-          <Section title="الأسعار (لكل البرامج)">
-            <div className="space-y-3 p-5">
-              {site.plans.map((p, i) => (
-                <div key={i} className="flex flex-wrap items-end gap-3" data-testid="plan-row">
-                  <Field label="عدد الحصص في الشهر"><input type="number" min={1} max={60} className="input w-32" value={p.lessons} required
-                    onChange={(e) => set({ plans: site.plans.map((x, j) => (j === i ? { ...x, lessons: +e.target.value } : x)) })} /></Field>
-                  <Field label="السعر بالدولار"><input type="number" min={0} step="0.5" className="input w-32" value={p.usd} required data-testid="plan-usd"
-                    onChange={(e) => set({ plans: site.plans.map((x, j) => (j === i ? { ...x, usd: +e.target.value } : x)) })} /></Field>
-                  <button type="button" className="btn-ghost btn-sm text-red-600" disabled={site.plans.length < 2} onClick={() => set({ plans: site.plans.filter((_, j) => j !== i) })}>حذف</button>
-                </div>))}
-              <button type="button" className="btn-ghost btn-sm" onClick={() => set({ plans: [...site.plans, { lessons: 20, usd: 50 }] })}>+ خطة أخرى</button>
+          <Section title="الأسعار">
+            <p className="px-5 pt-4 text-sm text-stone-500">يرى كل زائر جدولاً واحداً حسب مكانه: من في سوريا يرى أسعار سوريا فقط، ومن خارجها يرى أسعار الخارج فقط.</p>
+            <div className="grid gap-6 p-5 lg:grid-cols-2">
+              {(["world", "syria", "worldAdv", "syriaAdv"] as PriceKey[]).map((key) => {
+                const list = site.prices[key];
+                const put = (l: typeof list) => set({ prices: { ...site.prices, [key]: l } });
+                return (
+                  <div key={key} className="space-y-2 rounded-xl border border-stone-200 p-4" data-testid={`prices-${key}`}>
+                    <p className="font-bold text-brand-900">{PRICE_LABELS[key]}</p>
+                    {list.map((p, i) => (
+                      <div key={i} className="flex flex-wrap items-end gap-2">
+                        <Field label="حصص في الشهر"><input type="number" min={1} max={60} className="input w-24" value={p.lessons} required
+                          onChange={(e) => put(list.map((x, j) => (j === i ? { ...x, lessons: +e.target.value } : x)))} /></Field>
+                        <Field label="السعر $"><input type="number" min={0} step="0.5" className="input w-24" value={p.usd} required data-testid="plan-usd"
+                          onChange={(e) => put(list.map((x, j) => (j === i ? { ...x, usd: +e.target.value } : x)))} /></Field>
+                        <button type="button" className="btn-ghost btn-sm text-red-600" disabled={list.length < 2} onClick={() => put(list.filter((_, j) => j !== i))}>حذف</button>
+                      </div>))}
+                    <button type="button" className="btn-ghost btn-sm" onClick={() => put([...list, { lessons: 20, usd: list[list.length - 1]?.usd ?? 0 }])}>+ خطة</button>
+                  </div>);
+              })}
             </div>
           </Section>
 

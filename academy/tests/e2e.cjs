@@ -367,7 +367,7 @@ async function main() {
     await a.goto(B + "/site/");
     await a.waitForSelector('[data-testid="requests"]', { timeout: 20000 });
     body = await text(a);
-    check("the website's registration requests are listed in the academy", body.includes("طالب من الموقع") && body.includes("الحفظ الغيبي") && body.includes("PayPal"));
+    check("the website's registration requests are listed in the academy", body.includes("طالب من الموقع") && body.includes("الحفظ الغيبي") && body.includes("PayPal") && body.includes("خارج سوريا"));
     await a.selectOption('[data-testid="req-status"]', "contacted");
     await a.waitForFunction(() => document.body.innerText.includes("تم تحديث الحالة"), null, { timeout: 15000 });
     check("a request's state is saved", mock.site.reqs[0].status === "contacted");
@@ -375,7 +375,7 @@ async function main() {
     await a.locator('[data-testid="plan-usd"]').first().fill("25");
     await a.click('[data-testid="site-save"]');
     await a.waitForFunction(() => document.body.innerText.includes("تم الحفظ"), null, { timeout: 15000 });
-    check("the website's prices are changed from the academy", mock.site.config?.plans?.[0]?.usd === 25 && mock.site.config?.shamcash?.account === "1760259286050109");
+    check("the website's prices are changed from the academy", mock.site.config?.prices?.world?.[0]?.usd === 25 && mock.site.config?.prices?.syriaAdv?.[2]?.usd === 30 && mock.site.config?.shamcash?.account === "1760259286050109");
 
     const errs = [...a.errors, ...b.errors, ...t.errors, ...p.errors, ...c.errors, ...d.errors, ...e.errors, ...g.errors];
     check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));

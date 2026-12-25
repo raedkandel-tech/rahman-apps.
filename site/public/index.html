@@ -99,6 +99,9 @@ section{padding:76px 0}
 .price .amt{font-size:34px;font-weight:700;color:var(--g7);margin:10px 0 0;line-height:1.2}
 .price .per{color:var(--muted);font-size:14px;margin-bottom:12px}
 .price.mid{border:2px solid var(--gold);box-shadow:0 14px 34px rgba(212,171,69,.2)}
+.adv-h{text-align:center;color:var(--g8);font-size:20px;margin:34px 0 14px}
+#price-adv .price{padding:18px}
+#price-adv .amt{font-size:28px}
 .price .ask{font-size:18px;font-weight:700;color:var(--g7);margin:14px 0}
 .price ul{list-style:none;padding:0;margin:0 0 16px;font-size:14px;color:var(--muted);flex:1}
 .price li{padding:4px 0;border-bottom:1px dashed var(--line)}
@@ -248,9 +251,12 @@ footer a{color:var(--gold2);text-decoration:none}
     <div class="head reveal">
       <div class="k"><span lang="ar">الأسعار</span><span lang="en">Prices</span></div>
       <h2 lang="ar">رسوم شهرية واضحة</h2><h2 lang="en">Clear monthly fees</h2>
-      <p lang="ar">السعر نفسه لكل البرامج، ويتغيّر بعدد الحصص في الشهر فقط. بالدولار الأمريكي.</p><p lang="en">The same price for every program; it depends only on the number of lessons a month. In US dollars.</p>
+      <p lang="ar">بالدولار الأمريكي، حسب عدد الحصص في الشهر.</p><p lang="en">In US dollars, by the number of lessons a month.</p>
     </div>
     <div class="grid g3" id="price-list"></div>
+    <h3 class="adv-h"><span lang="ar">الإجازة بالسند المتصل والقراءات العشر</span><span lang="en">Ijazah and the Ten Qira'at</span></h3>
+    <div class="grid g3" id="price-adv"></div>
+    <p class="note" id="region-note"></p>
     <p class="note" lang="ar">لأي سؤال عن الأسعار أو طريقة الدفع، تواصل معنا على واتساب.</p>
     <p class="note" lang="en">For any question about prices or payment, message us on WhatsApp.</p>
   </div>
@@ -344,11 +350,19 @@ footer a{color:var(--gold2);text-decoration:none}
    القيم هنا تظهر فقط إن لم يصل الموقع إلى الخادم.                      */
 const CLOUD = "https://htggywpbbaceijxiixyf.supabase.co", CLOUD_KEY = "sb_publishable_WOwSV06zfqirtdkJ0xptcA_56C9D2za";
 let WHATSAPP = "963930065181";
-let PLANS = [
-  { lessons: 8, usd: 20 },
-  { lessons: 12, usd: 30 },
-  { lessons: 16, usd: 40 },
-];
+// one price list per place of residence; the ijazah and the qira'at have their own
+let PRICES = {
+  syria: [{ lessons: 8, usd: 10 }, { lessons: 12, usd: 15 }, { lessons: 16, usd: 20 }],
+  world: [{ lessons: 8, usd: 25 }, { lessons: 12, usd: 35 }, { lessons: 16, usd: 45 }],
+  syriaAdv: [{ lessons: 8, usd: 15 }, { lessons: 12, usd: 22 }, { lessons: 16, usd: 30 }],
+  worldAdv: [{ lessons: 8, usd: 35 }, { lessons: 12, usd: 50 }, { lessons: 16, usd: 65 }],
+};
+const ADV = ["ijaza", "qiraat"];
+// where the visitor lives: the device's time zone name (not changed by a VPN), else Cloudflare's country
+const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } })();
+const FORCED = new URLSearchParams(location.search).get("r");
+let REGION = FORCED === "sy" ? "syria" : FORCED === "world" ? "world" : TZ === "Asia/Damascus" ? "syria" : "world";
+const plansFor = (adv) => PRICES[REGION + (adv ? "Adv" : "")];
 let SHAM = { account: "1760259286050109", name: "" };
 let PAYPAL = { email: "abdulah.aldebbi@icloud.com", me: "" };
 let NOTICE = { ar: "", en: "" };
@@ -404,16 +418,24 @@ $("#progs").innerHTML = shownPrograms().map((p, i) => `
     <a class="btn ${p.star ? "btn-gold" : "btn-green"} go" href="#register" data-pick="${p.id}">${both("سجّل في البرنامج", "Join this program")}</a>
   </article>`).join("");
 
-$("#price-list").innerHTML = PLANS.map((x, i) => {
+const priceCard = (x, i, adv) => {
   const w = +(x.lessons / 4).toFixed(1), per = +(x.usd / x.lessons).toFixed(2);
   return `<div class="card price reveal${i === 1 ? " mid" : ""}">${both(planAr(x), planEn(x), "h3")}
     <div class="amt">$${esc(x.usd)}</div><div class="per">${both("شهرياً", "per month")}</div>
-    <ul lang="ar"><li>${esc(WEEK_AR[w] || w + " حصص في الأسبوع")}</li><li>${per}$ للحصة الواحدة</li><li>لكل البرامج</li></ul>
-    <ul lang="en"><li>${w} lessons a week</li><li>$${per} per lesson</li><li>Any of our programs</li></ul>
-    <a class="btn ${i === 1 ? "btn-gold" : "btn-green"}" href="#register" data-plan="${x.lessons}">${both("اختر هذه الخطة", "Choose this plan")}</a></div>`;
-}).join("");
+    <ul lang="ar"><li>${esc(WEEK_AR[w] || w + " حصص في الأسبوع")}</li><li>${per}$ للحصة الواحدة</li>${adv ? "" : "<li>القراءة، الإتقان، الحفظ</li>"}</ul>
+    <ul lang="en"><li>${w} lessons a week</li><li>$${per} per lesson</li>${adv ? "" : "<li>Reading, mastery, memorization</li>"}</ul>
+    <a class="btn ${i === 1 && !adv ? "btn-gold" : "btn-green"}" href="#register" data-plan="${x.lessons}" data-adv="${adv ? 1 : 0}">${both("اختر هذه الخطة", "Choose this plan")}</a></div>`;
+};
+$("#price-list").innerHTML = plansFor(false).map((x, i) => priceCard(x, i, false)).join("");
+const showAdv = PROGRAMS.some((p) => ADV.includes(p.id) && p.show !== false);
+$("#price-adv").innerHTML = showAdv ? plansFor(true).map((x, i) => priceCard(x, i, true)).join("") : "";
+$(".adv-h").hidden = !showAdv;
+$("#region-note").innerHTML = REGION === "world"
+  ? both("السعر حسب بلد إقامة الطالب. مقيم داخل سوريا؟ راسلنا على واتساب.", "Prices follow the student's country of residence.")
+  : both("السعر حسب بلد إقامة الطالب.", "Prices follow the student's country of residence.");
 
-const planOptions = () => PLANS.map((x, i) => `<option value="${i}">${esc(planAr(x))} — ${esc(x.usd)}$</option>`).join("");
+const ppPlans = () => [...plansFor(false).map((x) => ({ ...x, adv: false })), ...(showAdv ? plansFor(true).map((x) => ({ ...x, adv: true })) : [])];
+const planOptions = () => ppPlans().map((x, i) => `<option value="${i}">${esc(planAr(x))}${x.adv ? " (إجازة/قراءات)" : ""} — ${esc(x.usd)}$</option>`).join("");
 const copyBtn = (v) => `<button type="button" data-copy="${esc(v)}">${both("نسخ", "Copy")}</button>`;
 const cards = [];
 if (SHAM.account) cards.push(`<div class="card reveal" data-testid="pay-sham">
@@ -436,7 +458,7 @@ if (PAYPAL.email || PAYPAL.me) cards.push(`<div class="card reveal" data-testid=
 $("#payment").hidden = !cards.length;
 $("#pay-list").innerHTML = cards.join("");
 const pp = $("#pp-plan");
-if (pp) { pp.value = String(Math.min(1, PLANS.length - 1)); const go = () => ($("#pp-go").href = paypalUrl(PLANS[+pp.value])); pp.onchange = go; go(); }
+if (pp) { const list = ppPlans(); pp.value = String(Math.min(1, list.length - 1)); const go = () => ($("#pp-go").href = paypalUrl(list[+pp.value])); pp.onchange = go; go(); }
 
 const nb = $("#notice"), nt = NOTICE.ar || NOTICE.en;
 nb.hidden = !nt;
@@ -451,7 +473,7 @@ function fillSelects() {
   prog.innerHTML = `<option value="">${en ? "Choose a program" : "اختر البرنامج"}</option>` + shownPrograms().map((p) => `<option value="${p.id}">${esc(en ? p.en : p.ar)}</option>`).join("");
   prog.value = keep;
   const plan = $("#plan"), keepPlan = plan.value;
-  plan.innerHTML = `<option value="">${en ? "Not sure yet" : "لم أحدد بعد"}</option>` + PLANS.map((x) => `<option value="${x.lessons}">${esc(en ? planEn(x) + " — $" + x.usd : planAr(x) + " — " + x.usd + "$")}</option>`).join("");
+  plan.innerHTML = `<option value="">${en ? "Not sure yet" : "لم أحدد بعد"}</option>` + plansFor(ADV.includes(prog.value)).map((x) => `<option value="${x.lessons}">${esc(en ? planEn(x) + " — $" + x.usd : planAr(x) + " — " + x.usd + "$")}</option>`).join("");
   plan.value = keepPlan;
   const pay = $("#pay"), keepPay = pay.value;
   pay.innerHTML = `<option value="">${en ? "Not sure yet" : "لم أحدد بعد"}</option>` +
@@ -470,6 +492,7 @@ function setLang(l) {
   try { localStorage.setItem("lang", l); } catch {}
   fillSelects();
 }
+$("#program").addEventListener("change", fillSelects);
 $("#lang").onclick = () => setLang(document.documentElement.lang === "en" ? "ar" : "en");
 let first = "ar";
 try { first = localStorage.getItem("lang") || "ar"; } catch {}
@@ -478,13 +501,17 @@ const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => e
 render();
 setLang(first);
 
+if (!FORCED && REGION === "world") fetch("/where", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+  if (j && j.c === "SY") { REGION = "syria"; render(); fillSelects(); }
+}).catch(() => {});
+
 // the academy's own settings (prices, programs, accounts): read once, then shown
 const rpc = (fn, body, keepalive) => fetch(`${CLOUD}/rest/v1/rpc/${fn}`, { method: "POST", keepalive, headers: { apikey: CLOUD_KEY, "content-type": "application/json" }, body: JSON.stringify(body || {}) });
 rpc("site_config").then((r) => (r.ok ? r.json() : null)).then((c) => {
   if (!c || typeof c !== "object") return;
   if (/^\d{8,15}$/.test(c.whatsapp || "")) WHATSAPP = c.whatsapp;
-  const plans = (c.plans || []).filter((x) => x && +x.lessons > 0 && +x.usd >= 0).map((x) => ({ lessons: +x.lessons, usd: +x.usd }));
-  if (plans.length) PLANS = plans;
+  const ok = (l) => (Array.isArray(l) ? l : []).filter((x) => x && +x.lessons > 0 && +x.usd >= 0).map((x) => ({ lessons: +x.lessons, usd: +x.usd }));
+  for (const k of Object.keys(PRICES)) { const l = ok(c.prices && c.prices[k]); if (l.length) PRICES[k] = l; }
   if (c.shamcash) SHAM = { account: String(c.shamcash.account || ""), name: String(c.shamcash.name || "") };
   if (c.paypal) PAYPAL = { email: String(c.paypal.email || ""), me: String(c.paypal.me || "") };
   if (c.notice) NOTICE = { ar: String(c.notice.ar || ""), en: String(c.notice.en || "") };
@@ -500,9 +527,15 @@ rpc("site_config").then((r) => (r.ok ? r.json() : null)).then((c) => {
 
 document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-pick]");
-  if (a) $("#program").value = a.dataset.pick;
+  if (a) { $("#program").value = a.dataset.pick; fillSelects(); }
   const b = e.target.closest("[data-plan]");
-  if (b) $("#plan").value = b.dataset.plan;
+  if (b) {
+    const adv = b.dataset.adv === "1", prog = $("#program");
+    if (adv && !ADV.includes(prog.value)) prog.value = "ijaza";
+    if (!adv && ADV.includes(prog.value)) prog.value = "";
+    fillSelects();
+    $("#plan").value = b.dataset.plan;
+  }
   const c = e.target.closest("[data-copy]");
   if (c) {
     const done = () => { const t = c.innerHTML; c.textContent = document.documentElement.lang === "en" ? "Copied ✓" : "تم النسخ ✓"; setTimeout(() => (c.innerHTML = t), 1500); };

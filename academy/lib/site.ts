@@ -2,10 +2,16 @@
 import { cloud } from "./cloud";
 
 export type Plan = { lessons: number; usd: number };
+export type PriceKey = "syria" | "world" | "syriaAdv" | "worldAdv";
+export const PRICE_LABELS: Record<PriceKey, string> = {
+  world: "خارج سوريا: القراءة والإتقان والحفظ", syria: "داخل سوريا: القراءة والإتقان والحفظ",
+  worldAdv: "خارج سوريا: الإجازة والقراءات العشر", syriaAdv: "داخل سوريا: الإجازة والقراءات العشر",
+};
 export type ProgramText = { show: boolean; ar: string; en: string; dAr: string; dEn: string };
 export type SiteSettings = {
   whatsapp: string;
-  plans: Plan[];
+  /** by the student's place of residence; *Adv = the ijazah and the ten qira'at */
+  prices: Record<PriceKey, Plan[]>;
   shamcash: { account: string; name: string };
   paypal: { email: string; me: string };
   programs: Record<string, ProgramText>;
@@ -16,7 +22,12 @@ export type SiteSettings = {
 export const PROGRAM_IDS = ["rashidi", "itqan", "hifz", "ijaza", "qiraat"] as const;
 export const DEFAULT_SITE: SiteSettings = {
   whatsapp: "963930065181",
-  plans: [{ lessons: 8, usd: 20 }, { lessons: 12, usd: 30 }, { lessons: 16, usd: 40 }],
+  prices: {
+    syria: [{ lessons: 8, usd: 10 }, { lessons: 12, usd: 15 }, { lessons: 16, usd: 20 }],
+    world: [{ lessons: 8, usd: 25 }, { lessons: 12, usd: 35 }, { lessons: 16, usd: 45 }],
+    syriaAdv: [{ lessons: 8, usd: 15 }, { lessons: 12, usd: 22 }, { lessons: 16, usd: 30 }],
+    worldAdv: [{ lessons: 8, usd: 35 }, { lessons: 12, usd: 50 }, { lessons: 16, usd: 65 }],
+  },
   shamcash: { account: "1760259286050109", name: "" },
   paypal: { email: "abdulah.aldebbi@icloud.com", me: "" },
   programs: {
@@ -36,7 +47,10 @@ export function mergeSite(stored: Partial<SiteSettings> | null | undefined): Sit
   for (const id of PROGRAM_IDS) programs[id] = { ...DEFAULT_SITE.programs[id], ...(s.programs?.[id] ?? {}) };
   return {
     whatsapp: s.whatsapp || DEFAULT_SITE.whatsapp,
-    plans: Array.isArray(s.plans) && s.plans.length ? s.plans : DEFAULT_SITE.plans,
+    prices: Object.fromEntries((Object.keys(DEFAULT_SITE.prices) as PriceKey[]).map((k) => {
+      const l = s.prices?.[k];
+      return [k, Array.isArray(l) && l.length ? l : DEFAULT_SITE.prices[k]];
+    })) as Record<PriceKey, Plan[]>,
     shamcash: { ...DEFAULT_SITE.shamcash, ...(s.shamcash ?? {}) },
     paypal: { ...DEFAULT_SITE.paypal, ...(s.paypal ?? {}) },
     programs,
@@ -47,6 +61,8 @@ export function mergeSite(stored: Partial<SiteSettings> | null | undefined): Sit
 export type RequestStatus = "new" | "contacted" | "enrolled" | "cancelled";
 export const STATUS_LABELS: Record<RequestStatus, string> = { new: "جديد", contacted: "تم التواصل", enrolled: "سُجّل", cancelled: "ملغى" };
 export const PAY_LABELS: Record<string, string> = { shamcash: "شام كاش", paypal: "PayPal", later: "لاحقاً" };
+/** from the WhatsApp number: +963 lives in Syria */
+export const regionOf = (phone: string) => (phone.startsWith("963") ? "داخل سوريا" : "خارج سوريا");
 export type SiteRequest = {
   id: number; created_at: string; name: string; age: number | null; gender: "m" | "f" | null; phone: string;
   country: string | null; program: string | null; plan: number | null; pref_time: string | null; pay_method: string | null;
