@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Q, ar, arQ, ayahNo, hasBasmalaHeader, juzOf, pageOf, pageRange, search, suraName, suraOf, suraFirstPage, suraTitle, suraNameAr } from "./quran";
 import { getState, markRead, setSetting, setState, toggleBookmark, useStore } from "./store";
-import { Icon, Nav, Sheet, go, replaceHash, toast } from "./ui";
+import { Icon, Nav, Sheet, go, recitePageHref, replaceHash, toast } from "./ui";
 import { RULES, ayahTajweed, pieces, rulesIn } from "./tajweed";
 import { RECITERS, playAyat, stopAudio, downloadSura, isDownloaded } from "./audio";
 import { MushafPage, usePageReady } from "./mushafpage";
@@ -414,7 +414,7 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
                   {playing >= 0 ? `${suraName(suraOf(playing))} · ${L("الآية", "ayah")} ${ar(ayahNo(playing))}` : L("القارئ والتكرار ←", "Reciter & repeat")}
                 </div>
               </button>
-              <button onClick={() => go(`#/rp/${page}/voice`)} className="flex shrink-0 items-center gap-1 rounded-full bg-gold-50 px-3 py-2 text-sm font-bold text-gold-700 ring-1 ring-gold-100" aria-label={L("سمِّع هذه الصفحة", "Recite this page")} data-testid="recite-page">
+              <button onClick={() => go(recitePageHref(page))} className="flex shrink-0 items-center gap-1 rounded-full bg-gold-50 px-3 py-2 text-sm font-bold text-gold-700 ring-1 ring-gold-100" aria-label={L("سمِّع هذه الصفحة", "Recite this page")} data-testid="recite-page">
                 <Icon name="mic" className="size-4" />
                 {L("سمِّع", "Recite")}
               </button>
@@ -447,7 +447,7 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
               />
               <Act icon="copy" label={L("نسخ", "Copy")} onClick={() => copyAyah(sel)} testid="copy-ayah" />
               <Act icon="share" label={L("مشاركة", "Share")} onClick={() => shareAyah(sel)} />
-              <Act icon="mic" label={L("تسميع", "Recite")} onClick={() => go(`#/setup/${suraOf(sel)}/${ayahNo(sel)}`)} />
+              <Act icon="mic" label={L("تسميع", "Recite")} onClick={() => go(recitePageHref(pageOf(sel)))} />
             </div>
             <AyahRules a={sel} />
             <TafsirBody ayah={sel} onChange={(a) => setSel(a)} />

@@ -134,6 +134,43 @@ function SubPage({ sub }: { sub: Sub }) {
   if (sub === "recite")
     return (
       <>
+        <section>
+          <div className="mb-2 px-2 text-[15px] text-stone-500">{L("طريقة التسميع (زر «تسميع» يبدأ من صفحتك مباشرة)", "How you recite (the Recite button starts on your page)")}</div>
+          <Choice
+            value={s.reciteMode ?? "voice"}
+            onChange={(v) => setSetting("reciteMode", v)}
+            testid="rmode"
+            options={[
+              ["voice", L("تسميع بالصوت", "By voice"), L("تقرأ والتطبيق يتابعك وينبّهك عند الخطأ", "You recite; the app follows and flags mistakes")],
+              ["self", L("تسميع ذاتي", "By yourself"), L("تكشف الكلمات بنفسك وتعلّم أخطاءك", "You reveal the words and mark your mistakes")],
+            ] as const}
+          />
+        </section>
+        <section>
+          <div className="mb-2 px-2 text-[15px] text-stone-500">{L("الآيات أثناء التسميع", "The ayat while reciting")}</div>
+          <Choice
+            value={s.reciteShow ?? "hide"}
+            onChange={(v) => setSetting("reciteShow", v)}
+            testid="rshow"
+            options={[
+              ["hide", L("مخفية (حفظ)", "Hidden (memorization)")],
+              ["follow", L("ظاهرة (تلاوة)", "Shown (reading)")],
+            ] as const}
+          />
+        </section>
+        <section>
+          <div className="mb-2 px-2 text-[15px] text-stone-500">{L("دقة تصحيح الكلمات", "How strictly words are checked")}</div>
+          <Choice
+            value={s.precision ?? 1}
+            onChange={(v) => setSetting("precision", v)}
+            testid="prec"
+            options={[
+              [0, L("دقيقة", "Strict"), L("أي اختلاف في الكلمة خطأ", "Any difference is a mistake")],
+              [1, L("عادية (يُنصح بها)", "Normal (recommended)"), L("تكشف الكلمة الخطأ ولو تشابهت (يعلمون/يعملون)", "Catches a wrong word even when it looks alike")],
+              [2, L("متساهلة", "Lenient"), L("تتجاوز الكلمات المتقاربة — قد تفوتها أخطاء", "Lets close words pass — may miss mistakes")],
+            ] as const}
+          />
+        </section>
         <div className="divide-y divide-stone-100 rounded-3xl bg-white px-4 ring-1 ring-stone-200/70">
           <Toggle on={s.sound} onChange={(v) => setSetting("sound", v)} label={L("الجرس والتنبيهات الصوتية", "Bell and sounds")} sub={L("جرس عند بدء القراءة، وصوت عند الخطأ", "A bell when you start, a sound on a mistake")} />
           <Toggle on={s.record} onChange={(v) => setSetting("record", v)} label={L("تسجيل تلاوتي", "Record my recitation")} sub={L("تسمعها بعد التسميع (آخر 15 تلاوة، على جهازك فقط)", "Listen to it afterwards (last 15, on this device only)")} />

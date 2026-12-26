@@ -193,7 +193,7 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
   const listener = useRef<Listener | QuranListener | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   // listening follows the memorization only (the words), not the details of pronunciation and tajweed
-  const tol = 2 as const;
+  const tol = settings.precision ?? 1;
   // the printed mushaf pages this recitation covers: hidden words keep their place on the page
   const mPages = useMemo(() => {
     const out: number[] = [];

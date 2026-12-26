@@ -1,6 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ar } from "./quran";
 import { EN, L, LOCALE } from "./i18n";
+import { getState } from "./store";
+
+/** recite a page straight away, with the choices kept in the settings */
+export const recitePageHref = (page: number) => {
+  const s = getState().settings;
+  return `#/rp/${page}/${s.reciteMode ?? "voice"}/${s.reciteShow ?? "hide"}`;
+};
+/** recite a whole sura straight away */
+export const reciteSuraHref = (sura: number, from: number, to: number) => {
+  const s = getState().settings;
+  return `#/recite/${sura}/${from}/${to}/${s.reciteMode ?? "voice"}/${s.reciteShow ?? "hide"}`;
+};
 
 export const go = (h: string) => {
   location.hash = h;
@@ -278,7 +290,7 @@ export function Nav({ tab, inline }: { tab: string; inline?: boolean }) {
   const items = [
     ["read", "#/", "book", L("المصحف", "Mushaf")],
     ["index", "#/index", "list", L("الفهرس", "Index")],
-    ["setup", "#/setup", "mic", L("تسميع", "Recite")],
+    ["setup", "", "mic", L("تسميع", "Recite")],
     ["hifz", "#/hifz", "star", L("حفظي", "My hifz")],
     ["settings", "#/settings", "gear", L("الإعدادات", "Settings")],
   ];
@@ -287,7 +299,7 @@ export function Nav({ tab, inline }: { tab: string; inline?: boolean }) {
       <div className="grid grid-cols-5">
         {items.map(([k, h, ic, l]) =>
           k === "setup" ? (
-            <button key={k} onClick={() => go(h)} className="relative flex flex-col items-center pb-2" aria-label={l} data-testid={`tab-${k}`}>
+            <button key={k} onClick={() => go(recitePageHref(getState().lastRead?.page ?? 1))} className="relative flex flex-col items-center pb-2" aria-label={l} data-testid={`tab-${k}`}>
               <span className={`-mt-5 grid size-14 place-items-center rounded-full text-white shadow-lg ring-4 ring-white ${tab === k ? "bg-gold-500" : "bg-brand-700"}`}>
                 <Icon name={ic} className="size-7" />
               </span>

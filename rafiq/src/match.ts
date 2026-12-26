@@ -152,6 +152,8 @@ function closeEnough(tok: string, keys: string[]) {
 }
 
 // Words people say before reciting; ignored at the start of a session.
+// Words people say when they finish; never taken for a last word said wrong.
+const CLOSING = [tokenize("صدق الله العظيم")];
 const PREFIXES = [tokenize("اعوذ بالله من الشيطان الرجيم"), tokenize("بسم الله الرحمن الرحيم")];
 
 export type AlignResult = {
@@ -347,6 +349,16 @@ export function align(words: Word[], from: number, tokens: string[], final: bool
       tokAt.push(s.tok + t0);
     } else marks.push({ st: "ok" });
     tokAt.push(s.tok + t0);
+  }
+  // the recitation ended on a word that is not the next one but looks like it: the last word was said wrong
+  // (not "not reached yet"); something unlike it (صدق الله العظيم, noise) is left alone
+  const closing = N >= 2 && CLOSING.some((c) => sim(T[N - 1], c[c.length - 1]) >= 0.75 || sim(T[N - 2], c[0]) >= 0.75 || sim(T[N - 1], c[0]) >= 0.75);
+  if (final && !closing && steps.length && steps[steps.length - 1].code === 3 && (steps.length < 2 || steps[steps.length - 2].code !== 3)) {
+    const j = marks.length;
+    if (j < M && W(j).keys.length && s1(N - 1, j) >= 0.4) {
+      marks.push({ st: "err", said: T[N - 1] });
+      tokAt.push(N + t0);
+    }
   }
   // heard a little differently: right only when a neighbour was heard right (else it is a wrong word)
   for (let k = 0; k < marks.length; k++) {

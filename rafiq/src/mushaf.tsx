@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Q, ar, ayahNo, hasBasmalaHeader, juzOf, pageOf, pageRange, search, suraName, suraOf, suraFirstPage, ayahIndex, suraTitle, suraNameAr } from "./quran";
 import { getState, setSetting, setState, toggleBookmark, useStore } from "./store";
-import { Icon, NumStar, Sheet, Toggle, TopBar, back, go, toast } from "./ui";
+import { Icon, NumStar, Sheet, Toggle, TopBar, back, go, reciteSuraHref, toast } from "./ui";
 import { RULES, ayahTajweed, pieces, rulesIn, type Rule } from "./tajweed";
 import { normWord } from "./match";
 import { playAyat, stopAudio } from "./audio";
@@ -56,7 +56,7 @@ export function IndexPage() {
                       </div>
                     </div>
                   </button>
-                  <button onClick={() => go(`#/setup/${i}`)} className="grid size-10 place-items-center rounded-full bg-brand-50 text-brand-700" aria-label={L(`تسميع سورة ${s[0]}`, `Recite ${suraName(i)}`)}>
+                  <button onClick={() => go(reciteSuraHref(i, 1, s[1]))} className="grid size-10 place-items-center rounded-full bg-brand-50 text-brand-700" aria-label={L(`تسميع سورة ${s[0]}`, `Recite ${suraName(i)}`)}>
                     <Icon name="mic" className="size-5" />
                   </button>
                 </div>

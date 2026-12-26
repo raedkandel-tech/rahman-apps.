@@ -27,6 +27,11 @@ export type Settings = {
   font: number; // 0..4
   reciter: string;
   tolerance: 0 | 1 | 2;
+  /** how closely the listening checks the words: 0 strict, 1 normal (default), 2 lenient */
+  precision?: 0 | 1 | 2;
+  /** how the recitation starts from the mushaf: by voice or by oneself, ayat hidden or shown */
+  reciteMode?: "voice" | "self";
+  reciteShow?: "hide" | "follow";
   tolV2?: boolean;
   stopOnError: boolean;
   firstWord: boolean;
