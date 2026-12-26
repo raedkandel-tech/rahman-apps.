@@ -84,6 +84,11 @@ async function phone(br, signedIn) {
     await p.locator('button[type="submit"]').first().tap();
     await p.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 20000 });
     check("…and its owner signs in with the same password", true);
+    // coming back from Google: straight into the shop, no password
+    await p.evaluate(() => { localStorage.removeItem("store_sid"); sessionStorage.removeItem("store_sid"); });
+    await p.goto(B + "/login/?via=google");
+    await p.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 20000 }).catch(() => {});
+    check("back from Google it enters the shop with no password", !new URL(p.url()).pathname.startsWith("/login"), p.url());
     errs = errs.concat(p.errs);
     await ctx.close();
     check("no page errors", errs.length === 0, errs.slice(0, 2).join(" | "));

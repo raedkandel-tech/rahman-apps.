@@ -5,6 +5,7 @@ import { get } from "@/lib/db";
 import { currentUser } from "@/lib/auth";
 import Logo from "@/components/Logo";
 import LoginForm from "./LoginForm";
+import GoogleEnter from "./GoogleEnter";
 import { SubmitButton } from "@/components/client";
 import { restoreFirstRun } from "./actions";
 
@@ -27,6 +28,7 @@ export default function LoginPage() {
           <p className="mb-5 text-sm text-stone-500">{firstRun ? "أدخل بيانات المحل وأنشئ حساب صاحب المحل." : "أدخل بيانات حسابك."}</p>
           {searchParams.ok && <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{searchParams.ok}</div>}
           {searchParams.err && <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{searchParams.err}</div>}
+          {!firstRun && <GoogleEnter />}
           <LoginForm firstRun={firstRun} />
         </div>
         {firstRun && (
