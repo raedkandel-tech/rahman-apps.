@@ -19,7 +19,7 @@ export function KhatmaPage() {
   if (!k)
     return (
       <div className="pb-28">
-        <TopBar title={L("ختمة القراءة", "Reading khatma")} sub={L("اقرأ القرآن كاملاً في مدة تختارها", "Read the whole Quran in the time you choose")} onBack={() => back("#/")} />
+        <TopBar title={L("ختمة القراءة", "Reading khatma")} sub={L("اقرأ القرآن كاملاً في مدة تختارها", "Read the whole Quran in the time you choose")} onBack={() => back("#/settings")} />
         <div className="space-y-4 px-4">
           <div className="card p-4">
             <div className="mb-2 font-bold text-brand-900">{L("في كم يوماً تريد أن تختم؟", "In how many days?")}</div>
@@ -70,7 +70,7 @@ export function KhatmaPage() {
   const endDate = k.start + (k.days - 1) * DAY;
   return (
     <div className="pb-28">
-      <TopBar title={L("ختمة القراءة", "Reading khatma")} sub={L(`ختمة في ${ar(k.days)} يوماً${k.done ? ` · أتممت ${ar(k.done)} ختمة` : ""}`, `In ${k.days} days${k.done ? ` · ${k.done} completed` : ""}`)} onBack={() => back("#/")} />
+      <TopBar title={L("ختمة القراءة", "Reading khatma")} sub={L(`ختمة في ${ar(k.days)} يوماً${k.done ? ` · أتممت ${ar(k.done)} ختمة` : ""}`, `In ${k.days} days${k.done ? ` · ${k.done} completed` : ""}`)} onBack={() => back("#/settings")} />
       <div className="space-y-4 px-4">
         <div className="card flex items-center gap-4 p-5" data-testid="khatma-card">
           <span className="text-brand-600">
@@ -154,7 +154,7 @@ function PlanSetup() {
   const chip = (on: boolean) => `chip !py-2.5 ${on ? "bg-brand-700 text-white ring-brand-700" : "bg-white ring-stone-200"}`;
   return (
     <div className="pb-28">
-      <TopBar title={L("خطة الحفظ", "Memorization plan")} sub={L("مقدار جديد كل يوم، تسمعه ثم تسمِّعه", "A new portion every day: listen, then recite")} onBack={() => back("#/")} />
+      <TopBar title={L("خطة الحفظ", "Memorization plan")} sub={L("مقدار جديد كل يوم، تسمعه ثم تسمِّعه", "A new portion every day: listen, then recite")} onBack={() => back("#/settings")} />
       <div className="space-y-4 px-4">
         <div className="card space-y-3 p-4">
           <div className="font-bold text-brand-900">{L("ماذا تريد أن تحفظ؟", "What do you want to memorize?")}</div>
@@ -235,7 +235,7 @@ function PlanView({ plan }: { plan: HifzPlan }) {
   if (!por)
     return (
       <div className="pb-28">
-        <TopBar title={L("خطة الحفظ", "Memorization plan")} sub={plan.label} onBack={() => back("#/")} />
+        <TopBar title={L("خطة الحفظ", "Memorization plan")} sub={plan.label} onBack={() => back("#/settings")} />
         <div className="space-y-4 px-4">
           <div className="card p-6 text-center">
             <div className="text-4xl">🎉</div>
@@ -251,7 +251,7 @@ function PlanView({ plan }: { plan: HifzPlan }) {
   const s = suraOf(por[0]);
   return (
     <div className="pb-28">
-      <TopBar title={L("خطة الحفظ", "Memorization plan")} sub={L(`${plan.label} · ${ar(plan.per)} آيات يومياً`, `${plan.label} · ${plan.per} ayat a day`)} onBack={() => back("#/")} />
+      <TopBar title={L("خطة الحفظ", "Memorization plan")} sub={L(`${plan.label} · ${ar(plan.per)} آيات يومياً`, `${plan.label} · ${plan.per} ayat a day`)} onBack={() => back("#/settings")} />
       <div className="space-y-4 px-4">
         <div className="card p-4">
           <div className="mb-2 flex items-center justify-between text-sm">

@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import { loadQuran, pageOf, pageWordCount, suraLen, suraPages } from "./quran";
 import { migrateToPages, setPageHelpers, setSuraPages, useStore } from "./store";
-import { HifzPage, HistoryPage, HomePage, TestMePage, WeakPage } from "./home";
-import { IndexPage, ReaderPage, SearchPage } from "./mushaf";
+import { HifzPage, HistoryPage, TestMePage, WeakPage } from "./home";
+import { IndexPage, ReaderPage } from "./mushaf";
+import { getState } from "./store";
 import { RecitePage, RecitePagePage, ResultPage, SetupPage } from "./recite";
 import { Onboarding } from "./extras";
 import { BadgesPage, StatsPage, TestSummaryPage, useBadgeWatcher } from "./progress";
@@ -11,7 +12,7 @@ import { KhatmaPage, PlanPage } from "./plans";
 import { SchoolPage, useDailySync } from "./school";
 import { ayahIndex } from "./quran";
 import { FONT_SIZES, SettingsPage } from "./settings";
-import { Icon, ToastHost, go } from "./ui";
+import { Nav, ToastHost } from "./ui";
 import { EN, L, LOCALE } from "./i18n";
 
 function useHash() {
@@ -95,11 +96,11 @@ export default function App() {
     case "read": {
       const p = clamp(+args[0], 1, 604);
       page = <ReaderPage page={p} focus={args[1] !== undefined ? clamp(+args[1], 0, 6235) : undefined} />;
-      tab = "index";
+      tab = "read";
       break;
     }
     case "search":
-      page = <SearchPage />;
+      page = <IndexPage />;
       tab = "index";
       break;
     case "setup":
@@ -122,7 +123,7 @@ export default function App() {
     }
     case "khatma":
       page = <KhatmaPage />;
-      tab = "home";
+      tab = "settings";
       break;
     case "plan":
       page = <PlanPage />;
@@ -130,11 +131,11 @@ export default function App() {
       break;
     case "stats":
       page = <StatsPage />;
-      tab = "home";
+      tab = "settings";
       break;
     case "badges":
       page = <BadgesPage />;
-      tab = "home";
+      tab = "settings";
       break;
     case "testsum":
       page = <TestSummaryPage />;
@@ -146,11 +147,11 @@ export default function App() {
       break;
     case "school":
       page = <SchoolPage view={args[0]} id={args[1]} />;
-      tab = "home";
+      tab = "settings";
       break;
     case "result":
       page = <ResultPage id={args[0]} />;
-      tab = "home";
+      tab = "settings";
       break;
     case "hifz":
       page = <HifzPage key={hash} juz={args[0] ? clamp(+args[0], 1, 30) : undefined} />;
@@ -166,53 +167,25 @@ export default function App() {
       break;
     case "history":
       page = <HistoryPage />;
-      tab = "home";
+      tab = "settings";
       break;
     case "settings":
       page = <SettingsPage key={hash} sub={args[0]} />;
       tab = "settings";
       break;
-    default:
-      page = <HomePage />;
-      tab = "home";
+    default: {
+      // no home screen: the app opens on the mushaf, where the reader left off
+      const lr = getState().lastRead;
+      page = <ReaderPage key="home" page={lr?.page ?? 1} focus={lr?.ayah} />;
+      tab = "read";
+    }
   }
   return (
     <div className="mx-auto min-h-dvh max-w-lg">
       {page}
-      {route !== "recite" && route !== "rp" && route !== "read" && <Nav tab={tab} />}
+      {tab !== "read" && route !== "recite" && route !== "rp" && <Nav tab={tab} />}
       <ToastHost />
       <Onboarding />
     </div>
-  );
-}
-
-function Nav({ tab }: { tab: string }) {
-  const items = [
-    ["home", "#/", "home", L("الرئيسية", "Home")],
-    ["index", "#/index", "book", L("المصحف", "Mushaf")],
-    ["setup", "#/setup", "mic", L("تسميع", "Recite")],
-    ["hifz", "#/hifz", "star", L("حفظي", "My hifz")],
-    ["settings", "#/settings", "gear", L("الإعدادات", "Settings")],
-  ];
-  return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-lg border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-      <div className="grid grid-cols-5">
-        {items.map(([k, h, ic, l]) =>
-          k === "setup" ? (
-            <button key={k} onClick={() => go(h)} className="relative flex flex-col items-center pb-2" aria-label={l}>
-              <span className={`-mt-5 grid size-14 place-items-center rounded-full text-white shadow-lg ring-4 ring-white ${tab === k ? "bg-gold-500" : "bg-brand-700"}`}>
-                <Icon name={ic} className="size-7" />
-              </span>
-              <span className={`text-[11px] font-bold ${tab === k ? "text-gold-700" : "text-stone-500"}`}>{l}</span>
-            </button>
-          ) : (
-            <button key={k} onClick={() => go(h)} className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-bold ${tab === k ? "text-brand-700" : "text-stone-400"}`}>
-              <Icon name={ic} className="size-6" />
-              {l}
-            </button>
-          ),
-        )}
-      </div>
-    </nav>
   );
 }

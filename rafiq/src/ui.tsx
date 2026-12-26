@@ -272,3 +272,35 @@ export function Ring({ pct, size = 64, stroke = 7, children }: { pct: number; si
 
 export const fmtDate = (t: number) => new Date(t).toLocaleDateString("ar-SY-u-nu-latn", { day: "numeric", month: "long" });
 export const fmtMins = (secs: number) => (secs < 60 ? `${ar(secs)} ${L("ث", "s")}` : `${ar(Math.round(secs / 60))} ${L("د", "min")}`);
+
+/** the tabs; inside the mushaf they sit under its own controls (inline) */
+export function Nav({ tab, inline }: { tab: string; inline?: boolean }) {
+  const items = [
+    ["read", "#/", "book", L("المصحف", "Mushaf")],
+    ["index", "#/index", "list", L("الفهرس", "Index")],
+    ["setup", "#/setup", "mic", L("تسميع", "Recite")],
+    ["hifz", "#/hifz", "star", L("حفظي", "My hifz")],
+    ["settings", "#/settings", "gear", L("الإعدادات", "Settings")],
+  ];
+  return (
+    <nav className={inline ? "border-t border-stone-200/70 pt-1" : "fixed inset-x-0 bottom-0 z-40 mx-auto max-w-lg border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"} data-testid="tabs">
+      <div className="grid grid-cols-5">
+        {items.map(([k, h, ic, l]) =>
+          k === "setup" ? (
+            <button key={k} onClick={() => go(h)} className="relative flex flex-col items-center pb-2" aria-label={l} data-testid={`tab-${k}`}>
+              <span className={`-mt-5 grid size-14 place-items-center rounded-full text-white shadow-lg ring-4 ring-white ${tab === k ? "bg-gold-500" : "bg-brand-700"}`}>
+                <Icon name={ic} className="size-7" />
+              </span>
+              <span className={`text-[11px] font-bold ${tab === k ? "text-gold-700" : "text-stone-500"}`}>{l}</span>
+            </button>
+          ) : (
+            <button key={k} onClick={() => go(h)} data-testid={`tab-${k}`} className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-bold ${tab === k ? "text-brand-700" : "text-stone-400"}`}>
+              <Icon name={ic} className="size-6" />
+              {l}
+            </button>
+          ),
+        )}
+      </div>
+    </nav>
+  );
+}

@@ -80,7 +80,7 @@ function LoginView() {
   const [busy, setBusy] = useState(false);
   return (
     <div className="pb-28">
-      <TopBar title={L("مع شيخي", "My teacher")} sub={L("حسابك في مدرسة الرحمن القرآنية", "Your Al-Rahman Quran school account")} onBack={() => go("#/")} />
+      <TopBar title={L("مع شيخي", "My teacher")} sub={L("حسابك في مدرسة الرحمن القرآنية", "Your Al-Rahman Quran school account")} onBack={() => go("#/settings")} />
       <div className="space-y-4 px-4">
         <div className="pattern-bg rounded-3xl p-5 text-sm leading-7 text-white/90">
           <Icon name="share" className="mb-2 size-8 text-gold-300" />
@@ -142,7 +142,7 @@ function HomeView() {
       <TopBar
         title={L("مع شيخي", "My teacher")}
         sub={me.name}
-        onBack={() => go("#/")}
+        onBack={() => go("#/settings")}
         right={
           <button
             className="chip bg-white text-stone-600 ring-stone-200"

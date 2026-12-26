@@ -4,7 +4,8 @@ import { importBackup, resetAll, setSetting, useStore } from "./store";
 import { RECITERS, clearDownloads, downloadedCount } from "./audio";
 import { Icon, Toggle, TopBar, back, go, toast } from "./ui";
 import { EN, L, LANG, setLang } from "./i18n";
-import { addReminder, reminderTime, saveBackup } from "./extras";
+import { BackupCard, EngineBanner, addReminder, reminderTime, saveBackup } from "./extras";
+import { TodayGroup } from "./home";
 
 export const FONT_SIZES = [22, 25, 28, 32, 36];
 
@@ -73,45 +74,36 @@ export function SettingsPage({ sub }: { sub?: string }) {
   return (
     <div className="pb-28" data-testid="settings">
       <h1 className="px-5 pt-[max(20px,env(safe-area-inset-top))] pb-4 text-4xl font-bold text-stone-900">{L("الإعدادات", "Settings")}</h1>
-      <div className="no-scrollbar mb-6 flex snap-x gap-3 overflow-x-auto px-4">
-        <button onClick={() => go("#/test")} className="relative w-[82%] shrink-0 snap-start overflow-hidden rounded-3xl bg-gradient-to-l from-rose-50 to-violet-100 p-5 text-start ring-1 ring-rose-100">
-          <div className="text-lg font-bold text-stone-900">{L("جديد: اختبرني", "New: Test me")}</div>
-          <p className="mt-1 text-sm leading-6 text-stone-600">{L("اختبر حفظك من أي موضع في القرآن، وابنِ الثقة في تسميعك.", "Test your memorization from anywhere in the Quran and build confidence.")}</p>
-          <span className="mt-3 inline-block rounded-full bg-gold-300 px-5 py-2 text-sm font-bold text-stone-900">{L("اختبر نفسك", "Test yourself")}</span>
-          <Icon name="sparkle" className="absolute -bottom-3 -left-3 size-24 text-violet-300/70" />
-        </button>
-        <button onClick={() => go("#/read/1")} className="relative w-[82%] shrink-0 snap-start overflow-hidden rounded-3xl bg-gradient-to-l from-sky-50 to-sky-100 p-5 text-start ring-1 ring-sky-100">
-          <div className="text-lg font-bold text-stone-900">{L("التفاسير والتراجم", "Tafsir & translations")}</div>
-          <p className="mt-1 text-sm leading-6 text-stone-600">{L("اضغط مطوّلاً على أي آية في المصحف: 9 تفاسير و12 ترجمة.", "Press and hold any ayah in the mushaf: 9 tafsirs and 12 translations.")}</p>
-          <span className="mt-3 inline-block rounded-full bg-white px-5 py-2 text-sm font-bold text-sky-800">{L("افتح المصحف", "Open the mushaf")}</span>
-          <Icon name="book" className="absolute -bottom-3 -left-3 size-24 text-sky-300/70" />
-        </button>
-      </div>
       <div className="space-y-6 px-4">
-        <Group title={L("التجارب", "Experience")}>
-          <Row icon="mic" label={L("التسميع", "Recitation")} to="#/settings/recite" testid="set-recite" />
-          <Row icon="headphones" label={L("الاستماع", "Listening")} value={reciter} to="#/settings/listen" />
-          <Row icon="globe" label={L("اللغة", "Language")} value={EN ? "English" : "العربية"} to="#/settings/lang" testid="set-lang" />
+        <EngineBanner />
+        <TodayGroup />
+        <BackupCard />
+        <Group title={L("الحساب", "Account")}>
+          <Row icon="users" label={L("مع شيخي", "My teacher")} value={L("المدرسة والمزامنة", "School & sync")} to="#/school" testid="go-school" />
+          <Row icon="list" label={L("بياناتي ونسخة احتياطية", "My data & backup")} to="#/settings/data" />
         </Group>
-        <Group title={L("مظهر المصحف", "Mushaf")}>
-          <Row icon="book" label={L("المصحف والتجويد", "Mushaf & tajweed")} value={s.tajweed ? L("بالتجويد", "Tajweed") : L("بدون تجويد", "Plain")} to="#/settings/mushaf" testid="set-mushaf" />
-          <Row icon="eye" label={L("الآيات المخفية", "Hidden ayat")} value={s.peek === "letter" ? L("أول حرف", "First letter") : L("مخفية", "Hidden")} to="#/settings/hidden" />
-        </Group>
-        <Group title={L("المظهر", "Appearance")}>
+        <Group title={L("المصحف", "Mushaf")}>
+          <Row icon="book" label={L("المظهر والقراءة", "Appearance & reading")} value={s.tajweed ? L("بالتجويد", "Tajweed") : L("بدون تجويد", "Plain")} to="#/settings/mushaf" testid="set-mushaf" />
+          <Row icon="headphones" label={L("الاستماع والقارئ", "Listening & reciter")} value={reciter} to="#/settings/listen" />
           <Row icon="sparkle" label={L("المظهر", "Theme")} value={theme} to="#/settings/theme" testid="set-theme" />
-          <Row icon="target" label={L("الأهداف اليومية", "Daily goals")} value={L(`${ar(s.dailyGoal)} آية`, `${s.dailyGoal} ayat`)} to="#/settings/goals" />
-          <Row icon="clock" label={L("التذكير اليومي", "Daily reminder")} value={reminderTime() ?? L("غير مفعّل", "Off")} to="#/settings/remind" testid="set-remind" />
+          <Row icon="bulb" label={L("أحكام التجويد", "Tajweed rules")} to="#/tajweed" />
         </Group>
-        <Group title={L("المزيد", "More")}>
-          <Row icon="target" label={L("خطة الحفظ", "Memorization plan")} to="#/plan" />
-          <Row icon="book" label={L("ختمة القراءة", "Reading khatma")} to="#/khatma" />
+        <Group title={L("الحفظ والتسميع", "Memorization")}>
+          <Row icon="mic" label={L("إعدادات التسميع", "Recitation settings")} to="#/settings/recite" testid="set-recite" />
+          <Row icon="eye" label={L("الآيات المخفية", "Hidden ayat")} value={s.peek === "letter" ? L("أول حرف", "First letter") : L("مخفية", "Hidden")} to="#/settings/hidden" />
+          <Row icon="bulb" label={L("اختبرني", "Test me")} to="#/test" testid="go-test" />
+          <Row icon="target" label={L("خطة الحفظ", "Memorization plan")} to="#/plan" testid="go-plan" />
+          <Row icon="book" label={L("ختمة القراءة", "Reading khatma")} to="#/khatma" testid="go-khatma" />
+        </Group>
+        <Group title={L("التذكير والتقدم", "Reminders & progress")}>
+          <Row icon="clock" label={L("التذكير اليومي", "Daily reminder")} value={reminderTime() ?? L("غير مفعّل", "Off")} to="#/settings/remind" testid="set-remind" />
+          <Row icon="target" label={L("الأهداف اليومية", "Daily goals")} value={L(`${ar(s.dailyGoal)} آية`, `${s.dailyGoal} ayat`)} to="#/settings/goals" />
           <Row icon="clock" label={L("سجل التسميع", "Recitation history")} to="#/history" />
           <Row icon="chart" label={L("إحصائياتي", "My statistics")} to="#/stats" />
-          <Row icon="sparkle" label={L("أحكام التجويد", "Tajweed rules")} to="#/tajweed" />
-          <Row icon="search" label={L("البحث في القرآن", "Search the Quran")} to="#/search" />
+          <Row icon="star" label={L("إنجازاتي", "Achievements")} to="#/badges" />
         </Group>
-        <Group title={L("البيانات", "Data")}>
-          <Row icon="list" label={L("بياناتي ونسخة احتياطية", "My data & backup")} to="#/settings/data" />
+        <Group title={L("عام", "General")}>
+          <Row icon="globe" label={L("اللغة", "Language")} value={EN ? "English" : "العربية"} to="#/settings/lang" testid="set-lang" />
           <Row icon="star" label={L("عن التطبيق", "About")} to="#/settings/about" />
         </Group>
       </div>

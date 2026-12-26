@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Q, ar, arQ, ayahNo, hasBasmalaHeader, juzOf, pageOf, pageRange, search, suraName, suraOf, suraFirstPage, suraTitle, suraNameAr } from "./quran";
 import { getState, markRead, setSetting, setState, toggleBookmark, useStore } from "./store";
-import { Icon, Sheet, back, go, replaceHash, toast } from "./ui";
+import { Icon, Nav, Sheet, go, replaceHash, toast } from "./ui";
 import { RULES, ayahTajweed, pieces, rulesIn } from "./tajweed";
 import { RECITERS, playAyat, stopAudio, downloadSura, isDownloaded } from "./audio";
 import { MushafPage, usePageReady } from "./mushafpage";
@@ -79,7 +79,10 @@ const suraEnd = (a: number) => {
 export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
   const [sel, setSel] = useState<number | null>(null);
   const [tafsir, setTafsir] = useState<number | null>(null);
-  const [sheet, setSheet] = useState<"" | "goto" | "player" | "search" | "history">("");
+  const [sheet, setSheet] = useState<"" | "goto" | "player" | "search" | "view">("");
+  // how the page is shown: the printed page, or the ayat one under another with a tafsir or a translation
+  const [view, setViewS] = useState<ViewMode>(() => (localStorage.getItem("rafiq:view") as ViewMode) || "page");
+  const setView = (v: ViewMode) => (localStorage.setItem("rafiq:view", v), setViewS(v));
   // with a mouse (computer) the controls stay on; on a phone a tap shows them
   const desk = useMemo(() => matchMedia("(hover: hover) and (pointer: fine)").matches, []);
   const [ui, setUi] = useState(desk);
@@ -162,7 +165,7 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
     const k = (e: KeyboardEvent) => {
       if (e.key === "ArrowLeft") slide(1);
       else if (e.key === "ArrowRight") slide(-1);
-      else if (e.key === "Escape") back("#/");
+      else if (e.key === "Escape") setSel(null);
     };
     addEventListener("keydown", k);
     return () => removeEventListener("keydown", k);
@@ -267,13 +270,14 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
   const isBm = (a: number) => bookmarks.some((x) => x.ayah === a);
 
   return (
-    <div className={`reader fixed inset-0 z-30 mx-auto flex max-w-lg flex-col bg-[var(--page-bg)] select-none ${desk && ui ? "pt-[64px] pb-[76px]" : "pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"}`} data-testid="reader">
+    <div className={`reader fixed inset-0 z-30 mx-auto flex max-w-lg flex-col bg-[var(--page-bg)] select-none ${desk && ui ? "pt-[64px] pb-[178px]" : "pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"}`} data-testid="reader">
       {/* the page's own margins: sura name and juz, like a printed mushaf */}
       <div className="flex items-center justify-between px-4 pt-1.5 text-[13px] text-stone-500">
         <span className="font-quran">سورة {suraNameAr(sura)}</span>
         <span>{L("الجزء", "Juz")} {ar(juz)}</span>
       </div>
-      <div className="min-h-0 flex-1 px-1 py-1">
+      {view !== "page" && <AyahList a0={a0} a1={a1} lib={view === "tr" ? "en-saheeh" : "muyassar"} sel={sel} playing={playing} onAyah={setSel} onTap={() => setUi((v) => !v)} page={page} onTurn={slide} />}
+      <div className={`min-h-0 flex-1 px-1 py-1 ${view !== "page" ? "hidden" : ""}`}>
         <article
           className="page-plain flex h-full flex-col overflow-hidden px-1 py-1"
           onPointerDown={onDown}
@@ -333,32 +337,24 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
       {ui && (
         <>
           <div className="absolute inset-x-0 top-0 z-10 bg-[var(--page-bg)]/95 px-3 pt-[max(env(safe-area-inset-top),10px)] pb-2 shadow-md backdrop-blur" data-testid="reader-top">
-            <div className="flex items-center gap-2">
-              <button onClick={() => back("#/index")} className="grid size-10 place-items-center rounded-full bg-white text-stone-600 ring-1 ring-stone-200" aria-label={L("رجوع", "Back")}>
-                <Icon name="back" className="size-5" />
+            <div className="flex items-center gap-1.5">
+              <button onClick={() => go("#/index")} className={RB} aria-label={L("الفهرس", "Index")} data-testid="reader-index">
+                <Icon name="list" className="size-5" />
               </button>
-              <div className="min-w-0 flex-1">
+              <button onClick={() => setSheet("goto")} className="min-w-0 flex-1 text-center" data-testid="goto">
                 <div className="truncate font-bold text-brand-900">{suraTitle(sura)}</div>
                 <div className="text-xs text-stone-500">
                   {L("الجزء", "Juz")} {ar(juz)} · {L("الصفحة", "Page")} {ar(page)}
                 </div>
-              </div>
-              <button onClick={() => go("#/")} className="grid size-10 place-items-center rounded-full bg-white text-brand-700 ring-1 ring-stone-200" aria-label={L("الرئيسية", "Home")} data-testid="reader-home">
-                <Icon name="home" className="size-5" />
               </button>
-              <button onClick={() => setSheet("history")} className="grid size-10 place-items-center rounded-full bg-white text-brand-700 ring-1 ring-stone-200" aria-label={L("سجل الصفحات", "Page history")} data-testid="reader-history">
-                <Icon name="clock" className="size-5" />
+              <button onClick={() => setSheet("search")} className={RB} aria-label={L("بحث", "Search")} data-testid="reader-search">
+                <Icon name="search" className="size-5" />
               </button>
-              <button onClick={() => setSheet("goto")} className="grid size-10 place-items-center rounded-full bg-white text-brand-700 ring-1 ring-stone-200" aria-label={L("انتقال", "Go to")} data-testid="goto">
-                <Icon name="list" className="size-5" />
+              <button onClick={() => setSheet("view")} className={RB} aria-label={L("طريقة العرض", "View")} data-testid="view-btn">
+                <Icon name="eye" className="size-5" />
               </button>
-              <button
-                onClick={() => setSetting("tajweed", !st.tajweed)}
-                className={`grid size-10 place-items-center rounded-full text-[11px] font-bold ring-1 ${st.tajweed ? "bg-gold-500 text-white ring-gold-500" : "bg-white text-gold-700 ring-stone-200"}`}
-                aria-label={L("ألوان التجويد", "Tajweed colors")}
-                data-testid="tajweed-toggle"
-              >
-                {L("تجويد", "Tajweed")}
+              <button onClick={() => go("#/settings")} className={RB} aria-label={L("الإعدادات", "Settings")} data-testid="reader-settings">
+                <Icon name="gear" className="size-5" />
               </button>
             </div>
           </div>
@@ -373,8 +369,8 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
               {L("الصفحة", "Page")} {ar(from)}
             </button>
           )}
-          <div className="absolute inset-x-0 bottom-0 z-10 bg-[var(--page-bg)]/95 px-3 pt-2 pb-[max(env(safe-area-inset-bottom),10px)] shadow-[0_-4px_12px_rgba(0,0,0,.08)] backdrop-blur" data-testid="reader-bottom">
-            {st.tajweed && (
+          <div className="absolute inset-x-0 bottom-0 z-10 bg-[var(--page-bg)]/95 px-3 pt-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_12px_rgba(0,0,0,.08)] backdrop-blur" data-testid="reader-bottom">
+            {st.tajweed && view === "page" && (
               <button onClick={() => go("#/tajweed")} className="mb-2 flex w-full flex-wrap justify-center gap-x-3 gap-y-1 text-[11px]" data-testid="tajweed-legend">
                 {LEGEND.map((r) => (
                   <span key={r} className="flex items-center gap-1">
@@ -384,31 +380,46 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
                 ))}
               </button>
             )}
-            <div dir="rtl" className="flex items-center justify-between gap-2">
-              <button onClick={() => slide(-1)} disabled={page <= 1} className="grid size-11 place-items-center rounded-full bg-white text-stone-600 ring-1 ring-stone-200 disabled:opacity-30" aria-label={L("الصفحة السابقة", "Previous page")} data-testid="prev-page">
+            {/* where am I: the sura, the page and the juz; a tap on any of them opens "go to" */}
+            <div dir="rtl" className="flex items-center gap-1.5">
+              <button onClick={() => slide(-1)} disabled={page <= 1} className="grid size-9 shrink-0 place-items-center rounded-full text-stone-500 disabled:opacity-30" aria-label={L("الصفحة السابقة", "Previous page")} data-testid="prev-page">
                 <Icon name="chev-r" className="size-5" />
               </button>
-              <button onClick={() => setSheet("search")} className="grid size-11 place-items-center rounded-full bg-white text-brand-700 ring-1 ring-stone-200" aria-label={L("بحث", "Search")} data-testid="reader-search">
-                <Icon name="search" className="size-5" />
+              <button onClick={() => setSheet("goto")} className="chip min-w-0 flex-1 justify-center truncate bg-white ring-stone-200" data-testid="chip-sura">
+                {suraName(sura)}
               </button>
-              <button onClick={() => setSheet("player")} className="grid size-11 place-items-center rounded-full bg-white text-brand-700 ring-1 ring-stone-200" aria-label={L("إعدادات الاستماع", "Listening options")} data-testid="player-opts">
-                <Icon name="repeat" className="size-5" />
+              <button onClick={() => setSheet("goto")} className="chip shrink-0 bg-white ring-stone-200" data-testid="chip-page">
+                {L("ص", "p.")} {ar(page)}
               </button>
-              <button
-                onClick={() => (playing >= 0 ? stop() : play(a0, suraEnd(a0)))}
-                className={`grid size-14 place-items-center rounded-full text-white shadow-lg ${playing >= 0 ? "bg-rose-600" : "bg-brand-700"}`}
-                aria-label={playing >= 0 ? L("إيقاف التلاوة", "Stop") : L("استماع", "Listen")}
-                data-testid="play"
-              >
-                <Icon name={playing >= 0 ? "stop" : "play"} className="size-6" />
+              <button onClick={() => setSheet("goto")} className="chip shrink-0 bg-white ring-stone-200">
+                {L("الجزء", "Juz")} {ar(juz)}
               </button>
-              <button onClick={() => go(`#/rp/${page}/voice`)} className="grid size-11 place-items-center rounded-full bg-white text-brand-700 ring-1 ring-stone-200" aria-label={L("سمِّع هذه الصفحة", "Recite this page")}>
-                <Icon name="mic" className="size-5" />
-              </button>
-              <button onClick={() => slide(1)} disabled={page >= 604} className="grid size-11 place-items-center rounded-full bg-white text-stone-600 ring-1 ring-stone-200 disabled:opacity-30" aria-label={L("الصفحة التالية", "Next page")} data-testid="next-page">
+              <button onClick={() => slide(1)} disabled={page >= 604} className="grid size-9 shrink-0 place-items-center rounded-full text-stone-500 disabled:opacity-30" aria-label={L("الصفحة التالية", "Next page")} data-testid="next-page">
                 <Icon name="chev-l" className="size-5" />
               </button>
             </div>
+            {/* the player: the reciter, listen, repeat options, recite this page */}
+            <div dir="rtl" className="mt-2 flex items-center gap-2 rounded-2xl bg-white px-2 py-1.5 ring-1 ring-stone-200" data-testid="player-bar">
+              <button
+                onClick={() => (playing >= 0 ? stop() : play(a0, suraEnd(a0)))}
+                className={`grid size-11 shrink-0 place-items-center rounded-full text-white shadow ${playing >= 0 ? "bg-rose-600" : "bg-brand-700"}`}
+                aria-label={playing >= 0 ? L("إيقاف التلاوة", "Stop") : L("استماع", "Listen")}
+                data-testid="play"
+              >
+                <Icon name={playing >= 0 ? "stop" : "play"} className="size-5" />
+              </button>
+              <button onClick={() => setSheet("player")} className="min-w-0 flex-1 text-start" data-testid="player-opts">
+                <div className="truncate text-sm font-bold text-stone-800">{RECITERS.find((r) => r.id === st.reciter)?.name ?? ""}</div>
+                <div className="truncate text-xs text-stone-500">
+                  {playing >= 0 ? `${suraName(suraOf(playing))} · ${L("الآية", "ayah")} ${ar(ayahNo(playing))}` : L("القارئ والتكرار ←", "Reciter & repeat")}
+                </div>
+              </button>
+              <button onClick={() => go(`#/rp/${page}/voice`)} className="flex shrink-0 items-center gap-1 rounded-full bg-gold-50 px-3 py-2 text-sm font-bold text-gold-700 ring-1 ring-gold-100" aria-label={L("سمِّع هذه الصفحة", "Recite this page")} data-testid="recite-page">
+                <Icon name="mic" className="size-4" />
+                {L("سمِّع", "Recite")}
+              </button>
+            </div>
+            <Nav tab="read" inline />
           </div>
         </>
       )}
@@ -420,54 +431,36 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
 
       <Sheet open={sel !== null} onClose={() => setSel(null)} title={sel !== null ? `${suraTitle(suraOf(sel))} · ${L("الآية", "ayah")} ${ar(ayahNo(sel))}` : ""}>
         {sel !== null && (
-          <div className="grid grid-cols-2 gap-3" data-testid="ayah-sheet">
-            <button className="btn-primary col-span-2" onClick={() => (setTafsir(sel), setSel(null))} data-testid="open-tafsir">
-              <Icon name="book" className="size-5" />
-              {L("التفسير والترجمة", "Tafsir and translation")}
-            </button>
-            <button className="btn-soft" onClick={() => (play(sel, suraEnd(sel)), setSel(null))}>
-              <Icon name="play" className="size-5 text-brand-700" />
-              {L("استمع من هنا", "Listen from here")}
-            </button>
-            <button className="btn-soft" onClick={() => (play(sel, sel, { ...st.play, each: 1, all: 0 }), setSel(null), toast(L("تتكرر الآية حتى توقفها", "The ayah repeats until you stop it")))}>
-              <Icon name="repeat" className="size-5 text-brand-700" />
-              {L("كرِّر الآية", "Repeat the ayah")}
-            </button>
-            <div className="col-span-2 grid grid-cols-3 gap-3">
-            <button
-              className="btn-soft !px-2"
-              onClick={() => {
-                toggleBookmark(sel);
-                toast(getState().bookmarks.some((b) => b.ayah === sel) ? L("أضيفت العلامة", "Bookmark added") : L("أزيلت العلامة", "Bookmark removed"));
-                setSel(null);
-              }}
-            >
-              <Icon name="bookmark" className="size-5 text-gold-500" />
-              {isBm(sel) ? L("إزالة العلامة", "Remove bookmark") : L("علامة", "Bookmark")}
-            </button>
-            <button className="btn-soft !px-2" onClick={() => (copyAyah(sel), setSel(null))} data-testid="copy-ayah">
-              <Icon name="copy" className="size-5 text-brand-700" />
-              {L("نسخ", "Copy")}
-            </button>
-            <button className="btn-soft !px-2" onClick={() => (shareAyah(sel), setSel(null))}>
-              <Icon name="share" className="size-5 text-brand-700" />
-              {L("مشاركة", "Share")}
-            </button>
+          <div data-testid="ayah-sheet">
+            <div className="no-scrollbar -mx-1 mb-3 flex justify-between gap-1 overflow-x-auto px-1" data-testid="ayah-actions">
+              <Act icon="play" label={L("تلاوة", "Listen")} onClick={() => (play(sel, suraEnd(sel)), setSel(null))} testid="act-play" />
+              <Act icon="repeat" label={L("تكرار", "Repeat")} onClick={() => (play(sel, sel, { ...st.play, each: 1, all: 0 }), setSel(null), toast(L("تتكرر الآية حتى توقفها", "The ayah repeats until you stop it")))} />
+              <Act
+                icon="bookmark"
+                on={isBm(sel)}
+                label={isBm(sel) ? L("إزالة", "Unmark") : L("علامة", "Bookmark")}
+                onClick={() => {
+                  toggleBookmark(sel);
+                  toast(getState().bookmarks.some((b) => b.ayah === sel) ? L("أضيفت العلامة", "Bookmark added") : L("أزيلت العلامة", "Bookmark removed"));
+                }}
+                testid="act-bookmark"
+              />
+              <Act icon="copy" label={L("نسخ", "Copy")} onClick={() => copyAyah(sel)} testid="copy-ayah" />
+              <Act icon="share" label={L("مشاركة", "Share")} onClick={() => shareAyah(sel)} />
+              <Act icon="mic" label={L("تسميع", "Recite")} onClick={() => go(`#/setup/${suraOf(sel)}/${ayahNo(sel)}`)} />
             </div>
             <AyahRules a={sel} />
-            <button className="btn-gold col-span-2" onClick={() => go(`#/setup/${suraOf(sel)}/${ayahNo(sel)}`)}>
-              <Icon name="mic" className="size-5" />
-              {L("سمِّع من هذه الآية", "Recite from this ayah")}
-            </button>
+            <TafsirBody ayah={sel} onChange={(a) => setSel(a)} />
           </div>
         )}
       </Sheet>
       <TafsirSheet ayah={tafsir} onChange={setTafsir} />
-      <Sheet open={sheet === "search"} onClose={() => setSheet("")} title={L("بحث سريع", "Quick search")} head={<SearchField q={sq} setQ={setSq} />}>
+      <Sheet open={sheet === "search"} onClose={() => setSheet("")} title={L("بحث", "Search")} head={<SearchField q={sq} setQ={setSq} />}>
         <QuickSearch q={sq} onDone={() => setSheet("")} />
+        {!sq.trim() && <VisitList current={page} onDone={() => setSheet("")} />}
       </Sheet>
-      <Sheet open={sheet === "history"} onClose={() => setSheet("")} title={L("سجل الصفحات", "Page history")}>
-        <VisitList current={page} onDone={() => setSheet("")} />
+      <Sheet open={sheet === "view"} onClose={() => setSheet("")} title={L("طريقة العرض", "View")}>
+        <ViewMenu view={view} setView={(v) => (setView(v), setSheet(""))} />
       </Sheet>
       <Sheet open={sheet === "goto"} onClose={() => setSheet("")} title={L("انتقل إلى", "Go to")}>
         <GotoForm page={page} onDone={() => setSheet("")} />
@@ -530,12 +523,20 @@ export async function shareAyah(a: number) {
 }
 
 export function TafsirSheet({ ayah, onChange }: { ayah: number | null; onChange: (a: number | null) => void }) {
+  return (
+    <Sheet open={ayah !== null} onClose={() => onChange(null)} title={ayah !== null ? `${suraTitle(suraOf(ayah))} · ${L("الآية", "ayah")} ${ar(ayahNo(ayah))}` : ""}>
+      {ayah !== null && <TafsirBody ayah={ayah} onChange={onChange} />}
+    </Sheet>
+  );
+}
+
+/** an ayah's tafsir or translation, with a tab for each book and the previous / next ayah */
+export function TafsirBody({ ayah, onChange }: { ayah: number; onChange: (a: number) => void }) {
   const [id, setId] = useState(() => localStorage.getItem("rafiq:tafsir") || "muyassar");
   const [res, setRes] = useState<{ txt: string; from: number } | null>(null);
   const [err, setErr] = useState(false);
   const e = LIBRARY.find((x) => x.id === id) ?? LIBRARY[0];
   useEffect(() => {
-    if (ayah === null) return;
     setRes(null);
     setErr(false);
     let live = true;
@@ -566,9 +567,8 @@ export function TafsirSheet({ ayah, onChange }: { ayah: number | null; onChange:
     setId(x);
   };
   return (
-    <Sheet open={ayah !== null} onClose={() => onChange(null)} title={ayah !== null ? `${e.kind === "t" ? L("تفسير", "Tafsir") : L("ترجمة", "Translation")} ${e.name} · ${suraName(suraOf(ayah))} ${ar(ayahNo(ayah))}` : ""}>
-      {ayah !== null && (
         <div data-testid="tafsir">
+          <div className="mb-1 text-xs font-bold text-stone-500">{e.kind === "t" ? L("التفسير", "Tafsir") : L("الترجمة", "Translation")}: {e.name}</div>
           <div className="no-scrollbar -mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1" data-testid="lib-chips">
             {LIBRARY.map((x, i) => (
               <button
@@ -596,32 +596,136 @@ export function TafsirSheet({ ayah, onChange }: { ayah: number | null; onChange:
           )}
           <p className="mt-3 text-[11px] text-stone-400">{L("المصدر:", "Source:")} {e.by}.</p>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <button className="btn-soft" disabled={ayah >= Q().ayat.length - 1} onClick={() => onChange(ayah + 1)}>
-              {L("الآية التالية", "Next ayah")}
-              <Icon name="next" className="size-5" />
-            </button>
-            <button className="btn-soft" disabled={ayah <= 0} onClick={() => onChange(ayah - 1)}>
+            <button className="btn-soft" disabled={ayah <= 0} onClick={() => onChange(ayah - 1)} data-testid="ayah-prev">
               <Icon name="back" className="size-5" />
               {L("السابقة", "Previous")}
             </button>
+            <button className="btn-soft" disabled={ayah >= Q().ayat.length - 1} onClick={() => onChange(ayah + 1)} data-testid="ayah-next">
+              {L("التالية", "Next")}
+              <Icon name="next" className="size-5" />
+            </button>
           </div>
         </div>
-      )}
-    </Sheet>
+  );
+}
+
+const RB = "grid size-10 shrink-0 place-items-center rounded-full bg-white text-brand-700 ring-1 ring-stone-200";
+
+/** one action of the ayah sheet: a round icon with its name under it */
+function Act({ icon, label, onClick, on, testid }: { icon: string; label: string; onClick: () => void; on?: boolean; testid?: string }) {
+  return (
+    <button onClick={onClick} className="flex min-w-[3.6rem] flex-col items-center gap-1" data-testid={testid}>
+      <span className={`grid size-12 place-items-center rounded-full ring-1 ${on ? "bg-gold-500 text-white ring-gold-500" : "bg-stone-50 text-brand-700 ring-stone-200"}`}>
+        <Icon name={icon} className="size-5" />
+      </span>
+      <span className="text-[11px] font-bold text-stone-600">{label}</span>
+    </button>
+  );
+}
+
+type ViewMode = "page" | "tafsir" | "tr";
+/** the view menu: how the page is shown, tajweed colours, night mode */
+function ViewMenu({ view, setView }: { view: ViewMode; setView: (v: ViewMode) => void }) {
+  const st = useStore((s) => s.settings);
+  const opts: [ViewMode, string, string, string][] = [
+    ["page", "book", L("صفحات المصحف", "Mushaf pages"), L("الصفحة كما في المصحف المطبوع، اسحب للتقليب", "The printed page; swipe to turn")],
+    ["tafsir", "list", L("الآيات مع التفسير", "Ayat with tafsir"), L("كل آية وتحتها التفسير الميسّر", "Each ayah with al-Muyassar under it")],
+    ["tr", "globe", L("الآيات مع الترجمة", "Ayat with translation"), L("كل آية وتحتها ترجمتها الإنجليزية", "Each ayah with its English translation")],
+  ];
+  const dark = st.theme === "dark";
+  return (
+    <div className="space-y-4" data-testid="view-menu">
+      <div className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-stone-50 ring-1 ring-stone-100">
+        {opts.map(([k, ic, l, sub]) => (
+          <button key={k} onClick={() => setView(k)} className="flex w-full items-center gap-3 px-4 py-3 text-start" data-testid={`view-${k}`}>
+            <Icon name={ic} className="size-5 text-brand-700" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold">{l}</span>
+              <span className="block text-xs text-stone-500">{sub}</span>
+            </span>
+            {view === k && <Icon name="check" className="size-5 text-brand-600" />}
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <button onClick={() => setSetting("tajweed", !st.tajweed)} className={`btn-soft ${st.tajweed ? "!bg-gold-500 !text-white" : ""}`} data-testid="tajweed-toggle">
+          <Icon name="sparkle" className="size-5" />
+          {L("ألوان التجويد", "Tajweed colours")}
+        </button>
+        <button onClick={() => setSetting("theme", dark ? "light" : "dark")} className={`btn-soft ${dark ? "!bg-stone-800 !text-white" : ""}`} data-testid="night-toggle">
+          <Icon name="eye" className="size-5" />
+          {L("الوضع الليلي", "Night mode")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** the page's ayat one under another, each with its tafsir or translation */
+function AyahList({ a0, a1, lib, sel, playing, onAyah, onTap, page, onTurn }: { a0: number; a1: number; lib: string; sel: number | null; playing: number; onAyah: (a: number) => void; onTap: () => void; page: number; onTurn: (d: number) => void }) {
+  const [texts, setTexts] = useState<Record<number, string>>({});
+  const e = LIBRARY.find((x) => x.id === lib)!;
+  useEffect(() => {
+    let live = true;
+    const suras = [...new Set(Array.from({ length: a1 - a0 }, (_, i) => suraOf(a0 + i)))];
+    Promise.all(suras.map((s) => libOf(lib, s).then((d) => [s, d] as const))).then(
+      (all) => {
+        if (!live) return;
+        const out: Record<number, string> = {};
+        for (let a = a0; a < a1; a++) {
+          const d = all.find(([s]) => s === suraOf(a))?.[1] ?? {};
+          const t = d[String(ayahNo(a))] ?? "";
+          out[a] = t.startsWith("=") ? L(`(تفسيرها مع الآية ${ar(+t.slice(1))})`, `(see ayah ${t.slice(1)})`) : t;
+        }
+        setTexts(out);
+      },
+      () => live && setTexts({}),
+    );
+    return () => {
+      live = false;
+    };
+  }, [a0, a1, lib]);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.scrollTo(0, 0);
+  }, [page]);
+  return (
+    <div ref={ref} className="min-h-0 flex-1 overflow-y-auto px-3 pt-14 pb-48" data-testid="ayah-list" onClick={(ev) => !(ev.target as HTMLElement).closest("button") && onTap()}>
+      {Array.from({ length: a1 - a0 }, (_, i) => a0 + i).map((a) => (
+        <div key={a} className={`mb-3 rounded-2xl p-3 ring-1 ring-stone-200/70 ${sel === a ? "bg-gold-50" : playing === a ? "bg-brand-50" : "bg-white/70"}`}>
+          {ayahNo(a) === 1 && <div className="mb-2 text-center text-sm font-bold text-gold-700">{suraTitle(suraOf(a))}</div>}
+          <button onClick={() => onAyah(a)} className="quran block w-full !text-[22px] !leading-[2.1] text-stone-900" data-testid="list-ayah">
+            {Q().ayat[a]} <span className="ayah-mark">{"\u06DD" + arQ(ayahNo(a))}</span>
+          </button>
+          <p dir={e.dir ?? "rtl"} className={`mt-2 border-t border-stone-100 pt-2 text-[15px] leading-7 text-stone-600 ${e.dir ? "text-left" : ""}`}>{texts[a] ?? "…"}</p>
+        </div>
+      ))}
+      <div className="grid grid-cols-2 gap-2">
+        <button className="btn-soft" disabled={page <= 1} onClick={() => onTurn(-1)}>
+          <Icon name="chev-r" className="size-5" />
+          {L("الصفحة السابقة", "Previous page")}
+        </button>
+        <button className="btn-primary" disabled={page >= 604} onClick={() => onTurn(1)} data-testid="list-next">
+          {L("الصفحة التالية", "Next page")}
+          <Icon name="chev-l" className="size-5" />
+        </button>
+      </div>
+      <p className="mt-3 text-center text-[11px] text-stone-400">{L("المصدر:", "Source:")} {e.by}.</p>
+    </div>
   );
 }
 
 /** the search field, kept at the top of the sheet */
-export function SearchField({ q, setQ }: { q: string; setQ: (v: string) => void }) {
+export function SearchField({ q, setQ, autoFocus = true }: { q: string; setQ: (v: string) => void; autoFocus?: boolean }) {
   return (
     <div className="pb-3">
       <div className="flex items-center gap-2 rounded-2xl bg-stone-100 px-3 ring-1 ring-stone-200 focus-within:ring-brand-500">
         <Icon name="search" className="size-5 text-stone-400" />
         <input
-          autoFocus
+          autoFocus={autoFocus}
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder={L("سورة، رقم صفحة، أو كلمات من آية", "Sura, page number, or words of an ayah")}
+          placeholder={L("سورة، جزء، صفحة، قارئ، أو كلمات آية", "Sura, juz, page, reciter or words")}
           className="min-w-0 flex-1 bg-transparent py-3 outline-none"
           enterKeyHint="search"
           data-testid="quick-input"
@@ -651,6 +755,14 @@ export function QuickSearch({ q, onDone }: { q: string; onDone: () => void }) {
     return nq.length >= 2 ? Q().suras.map((x, i) => [i, normWord(x[0].replace(/\s+/g, ""))] as const).filter(([, k]) => k.includes(nq.replace(/\s+/g, ""))).map(([i]) => i) : [];
   }, [nq, lq]);
   const hits = useMemo(() => (nq.length >= 2 ? search(q, normWord, 60) : []), [q, nq]);
+  // the reciters, by their Arabic or English name
+  const cur = useStore((s) => s.settings.reciter);
+  const reciters = useMemo(() => {
+    const k = normWord(q.replace(/^(القارئ|الشيخ)\s*/, ""));
+    return k.length >= 2 || lq.length >= 2 ? RECITERS.filter((r) => (k.length >= 2 && normWord(r.name).includes(k)) || (lq.length >= 2 && r.id.toLowerCase().includes(lq))) : [];
+  }, [q, lq]);
+  const juzQ = q.trim().match(/^(?:الجزء|جزء|juz)\s*([0-9٠-٩]+)$/i);
+  const juzN = juzQ ? +juzQ[1].replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))) : 0;
   const row = "flex w-full items-center gap-3 rounded-2xl bg-stone-50 px-4 py-3 text-start ring-1 ring-stone-100 active:bg-stone-100";
   return (
     <div data-testid="quick-search">
@@ -669,12 +781,28 @@ export function QuickSearch({ q, onDone }: { q: string; onDone: () => void }) {
             <span className="ms-auto text-xs text-stone-500">{L("السورة رقم", "Sura no.")} {ar(num)}</span>
           </button>
         )}
-        {num >= 1 && num <= 30 && (
-          <button className={row} onClick={() => to(`#/read/${pageOf(Q().juz[num - 1])}`)}>
+        {((num >= 1 && num <= 30) || (juzN >= 1 && juzN <= 30)) && (
+          <button className={row} onClick={() => to(`#/read/${pageOf(Q().juz[(num || juzN) - 1])}`)} data-testid="qs-juz">
             <Icon name="bookmark" className="size-5 text-gold-500" />
-            <span className="font-bold">{L("الجزء", "Juz")} {ar(num)}</span>
+            <span className="font-bold">{L("الجزء", "Juz")} {ar(num || juzN)}</span>
           </button>
         )}
+        {reciters.map((r) => (
+          <button
+            key={r.id}
+            className={row}
+            onClick={() => {
+              setSetting("reciter", r.id);
+              toast(L(`القارئ الآن: ${r.name}`, `Reciter: ${r.name}`));
+              onDone();
+            }}
+            data-testid="qs-reciter"
+          >
+            <Icon name="headphones" className="size-5 text-sky-700" />
+            <span className="font-bold">{r.name}</span>
+            <span className="ms-auto text-xs text-stone-500">{r.id === cur ? L("القارئ الحالي", "Current") : L("اختره قارئاً", "Choose")}</span>
+          </button>
+        ))}
         {suras.slice(0, 8).map((i) => (
           <button key={i} className={row} onClick={() => to(`#/read/${suraFirstPage(i)}`)}>
             <Icon name="list" className="size-5 text-brand-700" />
@@ -690,8 +818,8 @@ export function QuickSearch({ q, onDone }: { q: string; onDone: () => void }) {
             <div className="quran line-clamp-2 !text-[19px] !leading-loose !text-start text-stone-700">{Q().ayat[a]}</div>
           </button>
         ))}
-        {q.trim() && !num && !suras.length && !hits.length && <p className="py-6 text-center text-sm text-stone-500">{L("لا نتائج — جرّب كلمة أخرى بدون تشكيل", "No results — try another word")}</p>}
-        {!q.trim() && <p className="py-4 text-center text-xs text-stone-400">{L("مثال: 250 · الكهف · الجزء 15 · الحمد لله رب", "e.g. 250 · Kahf · 15 · الحمد لله رب")}</p>}
+        {q.trim() && !num && !juzN && !suras.length && !hits.length && !reciters.length && <p className="py-6 text-center text-sm text-stone-500">{L("لا نتائج — جرّب كلمة أخرى بدون تشكيل", "No results — try another word")}</p>}
+        {!q.trim() && <p className="py-4 text-center text-xs text-stone-400">{L("مثال: 250 · الكهف · الجزء 15 · الحصري · الحمد لله رب", "e.g. 250 · Kahf · juz 15 · Husary · الحمد لله رب")}</p>}
       </div>
     </div>
   );

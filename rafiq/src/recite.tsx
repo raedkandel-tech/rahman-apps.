@@ -843,7 +843,7 @@ export function ResultPage({ id }: { id: string }) {
   const nextDays = pageRec ? Math.max(1, Math.round((pageRec.due - startOfDay()) / 86400000)) : days;
   return (
     <div className="pb-28">
-      <TopBar title={L("نتيجة التسميع", "Result")} sub={`${suraTitle(sura)} · ${L("الآيات", "ayat")} ${ar(fromNo)}–${ar(toNo)}`} onBack={() => go("#/")} />
+      <TopBar title={L("نتيجة التسميع", "Result")} sub={`${suraTitle(sura)} · ${L("الآيات", "ayat")} ${ar(fromNo)}–${ar(toNo)}`} onBack={() => go("#/settings")} />
       <div className="space-y-4 px-4">
         <div className="pattern-bg overflow-hidden rounded-3xl p-5 text-white shadow-lg">
           <div className="flex items-center gap-4">

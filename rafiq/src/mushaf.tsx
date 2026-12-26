@@ -6,6 +6,7 @@ import { RULES, ayahTajweed, pieces, rulesIn, type Rule } from "./tajweed";
 import { normWord } from "./match";
 import { playAyat, stopAudio } from "./audio";
 import { EN, L, LOCALE } from "./i18n";
+import { QuickSearch, SearchField } from "./reader";
 
 // ---------------- index (suras / juz / bookmarks) ----------------
 export function IndexPage() {
@@ -13,20 +14,18 @@ export function IndexPage() {
   const [q, setQ] = useState("");
   const bookmarks = useStore((s) => s.bookmarks);
   const hifz = useStore((s) => s.hifz);
-  const qn = normWord(q);
-  const suras = Q().suras.map((s, i) => ({ s, i })).filter(({ s, i }) => !qn || normWord(s[0]).includes(qn) || String(i + 1) === q.trim());
+  const suras = Q().suras.map((s, i) => ({ s, i }));
   return (
     <div className="pb-28">
-      <TopBar
-        title={L("فهرس المصحف", "Mushaf index")}
-        sub={L("برواية حفص عن عاصم", "Hafs from Asim")}
-        right={
-          <button onClick={() => go("#/search")} className="grid size-10 place-items-center rounded-full bg-white text-brand-700 ring-1 ring-stone-200" aria-label={L("بحث", "Search")}>
-            <Icon name="search" className="size-5" />
-          </button>
-        }
-      />
+      <TopBar title={L("الفهرس", "Index")} sub={L("برواية حفص عن عاصم", "Hafs from Asim")} />
       <div className="px-4">
+        <div data-testid="index-search">
+          <SearchField q={q} setQ={setQ} autoFocus={false} />
+        </div>
+        {q.trim() ? (
+          <QuickSearch q={q} onDone={() => setQ("")} />
+        ) : (
+        <>
         <div className="mb-3 grid grid-cols-3 rounded-2xl bg-white p-1 ring-1 ring-stone-200">
           {(
             [
@@ -42,7 +41,6 @@ export function IndexPage() {
         </div>
         {tab === "s" && (
           <>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("ابحث باسم السورة أو رقمها", "Find a sura by name or number")} className="mb-3 w-full rounded-2xl bg-white px-4 py-3 ring-1 ring-stone-200 outline-none focus:ring-brand-500" />
             <div className="card divide-y divide-stone-100 overflow-hidden">
               {suras.map(({ s, i }) => (
                 <div key={i} className="flex items-center gap-3 px-3 py-2.5">
@@ -98,6 +96,8 @@ export function IndexPage() {
           ) : (
             <Empty icon="bookmark" text={L("لا توجد علامات بعد. اضغط على أي آية في المصحف ثم «علامة».", "No bookmarks yet. Press and hold an ayah in the mushaf, then «Bookmark».")} />
           ))}
+        </>
+        )}
       </div>
     </div>
   );

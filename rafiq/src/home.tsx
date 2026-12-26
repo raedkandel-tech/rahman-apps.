@@ -29,24 +29,16 @@ export const dailyAyah = (t = Date.now()) => {
   return ayahIndex(s - 1, n);
 };
 
-export function HomePage() {
+/** today's three tasks (review, new memorization, daily reading), at the top of the settings */
+export function TodayGroup() {
   const st = useStore((s) => s);
-  const [tafsir, setTafsir] = useState<number | null>(null);
   const today = startOfDay();
   const due = duePages(st.pages);
   const doneToday = Object.values(st.pages).filter((r) => r.last >= today).length;
   const memCount = Object.values(st.pages).filter((r) => r.mem).length;
-  const last = st.sessions.find((s) => s.variant !== "test");
-  const nextFrom = last && ayahNo(last.to) < suraLen(last.sura) ? ayahNo(last.to) + 1 : null;
-  const hour = new Date().getHours();
-  const hello = hour < 5 ? L("طابت ليلتك", "Good night") : hour < 12 ? L("صباح الخير", "Good morning") : hour < 18 ? L("طاب يومك", "Good afternoon") : L("مساء الخير", "Good evening");
-  const streak = streakOf(st.sessions);
   const kt = st.khatma ? khatmaToday(st.khatma) : null;
   const por = st.plan ? planPortion(st.plan) : null;
   const planDoneToday = !!st.plan && st.sessions.some((s) => s.at >= today && s.variant === "hide" && st.plan && planIndex(st.plan, s.to) >= 0 && planIndex(st.plan, s.to) < st.plan.done);
-  const da = dailyAyah();
-  const hijri = new Date().toLocaleDateString(EN ? "en-GB-u-ca-islamic-umalqura" : "ar-SY-u-ca-islamic-umalqura-nu-latn", { day: "numeric", month: "long", year: "numeric" });
-  const greg = new Date().toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" });
 
   // today's three tasks, like a teacher's daily plan
   const tasks: { icon: string; tone: string; title: string; sub: string; done: boolean; href: string; testid?: string }[] = [
@@ -85,140 +77,44 @@ export function HomePage() {
     },
   ];
   const doneN = tasks.filter((t) => t.done).length;
-  const readPage = st.lastRead?.page ?? 1;
-
+  const streak = streakOf(st.sessions);
+  const hijri = new Date().toLocaleDateString(EN ? "en-GB-u-ca-islamic-umalqura" : "ar-SY-u-ca-islamic-umalqura-nu-latn", { day: "numeric", month: "long", year: "numeric" });
   return (
-    <div className="pb-28">
-      <div className="pattern-bg relative overflow-hidden rounded-b-[2.25rem] px-5 pt-[max(env(safe-area-inset-top),16px)] pb-16 text-white shadow-lg">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-[13px] text-gold-100/80">
-              {hello}
-              {st.settings.name ? L(`، ${st.settings.name}`, `, ${st.settings.name}`) : ""}
-            </div>
-            <h1 className="mt-0.5 text-[28px] font-bold leading-tight">{L("رفيق الحفظ", "Rafiq al-Hifz")}</h1>
-            <div className="mt-1 text-xs text-white/70">
-              {greg} · {hijri}
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {streak > 0 && (
-              <button onClick={() => go("#/stats")} className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-sm font-bold ring-1 ring-white/15" aria-label={L("الأيام المتتالية", "Day streak")}>
-                <Icon name="flame" className="size-4 text-gold-300" />
-                {ar(streak)}
-              </button>
-            )}
-            <button onClick={() => go("#/settings")} className="grid size-9 place-items-center rounded-full bg-white/10 ring-1 ring-white/15" aria-label={L("الإعدادات", "Settings")}>
-              <Icon name="gear" className="size-5" />
+    <section data-testid="today">
+      <div className="mb-2 flex items-center justify-between px-2 text-[15px] text-stone-500">
+        <span>
+          {L("اليوم", "Today")} · {hijri}
+        </span>
+        <span className="flex items-center gap-2">
+          {streak > 0 && (
+            <button onClick={() => go("#/stats")} className="flex items-center gap-1 font-bold text-gold-700" aria-label={L("الأيام المتتالية", "Day streak")}>
+              <Icon name="flame" className="size-4" />
+              {ar(streak)}
             </button>
-          </div>
-        </div>
+          )}
+          {doneN === tasks.length ? L("أتممت مهام اليوم 🌿", "All done 🌿") : L(`${ar(doneN)} من ${ar(tasks.length)}`, `${doneN} of ${tasks.length}`)}
+        </span>
       </div>
-
-      <div className="relative z-10 -mt-12 space-y-5 px-4">
-        <EngineBanner />
-        {/* the two things most opened: read on, recite */}
-        <section className="grid grid-cols-2 gap-3">
-          <button onClick={() => go(st.lastRead ? `#/read/${st.lastRead.page}/${st.lastRead.ayah}` : "#/read/1")} className="card flex flex-col items-start gap-3 p-4 text-start" data-testid="continue-read">
-            <span className="grid size-11 place-items-center rounded-2xl bg-sky-50 text-sky-700">
-              <Icon name="book" className="size-6" />
-            </span>
-            <span className="min-w-0">
-              <span className="block font-bold text-stone-900">{st.lastRead ? L("تابع القراءة", "Continue reading") : L("افتح المصحف", "Open the mushaf")}</span>
-              <span className="block truncate text-xs text-stone-500">
-                {suraName(suraOf(pageRange(readPage)[0]))} · {L("ص", "p.")} {ar(readPage)}
-              </span>
-            </span>
-          </button>
-          <button onClick={() => go(last && nextFrom ? `#/setup/${last.sura}/${nextFrom}` : "#/setup")} className="card flex flex-col items-start gap-3 bg-brand-700 p-4 text-start text-white" data-testid="new-recite">
-            <span className="grid size-11 place-items-center rounded-2xl bg-white/15">
-              <Icon name="mic" className="size-6" />
-            </span>
-            <span className="min-w-0">
-              <span className="block font-bold">{last && nextFrom ? L("تابع التسميع", "Continue reciting") : L("ابدأ التسميع", "Start reciting")}</span>
-              <span className="block truncate text-xs text-white/70">
-                {last && nextFrom ? L(`${suraName(last.sura)} من الآية ${ar(nextFrom)}`, `${suraName(last.sura)} from ayah ${nextFrom}`) : L("اقرأ غيباً ويتابعك", "Recite, it follows you")}
-              </span>
-            </span>
-          </button>
-        </section>
-
-        {/* today */}
-        <section className="card overflow-hidden" data-testid="today">
-          <div className="flex items-center justify-between px-4 pt-4 pb-1">
-            <h2 className="font-bold text-brand-900">{L("اليوم", "Today")}</h2>
-            <span className="text-xs text-stone-500">{doneN === tasks.length ? L("أتممت مهام اليوم 🌿", "All done today 🌿") : L(`${ar(doneN)} من ${ar(tasks.length)}`, `${doneN} of ${tasks.length}`)}</span>
-          </div>
-          <div className="divide-y divide-stone-100">
-            {tasks.map((t) => (
-              <button key={t.title} onClick={() => go(t.href)} className="flex w-full items-center gap-3 px-4 py-3 text-start" data-testid={t.testid}>
-                <span className={`relative grid size-10 shrink-0 place-items-center rounded-2xl ${t.tone}`}>
-                  <Icon name={t.icon} className="size-5" />
-                  {t.done && (
-                    <span className="absolute -end-1 -top-1 grid size-5 place-items-center rounded-full bg-brand-600 text-white ring-2 ring-white">
-                      <Icon name="check" className="size-3" />
-                    </span>
-                  )}
+      <div className="divide-y divide-stone-100 rounded-3xl bg-white px-4 ring-1 ring-stone-200/70">
+        {tasks.map((t) => (
+          <button key={t.title} onClick={() => go(t.href)} className="flex w-full items-center gap-3 py-3 text-start" data-testid={t.testid}>
+            <span className={`relative grid size-10 shrink-0 place-items-center rounded-2xl ${t.tone}`}>
+              <Icon name={t.icon} className="size-5" />
+              {t.done && (
+                <span className="absolute -end-1 -top-1 grid size-5 place-items-center rounded-full bg-brand-600 text-white ring-2 ring-white">
+                  <Icon name="check" className="size-3" />
                 </span>
-                <div className="min-w-0 flex-1">
-                  <div className="font-bold">{t.title}</div>
-                  <div className="truncate text-xs text-stone-500">{t.sub}</div>
-                </div>
-                <Icon name="next" className="size-5 shrink-0 text-stone-300" />
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {/* quick actions */}
-        <section className="grid grid-cols-4 gap-2" data-testid="quick">
-          <Quick icon="bulb" label={L("اختبرني", "Test me")} href="#/test" tone="bg-gold-500 text-white" testid="go-test" />
-          <Quick icon="headphones" label={L("استماع", "Listen")} href={`#/read/${readPage}`} tone="bg-sky-600 text-white" />
-          <Quick icon="star" label={L("حفظي", "My hifz")} href="#/hifz" tone="bg-brand-600 text-white" />
-          <Quick icon="users" label={L("مع شيخي", "My teacher")} href="#/school" tone="bg-emerald-600 text-white" testid="go-school" />
-        </section>
-
-        {/* ayah of the day */}
-        <BackupCard />
-        <section className="card overflow-hidden" data-testid="daily-ayah">
-          <div className="flex items-center justify-between px-4 pt-3">
-            <span className="flex items-center gap-2 text-sm font-bold text-gold-700">
-              <Icon name="sparkle" className="size-4" />
-              {L("آية اليوم", "Ayah of the day")}
+              )}
             </span>
-            <span className="text-xs text-stone-500">
-              {suraName(suraOf(da))} · {ar(ayahNo(da))}
-            </span>
-          </div>
-          <button onClick={() => setTafsir(da)} className="quran block w-full px-4 pt-2 pb-3 !text-[22px] !leading-[2.1] text-stone-800">
-            {Q().ayat[da]}
+            <div className="min-w-0 flex-1">
+              <div className="font-bold">{t.title}</div>
+              <div className="truncate text-xs text-stone-500">{t.sub}</div>
+            </div>
+            <Icon name="next" className="size-5 shrink-0 text-stone-300" />
           </button>
-          <div className="flex gap-2 px-3 pb-3">
-            <button className="chip bg-white ring-stone-200" onClick={() => setTafsir(da)}>
-              {L("التفسير", "Tafsir")}
-            </button>
-            <button className="chip bg-white ring-stone-200" onClick={() => go(`#/read/${pageOf(da)}/${da}`)}>
-              {L("في المصحف", "In the mushaf")}
-            </button>
-            <button className="chip ms-auto bg-white ring-stone-200" onClick={() => shareAyah(da)} aria-label={L("مشاركة", "Share")}>
-              <Icon name="share" className="size-4" />
-            </button>
-          </div>
-        </section>
+        ))}
       </div>
-      <TafsirSheet ayah={tafsir} onChange={setTafsir} />
-    </div>
-  );
-}
-
-function Quick({ icon, label, href, tone, testid }: { icon: string; label: string; href: string; tone: string; testid?: string }) {
-  return (
-    <button onClick={() => go(href)} className="flex flex-col items-center gap-1.5" data-testid={testid}>
-      <span className={`grid size-14 place-items-center rounded-[1.35rem] shadow-sm ${tone}`}>
-        <Icon name={icon} className="size-6" />
-      </span>
-      <span className="text-xs font-bold text-stone-700">{label}</span>
-    </button>
+    </section>
   );
 }
 
@@ -269,7 +165,7 @@ export function HistoryPage() {
       <TopBar
         title={L("سجل التسميع", "Recitation history")}
         sub={L(`${ar(sessions.length)} جلسة`, `${sessions.length} sessions`)}
-        onBack={() => go("#/")}
+        onBack={() => go("#/settings")}
         right={
           sessions.length > 0 && (
             <button onClick={() => (setEdit(!edit), setSel([]))} className={`chip ${edit ? "bg-stone-800 text-white ring-stone-800" : "bg-white text-rose-600 ring-rose-200"}`} data-testid="history-edit">
@@ -508,7 +404,7 @@ export function TestMePage() {
   };
   return (
     <div className="pb-28">
-      <TopBar title={L("اختبرني", "Test me")} sub={L("بداية آية عشوائية وتكمل أنت غيباً", "A random ayah start; you continue from memory")} onBack={() => go("#/")} />
+      <TopBar title={L("اختبرني", "Test me")} sub={L("بداية آية عشوائية وتكمل أنت غيباً", "A random ayah start; you continue from memory")} onBack={() => go("#/settings")} />
       <div className="space-y-4 px-4">
         <div className="pattern-bg rounded-3xl p-5 text-white">
           <Icon name="bulb" className="mb-2 size-8 text-gold-300" />

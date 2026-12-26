@@ -70,7 +70,7 @@ export function BadgesPage() {
   const got = BADGES.filter((b) => badges[b.id]).length;
   return (
     <div className="pb-28">
-      <TopBar title={L("إنجازاتي", "Achievements")} sub={L(`${ar(got)} من ${ar(BADGES.length)}`, `${got} of ${BADGES.length}`)} onBack={() => go("#/")} />
+      <TopBar title={L("إنجازاتي", "Achievements")} sub={L(`${ar(got)} من ${ar(BADGES.length)}`, `${got} of ${BADGES.length}`)} onBack={() => go("#/settings")} />
       <div className="grid grid-cols-2 gap-3 px-4">
         {BADGES.map((b) => {
           const on = !!badges[b.id];
@@ -110,7 +110,7 @@ export function StatsPage() {
   const juzDone = Array.from({ length: 30 }, (_, j) => juzPages(j + 1)).map((ps) => ps.filter((p) => st.pages[p]?.mem).length / ps.length);
   return (
     <div className="pb-28">
-      <TopBar title={L("إحصائياتي", "My statistics")} onBack={() => go("#/")} />
+      <TopBar title={L("إحصائياتي", "My statistics")} onBack={() => go("#/settings")} />
       <div className="space-y-4 px-4">
         <div className="pattern-bg flex items-center gap-4 rounded-3xl p-5 text-white">
           <span className="text-gold-300">
@@ -178,7 +178,7 @@ export function TestSummaryPage() {
   const grade = avg >= 95 ? L("ممتاز", "Excellent") : avg >= 85 ? L("جيد جداً", "Very good") : avg >= 70 ? L("جيد", "Good") : L("يحتاج مراجعة", "Needs review");
   return (
     <div className="pb-28">
-      <TopBar title={L("نتيجة الاختبار", "Test result")} sub={L(`${ar(list.length)} أسئلة`, `${list.length} questions`)} onBack={() => go("#/")} />
+      <TopBar title={L("نتيجة الاختبار", "Test result")} sub={L(`${ar(list.length)} أسئلة`, `${list.length} questions`)} onBack={() => go("#/settings")} />
       <div className="space-y-4 px-4">
         <div className="pattern-bg flex items-center gap-4 rounded-3xl p-5 text-white">
           <span className="text-gold-300">
