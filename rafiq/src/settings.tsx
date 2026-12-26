@@ -1,7 +1,9 @@
 import { useRef, useState, type ReactNode } from "react";
-import { Q, ar } from "./quran";
+import { Q, ar, suraName } from "./quran";
 import { importBackup, resetAll, setSetting, useStore } from "./store";
-import { RECITERS, clearDownloads, downloadedCount } from "./audio";
+import { RECITERS, clearDownloads, downloadedCount, isDownloaded, removeSura } from "./audio";
+import { LIBRARY } from "./reader";
+import { LIB_MB, bump, deleteLib, deleteReciter, downloadLib, downloadReciter, libDownloaded, reciterMB, stopJob, suraCount, useJob } from "./downloads";
 import { Icon, Toggle, TopBar, back, go, toast } from "./ui";
 import { EN, L, LANG, setLang } from "./i18n";
 import { BackupCard, EngineBanner, addReminder, reminderTime, saveBackup } from "./extras";
@@ -9,8 +11,9 @@ import { TodayGroup } from "./home";
 
 export const FONT_SIZES = [22, 25, 28, 32, 36];
 
-type Sub = "recite" | "listen" | "mushaf" | "hidden" | "theme" | "goals" | "data" | "about" | "lang" | "remind";
+type Sub = "downloads" | "recite" | "listen" | "mushaf" | "hidden" | "theme" | "goals" | "data" | "about" | "lang" | "remind";
 const TITLES: Record<Sub, string> = {
+  downloads: L("التنزيلات", "Downloads"),
   recite: L("التسميع", "Recitation"),
   listen: L("الاستماع", "Listening"),
   mushaf: L("المصحف والتجويد", "Mushaf & tajweed"),
@@ -85,6 +88,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
         <Group title={L("المصحف", "Mushaf")}>
           <Row icon="book" label={L("المظهر والقراءة", "Appearance & reading")} value={s.tajweed ? L("بالتجويد", "Tajweed") : L("بدون تجويد", "Plain")} to="#/settings/mushaf" testid="set-mushaf" />
           <Row icon="headphones" label={L("الاستماع والقارئ", "Listening & reciter")} value={reciter} to="#/settings/listen" />
+          <Row icon="download" label={L("التنزيلات", "Downloads")} value={L("التلاوات والتفاسير والتراجم", "Recitations, tafsirs, translations")} to="#/settings/downloads" testid="set-downloads" />
           <Row icon="sparkle" label={L("المظهر", "Theme")} value={theme} to="#/settings/theme" testid="set-theme" />
           <Row icon="bulb" label={L("أحكام التجويد", "Tajweed rules")} to="#/tajweed" />
         </Group>
@@ -115,6 +119,7 @@ function SubPage({ sub }: { sub: Sub }) {
   const s = useStore((x) => x.settings);
   const file = useRef<HTMLInputElement>(null);
   if (sub === "remind") return <RemindForm />;
+  if (sub === "downloads") return <DownloadsPage />;
   if (sub === "lang")
     return (
       <>
@@ -347,27 +352,171 @@ function Downloads() {
   const [n, setN] = useState(downloadedCount());
   return (
     <div className="mt-4 rounded-3xl bg-white p-4 text-sm leading-6 text-stone-600 ring-1 ring-stone-200/70" data-testid="downloads">
-      <p>
-        {L(
-          "لتسمع سورة دون إنترنت: افتح الاستماع في المصحف واضغط «نزِّل السورة».",
-          "To listen to a sura offline: open listening in the mushaf and tap «Download».",
-        )}
-      </p>
-      <div className="mt-2 flex items-center justify-between">
+      <div className="flex items-center justify-between">
         <span className="font-bold text-stone-800">{L(`السور المنزّلة: ${ar(n)}`, `Downloaded suras: ${n}`)}</span>
-        {n > 0 && (
-          <button
-            className="chip bg-white text-rose-600 ring-rose-200"
-            onClick={async () => {
-              if (!confirm(L("حذف كل التلاوات المنزّلة من الجهاز؟", "Delete all downloaded recitations?"))) return;
-              await clearDownloads();
-              setN(0);
-            }}
-          >
-            {L("حذف الكل", "Delete all")}
-          </button>
-        )}
+        <button className="chip" onClick={() => go("#/settings/downloads")}>
+          {L("التنزيلات", "Downloads")}
+        </button>
       </div>
+      {n > 0 && (
+        <button
+          className="mt-2 text-xs text-rose-600"
+          onClick={async () => {
+            if (!confirm(L("حذف كل التلاوات المنزّلة من الجهاز؟", "Delete all downloaded recitations?"))) return;
+            await clearDownloads();
+            setN(0);
+          }}
+        >
+          {L("حذف كل التلاوات", "Delete all recitations")}
+        </button>
+      )}
     </div>
+  );
+}
+
+const mb = (n: number) => (n >= 1000 ? L(`${ar((n / 1000).toFixed(1))} غ.ب`, `${(n / 1000).toFixed(1)} GB`) : L(`${ar(Math.round(n))} م.ب`, `${Math.round(n)} MB`));
+const fail = () => toast(L("تعذّر التنزيل — تحقّق من الإنترنت", "Download failed — check the internet"));
+
+/** Settings → Downloads: recitations by reciter (whole or sura by sura), tafsirs and translations */
+function DownloadsPage() {
+  const job = useJob();
+  const [tab, setTab] = useState<"r" | "t" | "tr">("r");
+  const [open, setOpen] = useState<string | null>(null);
+  const [, re] = useState(0);
+  const refresh = () => re((x) => x + 1);
+  const Bar = ({ k }: { k: string }) =>
+    job?.key === k ? (
+      <div className="mt-2 flex items-center gap-2">
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-stone-100">
+          <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${(job.done / Math.max(1, job.total)) * 100}%` }} />
+        </div>
+        <span className="text-xs text-stone-500">{ar(job.done)}/{ar(job.total)}</span>
+        <button className="chip text-rose-600" onClick={stopJob} data-testid="dl-stop">
+          {L("إيقاف", "Stop")}
+        </button>
+      </div>
+    ) : null;
+  const libRow = (e: (typeof LIBRARY)[number]) => {
+    const has = libDownloaded(e.id);
+    return (
+      <div key={e.id} className="rounded-2xl bg-white p-3 ring-1 ring-stone-200/70" data-testid={`dl-lib-${e.id}`}>
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="font-bold text-stone-800">{e.name}</div>
+            <div className="truncate text-xs text-stone-500">{e.by}</div>
+          </div>
+          <span className="text-xs text-stone-400">{mb(LIB_MB[e.id] ?? 2)}</span>
+          {has ? (
+            <button
+              className="chip text-rose-600"
+              onClick={async () => {
+                await deleteLib(e.id);
+                refresh();
+              }}
+            >
+              <Icon name="trash" className="size-4" />
+            </button>
+          ) : (
+            <button className="chip" disabled={!!job} data-testid="dl-get" onClick={() => downloadLib(e.id).then(refresh, fail)}>
+              <Icon name="download" className="size-4" />
+            </button>
+          )}
+        </div>
+        {has && <div className="mt-1 text-xs font-bold text-emerald-700">{L("✓ منزّل — يعمل دون إنترنت", "✓ Downloaded — works offline")}</div>}
+        <Bar k={"l:" + e.id} />
+      </div>
+    );
+  };
+  return (
+    <section className="space-y-3" data-testid="downloads-page">
+      <div className="grid grid-cols-3 gap-1 rounded-2xl bg-stone-100 p-1 text-sm font-bold">
+        {(
+          [
+            ["r", L("التلاوات", "Recitations")],
+            ["t", L("التفاسير", "Tafsirs")],
+            ["tr", L("التراجم", "Translations")],
+          ] as const
+        ).map(([k, t]) => (
+          <button key={k} data-testid={`dl-tab-${k}`} onClick={() => setTab(k)} className={`rounded-xl py-2 ${tab === k ? "bg-white text-emerald-800 shadow-sm" : "text-stone-500"}`}>
+            {t}
+          </button>
+        ))}
+      </div>
+      {tab === "r" &&
+        RECITERS.map((r) => {
+          const n = suraCount(r.id);
+          const isOpen = open === r.id;
+          return (
+            <div key={r.id} className="rounded-2xl bg-white p-3 ring-1 ring-stone-200/70" data-testid="dl-reciter">
+              <button className="flex w-full items-center gap-3 text-start" onClick={() => setOpen(isOpen ? null : r.id)}>
+                <div className="grid size-10 place-items-center rounded-full bg-emerald-50 text-emerald-700">
+                  <Icon name="headphones" className="size-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="font-bold text-stone-800">{r.name}</div>
+                  <div className="text-xs text-stone-500">
+                    {n === 114 ? L("✓ المصحف كاملاً على جهازك", "✓ The whole Quran is on your phone") : n ? L(`${ar(n)} سورة منزّلة من ${ar(114)}`, `${n} of 114 suras downloaded`) : L(`المصحف كاملاً نحو ${mb(reciterMB(r.id))}`, `Whole Quran about ${mb(reciterMB(r.id))}`)}
+                  </div>
+                </div>
+                <Icon name="next" className={`size-4 text-stone-400 transition ${isOpen ? "-rotate-90" : ""}`} />
+              </button>
+              <Bar k={"r:" + r.id} />
+              {isOpen && (
+                <div className="mt-3">
+                  <div className="mb-3 flex gap-2">
+                    {n < 114 && (
+                      <button className="chip flex flex-1 items-center justify-center gap-1.5 bg-emerald-700 text-white" disabled={!!job} data-testid="dl-all" onClick={() => downloadReciter(r.id).then(refresh, fail)}>
+                        <Icon name="download" className="size-4" /> {L("تنزيل المصحف كاملاً", "Download the whole Quran")}
+                      </button>
+                    )}
+                    {n > 0 && (
+                      <button
+                        className="chip text-rose-600"
+                        disabled={!!job}
+                        onClick={async () => {
+                          if (!confirm(L(`حذف تلاوات ${r.name} من الجهاز؟`, `Delete ${r.name}'s recitations?`))) return;
+                          await deleteReciter(r.id);
+                          refresh();
+                        }}
+                      >
+                        <Icon name="trash" className="size-4" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="mb-1 text-xs text-stone-500">{L("أو اضغط على سورة لتنزيلها وحدها:", "Or tap a sura to download it alone:")}</div>
+                  <div className="grid max-h-72 grid-cols-3 gap-1.5 overflow-y-auto">
+                    {Array.from({ length: 114 }, (_, i) => {
+                      const has = isDownloaded(r.id, i);
+                      return (
+                        <button
+                          key={i}
+                          data-testid="dl-sura"
+                          disabled={!!job && !has}
+                          onClick={async () => {
+                            if (has) {
+                              await removeSura(r.id, i);
+                              bump();
+                              refresh();
+                            } else downloadReciter(r.id, [i]).then(refresh, fail);
+                          }}
+                          className={`truncate rounded-xl px-1 py-1.5 text-xs ${has ? "bg-emerald-600 font-bold text-white" : "bg-stone-50 text-stone-700 ring-1 ring-stone-200"}`}
+                        >
+                          {has ? "✓ " : ""}
+                          {suraName(i)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      {tab === "t" && LIBRARY.filter((e) => e.kind === "t").map(libRow)}
+      {tab === "tr" && LIBRARY.filter((e) => e.kind === "tr").map(libRow)}
+      <p className="px-2 text-center text-xs leading-6 text-stone-400">
+        {L("ما تنزّله يبقى على جهازك ويعمل دون إنترنت. التنزيل يحتاج اتصالاً جيداً (يُفضَّل الواي فاي).", "What you download stays on your phone and works offline. Downloading needs a good connection (Wi-Fi is best).")}
+      </p>
+    </section>
   );
 }

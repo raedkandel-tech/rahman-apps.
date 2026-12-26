@@ -39,6 +39,7 @@ export const modelDownloaded = (id: ModelId) => {
 export const canRunModel = () => typeof Worker !== "undefined" && typeof WebAssembly !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
 
 let worker: Worker | null = null;
+let retried = false;
 const fileProgress = new Map<string, [number, number]>();
 let textHandler: ((m: { seg: number; text: string; final: boolean }) => void) | null = null;
 let stoppedHandler: (() => void) | null = null;
@@ -65,7 +66,23 @@ function getWorker() {
       } catch {
         /* ignore */
       }
-    } else if (m.type === "error") setMS({ status: "error", error: m.message });
+    } else if (m.type === "error") {
+      console.error("listening engine:", m.message);
+      if (!retried && state.id) {
+        // a damaged copy on the phone, or too little memory for several cores: clear the copy, start afresh on one core
+        retried = true;
+        const id = state.id;
+        worker?.terminate();
+        worker = null;
+        fileProgress.clear();
+        caches
+          .delete("rafiq-models-v1")
+          .catch(() => {})
+          .then(() => getWorker().postMessage({ type: "load", model: id, oneCore: true }));
+        return;
+      }
+      setMS({ status: "error", error: m.message });
+    }
     else if (m.type === "text") textHandler?.(m);
     else if (m.type === "stopped") stoppedHandler?.();
   };

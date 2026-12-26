@@ -44,8 +44,12 @@ async function get(k: string, init?: RequestInit) {
   try {
     const c = await caches.open("rafiq-models-v1");
     const hit = await c.match(url);
-    if (hit) return hit;
-    const r = await fetch(url, { ...init, cache: "no-store" });
+    // a web page stored in place of a model file (an older version kept it): throw it away and fetch again
+    if (hit && !isPage(hit)) return hit;
+    if (hit) await c.delete(url);
+    let r = await fetch(url, { ...init, cache: "no-store" });
+    // a host that answers a missing file with the app's page: that is "not found"
+    if (isPage(r) && /\/models\//.test(url)) r = new Response(null, { status: 404 });
     if (r.ok && /\/models\//.test(url)) {
       await c.put(url, r.clone());
       return (await c.match(url)) ?? r;
@@ -55,6 +59,7 @@ async function get(k: string, init?: RequestInit) {
     return fetch(url, { ...init, cache: "no-store" });
   }
 }
+const isPage = (r: Response) => r.ok && (r.headers.get("content-type") || "").includes("text/html");
 async function stored(k: string) {
   try {
     const c = await caches.open("rafiq-models-v1");
@@ -119,7 +124,8 @@ function post(m: unknown) {
   self.postMessage(m);
 }
 
-async function load(id: string) {
+async function load(id: string, oneCore?: boolean) {
+  if (oneCore && env.backends.onnx.wasm) env.backends.onnx.wasm.numThreads = 1;
   if (asr && modelId === id) {
     post({ type: "ready" });
     return;
@@ -235,7 +241,7 @@ async function tick() {
 let timer: ReturnType<typeof setInterval> | null = null;
 self.onmessage = async (ev: MessageEvent) => {
   const m = ev.data;
-  if (m.type === "load") await load(m.model);
+  if (m.type === "load") await load(m.model, m.oneCore);
   else if (m.type === "start") {
     running = true;
     len = 0;

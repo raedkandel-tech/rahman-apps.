@@ -8,6 +8,24 @@ export const RECITERS: { id: string; name: string }[] = [
   { id: "Minshawy_Murattal_128kbps", name: L("محمد صديق المنشاوي", "Muhammad Siddiq Al-Minshawi") },
   { id: "Alafasy_128kbps", name: L("مشاري راشد العفاسي", "Mishary Rashid Alafasy") },
   { id: "Abdul_Basit_Murattal_192kbps", name: L("عبد الباسط عبد الصمد", "Abdul Basit Abdus Samad") },
+  { id: "Abdul_Basit_Mujawwad_128kbps", name: L("عبد الباسط عبد الصمد (مجوّد)", "Abdul Basit (mujawwad)") },
+  { id: "Minshawy_Mujawwad_192kbps", name: L("محمد صديق المنشاوي (مجوّد)", "Al-Minshawi (mujawwad)") },
+  { id: "Mohammad_al_Tablaway_128kbps", name: L("محمد محمود الطبلاوي", "Muhammad al-Tablawi") },
+  { id: "Abdurrahmaan_As-Sudais_192kbps", name: L("عبد الرحمن السديس", "Abdur-Rahman As-Sudais") },
+  { id: "Saood_ash-Shuraym_128kbps", name: L("سعود الشريم", "Saud Ash-Shuraim") },
+  { id: "Maher_AlMuaiqly_64kbps", name: L("ماهر المعيقلي", "Maher Al-Muaiqly") },
+  { id: "Ghamadi_40kbps", name: L("سعد الغامدي", "Saad Al-Ghamdi") },
+  { id: "Hudhaify_128kbps", name: L("علي الحذيفي", "Ali Al-Hudhaify") },
+  { id: "Muhammad_Ayyoub_128kbps", name: L("محمد أيوب", "Muhammad Ayyub") },
+  { id: "Muhammad_Jibreel_128kbps", name: L("محمد جبريل", "Muhammad Jibreel") },
+  { id: "Abu_Bakr_Ash-Shaatree_128kbps", name: L("أبو بكر الشاطري", "Abu Bakr Ash-Shatri") },
+  { id: "Yasser_Ad-Dussary_128kbps", name: L("ياسر الدوسري", "Yasser Ad-Dossari") },
+  { id: "Nasser_Alqatami_128kbps", name: L("ناصر القطامي", "Nasser Al-Qatami") },
+  { id: "Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net", name: L("أحمد بن علي العجمي", "Ahmed Al-Ajamy") },
+  { id: "Abdullah_Basfar_192kbps", name: L("عبد الله بصفر", "Abdullah Basfar") },
+  { id: "Hani_Rifai_192kbps", name: L("هاني الرفاعي", "Hani Ar-Rifai") },
+  { id: "Fares_Abbad_64kbps", name: L("فارس عباد", "Fares Abbad") },
+  { id: "Ali_Jaber_64kbps", name: L("علي جابر", "Ali Jaber") },
 ];
 const pad = (n: number) => String(n).padStart(3, "0");
 export const ayahUrl = (reciter: string, ayah: number) => `https://everyayah.com/data/${reciter}/${pad(suraOf(ayah) + 1)}${pad(ayahNo(ayah))}.mp3`;
@@ -44,6 +62,13 @@ export async function downloadSura(reciter: string, sura: number, onProgress: (f
   await Promise.all([work(), work(), work(), work()]);
   const l = dlList().filter((x) => x !== `${reciter}/${sura}`);
   localStorage.setItem(DL, JSON.stringify([...l, `${reciter}/${sura}`]));
+}
+/** remove one downloaded sura */
+export async function removeSura(reciter: string, sura: number) {
+  const [, len, , st] = Q().suras[sura];
+  const c = await caches.open(CACHE);
+  for (let a = st; a < st + len; a++) await c.delete(ayahUrl(reciter, a));
+  localStorage.setItem(DL, JSON.stringify(dlList().filter((x) => x !== `${reciter}/${sura}`)));
 }
 /** remove every downloaded recitation */
 export async function clearDownloads() {

@@ -6,6 +6,7 @@ import { getState, markRead, setSetting, setState, toggleBookmark, useStore } fr
 import { Icon, Nav, Sheet, go, recitePageHref, replaceHash, toast } from "./ui";
 import { RULES, ayahTajweed, pieces, rulesIn } from "./tajweed";
 import { RECITERS, playAyat, stopAudio, downloadSura, isDownloaded } from "./audio";
+import { libStored } from "./downloads";
 import { MushafPage, usePageReady } from "./mushafpage";
 import { clearVisits, jumpedFrom, leaveReader, useVisits, visitPage } from "./visits";
 import { normWord } from "./match";
@@ -43,10 +44,12 @@ export function libOf(id: string, sura: number) {
   const key = e.id + ":" + sura;
   let p = LIB.get(key);
   if (!p) {
-    p = fetch(`./${e.kind === "t" ? "tafsir" : "tr"}/${e.id}/${sura + 1}.json`).then((r) => {
-      if (!r.ok) throw new Error(String(r.status));
-      return r.json();
-    });
+    p = fetch(`./${e.kind === "t" ? "tafsir" : "tr"}/${e.id}/${sura + 1}.json`)
+      .catch(async (err) => (await libStored(e.id, sura)) ?? Promise.reject(err)) // no internet: the downloaded copy
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json();
+      });
     p.catch(() => LIB.delete(key));
     LIB.set(key, p);
   }
@@ -1054,7 +1057,7 @@ export function PlayerOptions({ onPlay, page, range }: { onPlay: (from: number, 
           {L("ابدأ الاستماع", "Start listening")}
         </button>
       )}
-      <p className="text-center text-[11px] text-stone-400">{L("التلاوات من everyayah.com وتحتاج إلى الإنترنت.", "Recitations from everyayah.com; needs the internet.")}</p>
+      <p className="text-center text-[11px] text-stone-400">{L("التلاوات من everyayah.com. لتسمع دون إنترنت: الإعدادات ← التنزيلات.", "Recitations from everyayah.com. To listen offline: Settings → Downloads.")}</p>
     </div>
   );
 }

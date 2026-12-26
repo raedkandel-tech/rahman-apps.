@@ -157,7 +157,10 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
   const to = suraOf(a1) === sura ? ayahNo(a1) : suraLen(sura);
   const settings = useStore((s) => s.settings);
   // one engine: the Quran engine on the phone; the phone's own service only where it cannot run
-  const engine = mode === "voice" ? (canRunModel() ? ENGINE : canListen() ? "device" : ENGINE) : "device";
+  // the phone's own speech recognition takes over when the Quran engine cannot run on this phone
+  const [useDevice, setUseDevice] = useState(false);
+  const engine = mode === "voice" ? (canRunModel() && !useDevice ? ENGINE : canListen() ? "device" : ENGINE) : "device";
+  const autoStart = useRef(false);
   const ms = useModelState();
   const [modelBusy, setModelBusy] = useState(false);
   const W: DWord[] = useMemo(() => {
@@ -403,6 +406,10 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
     const args = [(sid: number, f: string, m: string) => onTextRef.current(sid, f, m), (s: ListenState) => setLstate(s), (e: ListenError | "model") => setLerr(e)] as const;
     const l = engine === "device" ? new Listener(args[0], args[1], args[2]) : new QuranListener(args[0], args[1], args[2]);
     listener.current = l;
+    if (autoStart.current) {
+      autoStart.current = false;
+      l.start();
+    }
     return () => l.stop();
   }, [mode, engine]);
   const onTextRef = useRef(onText);
@@ -445,6 +452,12 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
         await loadModel(engine as ModelId);
       } catch {
         setModelBusy(false);
+        if (canListen()) {
+          // carry on with the phone's own recognition
+          autoStart.current = true;
+          setUseDevice(true);
+          return;
+        }
         setLerr("model");
         return;
       }
