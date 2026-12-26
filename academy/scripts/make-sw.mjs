@@ -5,6 +5,31 @@ import path from "node:path";
 import crypto from "node:crypto";
 
 const OUT = "out";
+// Cloudflare answers a file path with brackets, e.g. chunks/app/(app)/layout.js, with an endless redirect, so the
+// app failed to open. Move such folders to a name without brackets and point every reference at the new name.
+(function unbracket(d) {
+  for (const f of fs.readdirSync(d)) {
+    const p = path.join(d, f);
+    if (!fs.statSync(p).isDirectory()) continue;
+    if (/^\(.*\)$/.test(f)) {
+      const to = path.join(d, "_" + f.slice(1, -1) + "_");
+      fs.rmSync(to, { recursive: true, force: true });
+      fs.renameSync(p, to);
+      unbracket(to);
+    } else unbracket(p);
+  }
+})(path.join(OUT, "_next/static/chunks"));
+(function rewrite(d) {
+  for (const f of fs.readdirSync(d)) {
+    const p = path.join(d, f);
+    if (fs.statSync(p).isDirectory()) rewrite(p);
+    else if (/\.(html|js|txt|json|css)$/.test(f)) {
+      const s = fs.readFileSync(p, "utf8");
+      const t = s.replace(/(static\/chunks\/(?:[\w-]+\/)*?)\(([\w-]+)\)\//g, "$1_$2_/").replace(/(static\/chunks\/(?:[\w-]+\/)*?)%28([\w-]+)%29\//g, "$1_$2_/");
+      if (t !== s) fs.writeFileSync(p, t);
+    }
+  }
+})(OUT);
 const files = [];
 (function walk(d) {
   for (const f of fs.readdirSync(d)) {
