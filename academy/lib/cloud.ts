@@ -29,8 +29,8 @@ export type Account = {
   is_founder: boolean; active: boolean; created_at: string; roles: CloudRole[]; scopes: Scope[]; apps: AppId[];
 };
 /** the other apps an account may open (supabase/012_app_access.sql); the academy itself goes by the roles */
-export type AppId = "rafiq" | "talaqa" | "hisabati";
-export const APP_LABELS: Record<AppId, string> = { rafiq: "رفيق الحفظ", talaqa: "طلاقة", hisabati: "حساباتي" };
+export type AppId = "rafiq" | "talaqa" | "hisabati" | "matjari";
+export const APP_LABELS: Record<AppId, string> = { rafiq: "رفيق الحفظ", talaqa: "طلاقة", hisabati: "حساباتي", matjari: "متجري" };
 export const SECTION_LABELS = { male: "ذكور", female: "إناث" } as const;
 
 /** "ahmad" -> ahmad@rahman.app ; a full email stays as it is. */

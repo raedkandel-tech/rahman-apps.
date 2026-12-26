@@ -2,6 +2,8 @@
 import { Suspense, useEffect, useState } from "react";
 import { openAppDb } from "@/lib/db";
 import { startSync } from "@/lib/sync";
+import { autoLink, startAutoBackup } from "@/lib/cloud";
+import { get } from "@/lib/db";
 import { LiveRefresh, SyncBadge } from "./Sync";
 import Logo from "./Logo";
 
@@ -18,7 +20,13 @@ function Splash({ text = "جارٍ التحميل..." }: { text?: string }) {
 export default function DbGate({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<"loading" | "ready" | string>("loading");
   useEffect(() => {
-    openAppDb().then(() => { startSync("matjari"); setState("ready"); }).catch((e) => setState(String(e?.message ?? e)));
+    openAppDb().then(async () => {
+      startSync("matjari");
+      startAutoBackup();
+      // the shop's copy on the server: a new phone gets its shop back before anything is shown
+      try { await autoLink(() => !!get("SELECT 1 FROM users LIMIT 1")); } catch { /* tried again next time */ }
+      setState("ready");
+    }).catch((e) => setState(String(e?.message ?? e)));
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }

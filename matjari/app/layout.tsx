@@ -14,6 +14,7 @@ import "@fontsource/tajawal/latin-700.css";
 import "@fontsource/tajawal/latin-800.css";
 import "./globals.css";
 import DbGate from "@/components/DbGate";
+import Locked from "@/components/Locked";
 
 export const metadata: Metadata = { title: "متجري — المحاسبة ونقاط البيع", description: "نظام محاسبة ونقاط بيع ومخزون للمحلات التجارية",
   appleWebApp: { capable: true, title: "متجري", statusBarStyle: "default" },
@@ -26,7 +27,7 @@ export const viewport: Viewport = { themeColor: "#1c2e56", width: "device-width"
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ar" dir="rtl">
-      <body className="min-h-screen font-sans antialiased"><DbGate>{children}</DbGate></body>
+      <body className="min-h-screen font-sans antialiased"><Locked><DbGate>{children}</DbGate></Locked></body>
     </html>
   );
 }

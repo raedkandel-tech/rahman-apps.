@@ -4,6 +4,7 @@ import { ExcelButton } from "@/components/FileButtons";
 import Link from "next/link";
 import { getStore } from "@/lib/db";
 import { InstallCard, SyncPanel } from "@/components/Sync";
+import { CloudCard } from "@/components/CloudCard";
 import { BackupButton } from "@/components/FileButtons";
 import { storeSetting } from "@/lib/backupInfo";
 import { requireUser } from "@/lib/auth";
@@ -28,7 +29,7 @@ export default function SettingsPage() {
         <Link key={k} href={`/settings?tab=${k}`} className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === k ? "bg-brand-800 text-white" : "bg-white text-stone-600 ring-1 ring-stone-200 hover:bg-stone-50"}`}>{l}</Link>
       ))}</div>
       <Flash msg={sp.ok} />
-      <div className="mb-6 grid gap-4"><SyncPanel app="matjari" /><InstallCard /></div>
+      <div className="mb-6 grid gap-4"><CloudCard /><SyncPanel app="matjari" /><InstallCard /></div>
       {sp.err && <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{sp.err}</div>}
 
       {tab === "store" && (
