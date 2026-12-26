@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { openAppDb } from "@/lib/db";
 import { startSync } from "@/lib/sync";
+import { reportError } from "@/lib/errwatch";
 import { autoLink, startAutoBackup } from "@/lib/cloud";
 import { get } from "@/lib/db";
 import { LiveRefresh, SyncBadge } from "./Sync";
@@ -26,7 +27,7 @@ export default function DbGate({ children }: { children: React.ReactNode }) {
       // the shop's copy on the server: a new phone gets its shop back before anything is shown
       try { await autoLink(() => !!get("SELECT 1 FROM users LIMIT 1")); } catch { /* tried again next time */ }
       setState("ready");
-    }).catch((e) => setState(String(e?.message ?? e)));
+    }).catch((e) => { reportError(e, "open"); setState(String(e?.message ?? e)); });
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }

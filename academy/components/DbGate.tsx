@@ -8,6 +8,8 @@ import { pending } from "@/lib/space";
 import { startShareBridge, startTeacher, subscribeTeacher, teacherChanged, teacherMode, teacherReopened, teacherStatus } from "@/lib/share";
 import { LiveRefresh, SyncBadge } from "./Sync";
 import Logo from "./Logo";
+import { reportError, watchErrors } from "@/lib/errwatch";
+import { cloud } from "@/lib/cloud";
 
 function Splash({ text = "جارٍ التحميل..." }: { text?: string }) {
   return (
@@ -40,6 +42,7 @@ export default function DbGate({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<"loading" | "ready" | "nodb" | string>("loading");
   const [teacher, setTeacher] = useState(false);
   useEffect(() => {
+    watchErrors("academy", cloud);
     // the parents' page needs no data on this device
     if (location.pathname.startsWith("/parent")) { setState("nodb"); return; }
     const waiting = pending();
@@ -61,7 +64,7 @@ export default function DbGate({ children }: { children: React.ReactNode }) {
         subscribeSync(() => { if (syncStatus().state === "ok") void pushStats(); });
       }
       setState("ready");
-    }).catch((e) => setState(String(e?.message ?? e)));
+    }).catch((e) => { reportError(e, "open"); setState(String(e?.message ?? e)); });
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }

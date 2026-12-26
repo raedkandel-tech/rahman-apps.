@@ -6,6 +6,9 @@ import { cloud, ensureMe, googleSignIn, signIn } from "./cloud";
 import { ENGINE, modelDownloaded, prepareEngine } from "./asr/engine";
 import { getState } from "./store";
 import "./index.css";
+import { watchErrors } from "./errwatch";
+
+watchErrors("rafiq", cloud);
 import { applyLang } from "./i18n";
 import { keepData } from "./extras";
 

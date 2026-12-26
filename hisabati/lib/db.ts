@@ -46,6 +46,15 @@ CREATE TABLE IF NOT EXISTS transactions (
   bill_id INTEGER REFERENCES bills(id) ON DELETE SET NULL, note TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));
 CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions(date);
+-- quick look-ups however many years of movements there are (balances, reports, debts, budgets, bills)
+CREATE INDEX IF NOT EXISTS idx_tx_wallet ON transactions(wallet_id, date);
+CREATE INDEX IF NOT EXISTS idx_tx_to_wallet ON transactions(to_wallet_id);
+CREATE INDEX IF NOT EXISTS idx_tx_category ON transactions(category_id, date);
+CREATE INDEX IF NOT EXISTS idx_tx_type ON transactions(type, date);
+CREATE INDEX IF NOT EXISTS idx_tx_debt ON transactions(debt_id);
+CREATE INDEX IF NOT EXISTS idx_tx_bill ON transactions(bill_id, date);
+CREATE INDEX IF NOT EXISTS idx_goal_moves ON goal_moves(goal_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 `;
 /** Columns added after the first version (old phones and backups get them on open). */
 function migrate() {

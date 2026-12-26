@@ -4,6 +4,9 @@ import App from "./App";
 import { AccessGate } from "./access";
 import { cloud, googleSignIn, linkIfNeeded } from "./cloud";
 import "./index.css";
+import { watchErrors } from "./errwatch";
+
+watchErrors("talaqa", cloud);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

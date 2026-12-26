@@ -24,6 +24,7 @@ const NAV: (NavItem & { perm: string })[] = [
   { href: "/centers", label: "التقرير المجمّع", icon: "chart", group: "النظام", perm: "users" },
   { href: "/accounts", label: "حسابات المدرسة", icon: "users", group: "النظام", perm: "users" },
   { href: "/log", label: "سجل العمليات", icon: "report", group: "النظام", perm: "users" },
+  { href: "/errors", label: "أخطاء التطبيقات", icon: "report", group: "النظام", perm: "users" },
   { href: "/settings", label: "الإعدادات", icon: "settings", group: "النظام", perm: "settings" },
 ];
 
