@@ -3,7 +3,8 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { AccessGate } from "./access";
 import { cloud, ensureMe, googleSignIn, signIn } from "./cloud";
-import { prepareEngine } from "./asr/engine";
+import { ENGINE, modelDownloaded, prepareEngine } from "./asr/engine";
+import { getState } from "./store";
 import "./index.css";
 import { applyLang } from "./i18n";
 import { keepData } from "./extras";
@@ -24,5 +25,8 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
 }
 
 // the listening engine: ready in the background as soon as the app is open (after the first screen is drawn)
-setTimeout(prepareEngine, 1200);
+// (with Google's fast engine chosen, the phone's engine is only downloaded once, for use with no internet)
+setTimeout(() => {
+  if (getState().settings.listen === "phone" || !modelDownloaded(ENGINE)) prepareEngine();
+}, 1200);
 keepData();

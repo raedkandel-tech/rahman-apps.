@@ -159,7 +159,17 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
   // one engine: the Quran engine on the phone; the phone's own service only where it cannot run
   // the phone's own speech recognition takes over when the Quran engine cannot run on this phone
   const [useDevice, setUseDevice] = useState(false);
-  const engine = mode === "voice" ? (canRunModel() && !useDevice ? ENGINE : canListen() ? "device" : ENGINE) : "device";
+  // Google's engine (the same as Talaqa's): fast and accurate while online; the Quran engine on the phone when offline
+  const [online, setOnline] = useState(() => navigator.onLine);
+  const [netFail, setNetFail] = useState(false);
+  useEffect(() => {
+    const up = () => { setOnline(true); setNetFail(false); };
+    const down = () => setOnline(false);
+    addEventListener("online", up); addEventListener("offline", down);
+    return () => { removeEventListener("online", up); removeEventListener("offline", down); };
+  }, []);
+  const fast = settings.listen !== "phone" && canListen() && online && !netFail;
+  const engine = mode === "voice" ? (fast ? "device" : canRunModel() && !useDevice ? ENGINE : canListen() ? "device" : ENGINE) : "device";
   const autoStart = useRef(false);
   const ms = useModelState();
   const [modelBusy, setModelBusy] = useState(false);
@@ -403,7 +413,13 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
   );
   useEffect(() => {
     if (mode !== "voice") return;
-    const args = [(sid: number, f: string, m: string) => onTextRef.current(sid, f, m), (s: ListenState) => setLstate(s), (e: ListenError | "model") => setLerr(e)] as const;
+    const args = [(sid: number, f: string, m: string) => onTextRef.current(sid, f, m), (s: ListenState) => setLstate(s), (e: ListenError | "model") => {
+      // Google's engine lost the internet: carry on at once with the engine on the phone
+      if (e === "network" && engine === "device" && canRunModel()) { autoStart.current = true; setNetFail(true); return; }
+      setLerr(e);
+    }] as const;
+    // a change of engine mid-recitation: keep what was heard so far, the new engine goes on from there
+    if (listener.current) { closeRef.current(true); seg.current.sid = -1; refreshRef.current(); }
     const l = engine === "device" ? new Listener(args[0], args[1], args[2]) : new QuranListener(args[0], args[1], args[2]);
     listener.current = l;
     if (autoStart.current) {
@@ -414,6 +430,10 @@ export function RecitePage({ a0, a1, mode, variant: variant0 = "hide", page }: {
   }, [mode, engine]);
   const onTextRef = useRef(onText);
   onTextRef.current = onText;
+  const closeRef = useRef(closeSegment);
+  closeRef.current = closeSegment;
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
 
   // keep the screen on while reciting
   useEffect(() => {

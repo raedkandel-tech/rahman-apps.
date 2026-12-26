@@ -188,7 +188,19 @@ function SubPage({ sub }: { sub: Sub }) {
   if (sub === "listen")
     return (
       <section>
-        <div className="mb-2 px-2 text-[15px] text-stone-500">{L("القارئ (يحتاج إنترنت أول مرة)", "Reciter (needs internet the first time)")}</div>
+        <div className="mb-2 px-2 text-[15px] text-stone-500">{L("محرك الاستماع في التسميع", "Listening engine for recitation")}</div>
+        <Choice
+          value={s.listen ?? "fast"}
+          onChange={(v) => setSetting("listen", v)}
+          testid="listen-engine"
+          options={
+            [
+              ["fast", L("سريع ودقيق (جوجل)", "Fast and accurate (Google)"), L("يحتاج إنترنت، وبدونه ينتقل وحده إلى محرك الجوال", "Needs internet; without it, switches by itself to the phone's engine")],
+              ["phone", L("على الجوال", "On the phone"), L("يعمل بلا إنترنت، أبطأ ويحتاج جوالاً قوياً", "Works offline; slower, needs a strong phone")],
+            ] as const
+          }
+        />
+        <div className="mb-2 mt-4 px-2 text-[15px] text-stone-500">{L("القارئ (يحتاج إنترنت أول مرة)", "Reciter (needs internet the first time)")}</div>
         <Choice value={s.reciter} onChange={(v) => setSetting("reciter", v)} options={RECITERS.map((r) => [r.id, r.name] as const)} />
         <Downloads />
       </section>

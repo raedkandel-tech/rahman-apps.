@@ -40,6 +40,8 @@ export type Settings = {
   dailyGoal: number; // ayahs a day to recite
   /** speech engine: an on-device Quran model, or the phone's own service */
   engine: "rafiq-quran-asr-tiny" | "rafiq-quran-asr" | "device";
+  /** which listening engine recites: Google's (fast, needs internet; the phone's engine when offline) or always the phone's */
+  listen: "fast" | "phone";
   /** keep a recording of each recitation to listen to afterwards */
   record: boolean;
   /** colour the tajweed rules in the mushaf */
@@ -80,7 +82,7 @@ export type State = {
 const KEY = "rafiq:v1";
 const DEFAULT: State = {
   v: 1,
-  settings: { name: "", font: 2, reciter: "Husary_128kbps", tolerance: 2, stopOnError: false, firstWord: false, sound: true, vibrate: true, dailyGoal: 10, engine: "rafiq-quran-asr-tiny", record: true, tajweed: false, peek: "none", theme: "auto", perDay: 10, play: { each: 1, all: 1, rate: 1 } },
+  settings: { name: "", font: 2, reciter: "Husary_128kbps", tolerance: 2, stopOnError: false, firstWord: false, sound: true, vibrate: true, dailyGoal: 10, engine: "rafiq-quran-asr-tiny", listen: "fast", record: true, tajweed: false, peek: "none", theme: "auto", perDay: 10, play: { each: 1, all: 1, rate: 1 } },
   lastRead: null,
   bookmarks: [],
   sessions: [],
