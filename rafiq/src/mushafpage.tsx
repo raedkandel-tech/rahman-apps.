@@ -1,3 +1,4 @@
+import { rubAt } from "./hizb";
 // A printed page of the Madinah mushaf (1405H, 15 lines): the King Fahd Complex page fonts (QPC V1) and the
 // line layout from public/layout.json (built and checked word by word by scripts/build_layout.py).
 // The page is fitted into its box: every line keeps its place, so hidden words leave their gap (recitation).
@@ -232,6 +233,7 @@ export function MushafPage({
           const look = (!measure && word?.(a, w[2], w[3])) || {};
           return (
             <span key={j} data-a={a} data-k={w[2]} onClick={look.onClick} className={`qpc-w relative ${ac} ${look.className ?? ""} ${look.cursor ? "qpc-cursor" : ""}`}>
+              {w[2] === 0 && a > 0 && rubAt(a) >= 0 && <span className="qpc-rub">{"\u06DE"}</span>}
               <span style={look.hidden ? { visibility: "hidden" } : undefined}>{w[0]}</span>
               {look.overlay && <span className="absolute inset-0 grid place-items-center font-sans text-[.45em] text-stone-400">{look.overlay}</span>}
             </span>

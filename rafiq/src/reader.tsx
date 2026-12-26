@@ -7,6 +7,7 @@ import { Icon, Nav, Sheet, go, recitePageHref, replaceHash, toast } from "./ui";
 import { RULES, ayahTajweed, pieces, rulesIn } from "./tajweed";
 import { RECITERS, playAyat, stopAudio, downloadSura, isDownloaded } from "./audio";
 import { libStored } from "./downloads";
+import { rubLabel, rubOnPage } from "./hizb";
 import { MushafPage, usePageReady } from "./mushafpage";
 import { clearVisits, jumpedFrom, leaveReader, useVisits, visitPage } from "./visits";
 import { normWord } from "./match";
@@ -68,7 +69,25 @@ function Pane({ page, pos, tajweed, ayahClass }: { page: number; pos: number; ta
       style={{ transform: pos ? `translate3d(calc(${pos * 100}% + ${pos * GAP}px),0,0)` : undefined }}
       aria-hidden={pos ? true : undefined}
     >
-      {ok && <MushafPage page={page} tajweed={tajweed} ayahClass={ayahClass} />}
+      <div className="flex h-full flex-col">
+        <div className="min-h-0 flex-1">{ok && <MushafPage page={page} tajweed={tajweed} ayahClass={ayahClass} />}</div>
+        <PageFoot page={page} />
+      </div>
+    </div>
+  );
+}
+
+/** the foot of a printed page: its number on the outer side (right on a right-hand page, left on a left-hand one)
+ *  and, when a quarter of a hizb starts on it, which one */
+function PageFoot({ page }: { page: number }) {
+  const q = rubOnPage(page);
+  const right = page % 2 === 1; // in this mushaf the odd pages are on the right
+  return (
+    <div className="page-foot" style={{ justifyContent: right ? "flex-start" : "flex-end" }} dir="rtl" data-testid="page-foot">
+      <span className="page-num">
+        {q > 0 && <span data-testid="page-hizb">{rubLabel(q, L)}</span>}
+        <span data-testid="foot-no">{ar(page)}</span>
+      </span>
     </div>
   );
 }
@@ -332,7 +351,7 @@ export function ReaderPage({ page, focus }: { page: number; focus?: number }) {
           </div>
         </article>
       </div>
-      <div className="pb-1 text-center text-[13px] text-gold-700" data-testid="page-no" data-size={Math.round(size)}>
+      <div className="hidden" data-testid="page-no" data-size={Math.round(size)}>
         {ar(page)}
       </div>
 

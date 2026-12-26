@@ -232,3 +232,11 @@ html.dark .reader, html.dark .recite-plain { --page-bg: #0c1512; }
 .qpc-ink { color: #000; }
 html.dark .qpc-ink { color: #ece9e5; }
 .w-faint { opacity: .28; }
+
+/* the start of a quarter of a hizb, before its first word */
+.qpc-rub { font-family: var(--font-quran); font-size: .95em; line-height: 1; color: var(--color-gold-500); margin-inline-end: .1em; vertical-align: .05em; }
+/* the foot of a page: page number in a small frame, on the outer side; the hizb when a quarter starts */
+.page-foot { display: flex; align-items: center; height: 26px; padding: 0 14px 2px; }
+.page-num { display: inline-flex; align-items: center; gap: .6em; border-radius: 999px; padding: 1px 12px; font-size: 13px; font-weight: 700;
+  color: #6b5a3a; background: color-mix(in srgb, var(--color-gold-500) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-gold-500) 45%, transparent); }
+html.dark .page-num { color: #e3cf9c; }
